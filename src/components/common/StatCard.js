@@ -50,10 +50,22 @@ export default function StatCard({
             <div
                 onClick={onClick}
                 role={onClick ? "button" : undefined}
+                tabIndex={onClick ? 0 : undefined}
                 aria-pressed={onClick ? !!active : undefined}
                 title={subLabel || undefined}
+                onKeyDown={
+                    onClick
+                        ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  onClick(e);
+                              }
+                          }
+                        : undefined
+                }
                 className={[
                     "relative flex h-11 items-center gap-2 overflow-hidden rounded-lg border bg-card pl-3 pr-3 shadow-sm",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     active ? "border-primary ring-1 ring-primary/40 shadow-md" : "border-border",
                     onClick
                         ? "cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
@@ -109,9 +121,21 @@ export default function StatCard({
         <div
             onClick={onClick}
             role={onClick ? "button" : undefined}
+            tabIndex={onClick ? 0 : undefined}
             aria-pressed={onClick ? !!active : undefined}
+            onKeyDown={
+                onClick
+                    ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onClick(e);
+                          }
+                      }
+                    : undefined
+            }
             className={[
                 "relative overflow-hidden rounded-xl border bg-card shadow-sm flex flex-col h-full",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 active ? "border-primary ring-1 ring-primary/40 shadow-md" : "border-border",
                 onClick ? "cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5" : "",
             ].join(" ")}

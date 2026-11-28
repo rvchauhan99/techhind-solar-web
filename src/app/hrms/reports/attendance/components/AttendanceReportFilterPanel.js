@@ -19,9 +19,12 @@ export const ATTENDANCE_REPORT_TYPE_OPTIONS = [
   { value: "absent", label: "Absent" },
   { value: "leave", label: "On leave" },
   { value: "lwp", label: "LWP" },
+  { value: "cl", label: "CL" },
+  { value: "sl", label: "SL" },
   { value: "holiday", label: "Holiday" },
   { value: "week_off", label: "Week off" },
   { value: "mis_punch", label: "Mis punch" },
+  { value: "open_punch", label: "Open punch" },
 ];
 
 const CHIP_LABELS = {

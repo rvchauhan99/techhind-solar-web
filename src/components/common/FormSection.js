@@ -58,7 +58,7 @@ export default function FormSection({
     <section
       id={id}
       className={cn(
-        "w-full overflow-hidden rounded-lg border border-border bg-card shadow-sm",
+        "w-full overflow-visible rounded-lg border border-border bg-card shadow-sm",
         className
       )}
     >

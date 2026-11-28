@@ -168,6 +168,9 @@ export const listAttendance = (params) =>
 export const getAttendanceStatus = () =>
   apiClient.get("/hrms/attendance/status").then((r) => r.data);
 
+export const listAttendanceBreaks = (params) =>
+  apiClient.get("/hrms/attendance/breaks", { params }).then((r) => r.data);
+
 export const punchAttendance = (payload) =>
   apiClient.post("/hrms/attendance/punch", payload).then((r) => r.data);
 
@@ -793,6 +796,7 @@ const hrmsService = {
   deleteEmployeeLeaveQuota,
   listAttendance,
   getAttendanceStatus,
+  listAttendanceBreaks,
   punchAttendance,
   listAttendanceRequests,
   createAttendanceRequest,

@@ -8,8 +8,6 @@ import {
   IconUsers,
   IconFingerprint,
   IconClockExclamation,
-  IconLogin,
-  IconLogout,
   IconCoffee,
   IconArrowBackUp,
   IconCalendarStats,
@@ -80,8 +78,6 @@ const SUMMARY_SORT_FIELDS = new Set([
 ]);
 
 const PUNCH_ACTIONS = [
-  { key: "IN", label: "Punch In", icon: IconLogin, variant: "default" },
-  { key: "OUT", label: "Punch Out", icon: IconLogout, variant: "outline" },
   { key: "BREAK_IN", label: "Break in", icon: IconCoffee, variant: "outline" },
   { key: "BREAK_OUT", label: "Break out", icon: IconArrowBackUp, variant: "outline" },
 ];
@@ -315,7 +311,54 @@ export default function HrmsAttendancePage() {
         field: "break_seconds",
         label: "Break",
         sortable: false,
-        render: (row) => <span className="tabular-nums">{fmtBreak(row.break_seconds)}</span>,
+        render: (row) => {
+          const start = row.break_start_at ? new Date(row.break_start_at) : null;
+          const end = row.break_end_at ? new Date(row.break_end_at) : null;
+          const onBreak = row.status === "BREAK_IN" && !!start && !row.check_out_at;
+          const storedSecs = Math.max(0, Number(row.break_seconds || 0));
+          const ongoingSecs =
+            onBreak && start ? Math.max(0, Math.floor((Date.now() - start.getTime()) / 1000)) : 0;
+          const windowSecs =
+            start && end
+              ? Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000))
+              : onBreak
+                ? ongoingSecs
+                : 0;
+          const totalSecs = storedSecs + (onBreak ? ongoingSecs : 0);
+          const earlierSecs = Math.max(0, totalSecs - windowSecs);
+          const hasEarlierBreaks = earlierSecs >= 60 && !onBreak;
+          const hasEarlierIncludingCurrent = earlierSecs >= 60 && onBreak;
+
+          if (!start && totalSecs <= 0) {
+            return <span className="text-xs text-muted-foreground">—</span>;
+          }
+
+          const totalLabel = fmtBreak(totalSecs);
+          const windowLabel = start
+            ? `${fmtTime(row.break_start_at)} – ${onBreak ? "On break" : fmtTime(row.break_end_at)}`
+            : null;
+          const titleParts = [];
+          if (start) titleParts.push(`Last/current break: ${new Date(start).toLocaleString()}${end ? ` – ${new Date(end).toLocaleString()}` : " – On break"}`);
+          titleParts.push(`Total break: ${totalLabel}`);
+          if (hasEarlierBreaks || hasEarlierIncludingCurrent) titleParts.push(`Includes ${fmtBreak(earlierSecs)} from earlier breaks`);
+
+          return (
+            <div className="tabular-nums" title={titleParts.join("\n")}>
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-foreground">{totalLabel}</span>
+                {onBreak ? <Badge variant="accent" className="px-1 py-0 text-[9px]">On break</Badge> : null}
+              </div>
+              {windowLabel ? (
+                <div className="text-[10px] text-muted-foreground">
+                  {onBreak ? "Current" : hasEarlierBreaks ? "Last" : "Window"}: {windowLabel}
+                </div>
+              ) : null}
+              {(hasEarlierBreaks || hasEarlierIncludingCurrent) ? (
+                <div className="text-[10px] text-muted-foreground">+{fmtBreak(earlierSecs)} earlier</div>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         field: "hours",
@@ -511,23 +554,15 @@ export default function HrmsAttendancePage() {
   const openShift = Boolean(myStatus?.open);
   const todayStatus = myStatus?.status || (openShift ? "IN" : "OUT");
   const onBreak = openShift && todayStatus === "BREAK_IN";
-  const alreadyPunched = Boolean(myStatus?.already_punched_today);
 
   const punchState = {
-    IN: {
-      enabled: !openShift && !alreadyPunched,
-      hint:
-        alreadyPunched && !openShift
-          ? "Already punched today — one shift per day."
-          : "Start today's shift",
-    },
-    OUT: {
-      enabled: openShift,
-      hint: openShift ? "Close the open shift" : "Punch in first to start a shift.",
-    },
     BREAK_IN: {
       enabled: openShift && !onBreak,
-      hint: onBreak ? "Already on break." : openShift ? "Start a break" : "Punch in first to start a shift.",
+      hint: onBreak
+        ? "Already on break."
+        : openShift
+          ? "Start a break"
+          : "Punch in from the mobile app first, then you can take breaks here.",
     },
     BREAK_OUT: {
       enabled: onBreak,
@@ -544,7 +579,7 @@ export default function HrmsAttendancePage() {
     <ProtectedRoute>
       <ListingPageContainer
         title="Attendance"
-        subtitle="Punch records, monthly totals and employee calendars — same clock as mobile Punch In/Out"
+        subtitle="Punch records, monthly totals and employee calendars — Punch In/Out on mobile; breaks available here"
         actions={
           <div className="flex items-center gap-1.5">
             {canExport && (
@@ -608,11 +643,11 @@ export default function HrmsAttendancePage() {
                     ? `Punched in at ${fmtTime(myStatus.attendance.check_in_at)} IST${
                         myStatus.attendance.check_out_at
                           ? ` · out at ${fmtTime(myStatus.attendance.check_out_at)} IST`
-                          : " · shift still open"
+                          : " · shift still open — take breaks here"
                       }`
                     : openShift
-                      ? "You have an open punch for today."
-                      : "You are not punched in right now. Field staff use Punch In/Out on mobile — same clock."}
+                      ? "You have an open punch for today — take breaks here."
+                      : "Punch In/Out is only on the mobile app. After you punch in, you can take breaks here."}
                 </div>
               </div>
             </div>

@@ -15,6 +15,8 @@ import {
   IconCoffee,
   IconLogout,
   IconHeartbeat,
+  IconX,
+  IconFilter,
 } from "@tabler/icons-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
@@ -46,6 +48,169 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 const TYPE_LABELS = Object.fromEntries(ATTENDANCE_REPORT_TYPE_OPTIONS.map((o) => [o.value, o.label]));
+
+const KPI_CARDS = [
+  {
+    key: "employees",
+    label: "Employees",
+    type: "",
+    accentColor: "#1b365d",
+    icon: IconUsers,
+    summaryKey: "employees",
+    subLabel: "In selected period",
+    kind: "scope",
+  },
+  {
+    key: "present",
+    label: "Present",
+    type: "present",
+    accentColor: "#00823b",
+    icon: IconUserCheck,
+    summaryKey: "present_days",
+    subLabel: "Present day rows",
+    kind: "filter",
+  },
+  {
+    key: "late",
+    label: "Late",
+    type: "late",
+    accentColor: "#f37021",
+    icon: IconClockExclamation,
+    summaryKey: "late_marks",
+    subLabel: "After grace",
+    kind: "filter",
+  },
+  {
+    key: "half_day",
+    label: "Half day",
+    type: "half_day",
+    accentColor: "#7c3aed",
+    icon: IconCalendarStats,
+    summaryKey: "half_days",
+    subLabel: "Short / half leave",
+    kind: "filter",
+  },
+  {
+    key: "absent",
+    label: "Absent",
+    type: "absent",
+    accentColor: "#dc2626",
+    icon: IconCalendarOff,
+    summaryKey: "absent_days",
+    subLabel: "No punch / leave",
+    kind: "filter",
+  },
+  {
+    key: "leave",
+    label: "Leave",
+    type: "leave",
+    accentColor: "#0d9488",
+    icon: IconBeach,
+    summaryKey: "leave_days",
+    subLabel: "Approved leave",
+    kind: "filter",
+  },
+  {
+    key: "lwp",
+    label: "LWP",
+    type: "lwp",
+    accentColor: "#b45309",
+    icon: IconAlertTriangle,
+    summaryKey: "lwp_days",
+    subLabel: "Leave without pay",
+    kind: "filter",
+  },
+  {
+    key: "cl",
+    label: "CL",
+    type: "cl",
+    accentColor: "#2563eb",
+    icon: IconCoffee,
+    summaryKey: "cl_days",
+    subLabel: "Casual leave days",
+    kind: "filter",
+  },
+  {
+    key: "sl",
+    label: "SL",
+    type: "sl",
+    accentColor: "#db2777",
+    icon: IconHeartbeat,
+    summaryKey: "sl_days",
+    subLabel: "Sick leave days",
+    kind: "filter",
+  },
+  {
+    key: "holiday",
+    label: "Holiday",
+    type: "holiday",
+    accentColor: "#64748b",
+    icon: IconCalendarOff,
+    summaryKey: "holiday_days",
+    subLabel: "Calendar holidays",
+    kind: "filter",
+  },
+  {
+    key: "week_off",
+    label: "Week off",
+    type: "week_off",
+    accentColor: "#475569",
+    icon: IconCalendarStats,
+    summaryKey: "week_off_days",
+    subLabel: "Weekly offs",
+    kind: "filter",
+  },
+  {
+    key: "open_punch",
+    label: "Open punches",
+    type: "open_punch",
+    accentColor: "#ea580c",
+    icon: IconLogout,
+    summaryKey: "open_punches",
+    subLabel: "Not punched out",
+    kind: "filter",
+  },
+  {
+    key: "mis_punch",
+    label: "Mis punch",
+    type: "mis_punch",
+    accentColor: "#c026d3",
+    icon: IconAlertTriangle,
+    summaryKey: "mis_punch_days",
+    subLabel: "Policy exceptions",
+    kind: "filter",
+  },
+  {
+    key: "working_hours",
+    label: "Working hours",
+    type: "",
+    accentColor: "#0891b2",
+    icon: IconFileSpreadsheet,
+    summaryKey: "working_hours",
+    subLabel: "Net of breaks",
+    kind: "metric",
+    format: (v) => (v == null ? "—" : Number(v).toFixed(2)),
+  },
+];
+
+const PRIMARY_KPI_KEYS = new Set([
+  "present",
+  "late",
+  "half_day",
+  "absent",
+  "leave",
+  "lwp",
+  "mis_punch",
+  "open_punch",
+]);
+const SECONDARY_KPI_KEYS = new Set([
+  "employees",
+  "cl",
+  "sl",
+  "holiday",
+  "week_off",
+  "working_hours",
+]);
 
 const IST = { timeZone: "Asia/Kolkata" };
 
@@ -132,6 +297,34 @@ export default function HrmsAttendanceReportPage() {
     }
     return n;
   }, [filters, q]);
+
+  const activeType = filters.attendance_type || "";
+  const activeTypeLabel = TYPE_LABELS[activeType] || activeType;
+  const kpiSummary = summary?.kpis || summary;
+
+  const handleKpiClick = useCallback((card) => {
+    if (card.kind === "metric") {
+      setFilters((prev) => ({ ...prev, attendance_type: "" }));
+      setTableKey((k) => k + 1);
+      return;
+    }
+    if (card.kind === "scope") {
+      setFilters((prev) => ({ ...prev, attendance_type: "" }));
+      setTableKey((k) => k + 1);
+      return;
+    }
+    if (!card.type) return;
+    setFilters((prev) => ({
+      ...prev,
+      attendance_type: prev.attendance_type === card.type ? "" : card.type,
+    }));
+    setTableKey((k) => k + 1);
+  }, []);
+
+  const clearTypeFilter = useCallback(() => {
+    setFilters((prev) => ({ ...prev, attendance_type: "" }));
+    setTableKey((k) => k + 1);
+  }, []);
 
   const loadSummary = useCallback(async () => {
     setSummaryLoading(true);
@@ -334,6 +527,56 @@ export default function HrmsAttendanceReportPage() {
         render: (row) => <span>{timeOf(row.check_out_at)}</span>,
       },
       {
+        field: "break_start_at",
+        label: "Break",
+        sortable: false,
+        render: (row) => {
+          const start = row.break_start_at ? new Date(row.break_start_at) : null;
+          const end = row.break_end_at ? new Date(row.break_end_at) : null;
+          const totalMins = Math.max(0, Number(row.break_minutes || 0));
+          const onBreak = !!start && !end;
+          const windowMins =
+            start && end ? Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000)) : 0;
+          const earlierMins = !onBreak ? Math.max(0, totalMins - windowMins) : totalMins;
+          const hasEarlier = earlierMins >= 1 && !!start;
+
+          if (!start && totalMins <= 0) return <span className="text-xs text-muted-foreground">—</span>;
+
+          const totalLabel = totalMins > 0 ? `${totalMins}m` : "0m";
+          const windowLabel = start
+            ? `${timeOf(row.break_start_at)} – ${onBreak ? "On break" : timeOf(row.break_end_at)}`
+            : null;
+          const title = [
+            windowLabel ? `Last/current break: ${windowLabel}` : null,
+            `Total break: ${totalLabel}`,
+            hasEarlier ? `Includes ${earlierMins}m from earlier breaks` : null,
+          ]
+            .filter(Boolean)
+            .join("\n");
+
+          return (
+            <div className="tabular-nums" title={title}>
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-foreground">{totalLabel}</span>
+                {onBreak ? (
+                  <span className="rounded bg-[#f37021]/10 px-1 py-0.5 text-[9px] font-semibold text-[#f37021]">
+                    On break
+                  </span>
+                ) : null}
+              </div>
+              {windowLabel ? (
+                <div className="text-[10px] text-muted-foreground">
+                  {onBreak ? "Current" : hasEarlier ? "Last" : "Window"}: {windowLabel}
+                </div>
+              ) : null}
+              {hasEarlier ? (
+                <div className="text-[10px] text-muted-foreground">+{earlierMins}m earlier</div>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
         field: "working_hours",
         label: "Hours",
         sortable: false,
@@ -409,133 +652,79 @@ export default function HrmsAttendanceReportPage() {
           resolveEmployee={(id) => hrmsService.resolveHrmsEmployee(id)}
         />
 
-        <div className="mb-1.5 grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-          <StatCard
-            compact
-            icon={<IconUsers size={16} />}
-            label="Employees"
-            value={summary?.employees ?? "—"}
-            accentColor="#1b365d"
-            subLabel={periodLabel}
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconUserCheck size={16} />}
-            label="Present"
-            value={summary?.present_days ?? "—"}
-            accentColor="#00823b"
-            subLabel="Worked days"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconClockExclamation size={16} />}
-            label="Late"
-            value={summary?.late_marks ?? "—"}
-            accentColor="#f37021"
-            subLabel="After grace"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCalendarStats size={16} />}
-            label="Half day"
-            value={summary?.half_days ?? "—"}
-            accentColor="#7c3aed"
-            subLabel="Short / half leave"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCalendarOff size={16} />}
-            label="Absent"
-            value={summary?.absent_days ?? "—"}
-            accentColor="#dc2626"
-            subLabel="No punch / leave"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconBeach size={16} />}
-            label="Leave"
-            value={summary?.leave_days ?? "—"}
-            accentColor="#0d9488"
-            subLabel="Approved leave"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconAlertTriangle size={16} />}
-            label="LWP"
-            value={summary?.lwp_days ?? "—"}
-            accentColor="#b45309"
-            subLabel="Leave without pay"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCoffee size={16} />}
-            label="CL"
-            value={summary?.cl_days ?? "—"}
-            accentColor="#2563eb"
-            subLabel="Casual leave"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconHeartbeat size={16} />}
-            label="SL"
-            value={summary?.sl_days ?? "—"}
-            accentColor="#db2777"
-            subLabel="Sick leave"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCalendarOff size={16} />}
-            label="Holiday"
-            value={summary?.holiday_days ?? "—"}
-            accentColor="#64748b"
-            subLabel="Calendar holiday"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCalendarStats size={16} />}
-            label="Week off"
-            value={summary?.week_off_days ?? "—"}
-            accentColor="#475569"
-            subLabel="Weekly off"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconLogout size={16} />}
-            label="Open punches"
-            value={summary?.open_punches ?? "—"}
-            accentColor="#ea580c"
-            subLabel="Not punched out"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconAlertTriangle size={16} />}
-            label="Mis punch"
-            value={summary?.mis_punch_days ?? "—"}
-            accentColor="#c026d3"
-            subLabel="Policy exceptions"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconFileSpreadsheet size={16} />}
-            label="Working hours"
-            value={summary ? Number(summary.working_hours || 0).toFixed(2) : "—"}
-            accentColor="#0891b2"
-            subLabel="Net of breaks"
-            loading={summaryLoading}
-          />
+        <div className="mb-2 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                KPI overview
+              </span>
+              <span className="text-xs text-muted-foreground">{periodLabel}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {activeType ? (
+                <button
+                  type="button"
+                  onClick={clearTypeFilter}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                  title="Clear attendance type filter"
+                >
+                  <IconFilter size={13} />
+                  Filtered by {activeTypeLabel}
+                  <IconX size={13} />
+                </button>
+              ) : (
+                <span className="text-xs text-muted-foreground">Click a KPI card to filter</span>
+              )}
+            </div>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
+            {KPI_CARDS.filter((c) => PRIMARY_KPI_KEYS.has(c.key)).map((card) => {
+              const Icon = card.icon;
+              const raw = kpiSummary?.[card.summaryKey];
+              const value = card.format ? card.format(raw) : raw ?? "—";
+              const active = card.type ? activeType === card.type : false;
+              const interactive = card.kind !== "metric";
+              return (
+                <StatCard
+                  key={card.key}
+                  compact
+                  icon={<Icon size={16} />}
+                  label={card.label}
+                  value={summaryLoading ? "—" : value}
+                  accentColor={card.accentColor}
+                  subLabel={active ? "Filtered" : card.subLabel}
+                  loading={summaryLoading}
+                  active={active}
+                  onClick={interactive ? () => handleKpiClick(card) : undefined}
+                />
+              );
+            })}
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {KPI_CARDS.filter((c) => SECONDARY_KPI_KEYS.has(c.key)).map((card) => {
+              const Icon = card.icon;
+              const raw = kpiSummary?.[card.summaryKey];
+              const value = card.format ? card.format(raw) : raw ?? "—";
+              const interactive = card.kind === "scope";
+              const active = interactive && !activeType;
+              return (
+                <StatCard
+                  key={card.key}
+                  compact
+                  icon={<Icon size={16} />}
+                  label={card.label}
+                  value={summaryLoading ? "—" : value}
+                  accentColor={card.accentColor}
+                  subLabel={active ? "Showing all types" : card.subLabel}
+                  loading={summaryLoading}
+                  active={active}
+                  onClick={interactive ? () => handleKpiClick(card) : undefined}
+                />
+              );
+            })}
+          </div>
         </div>
 
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
@@ -556,8 +745,14 @@ export default function HrmsAttendanceReportPage() {
               emptyState={
                 <EmptyState
                   icon={IconUsers}
-                  title="No attendance rows"
-                  description="No employees match the selected dates and filters. Adjust Advanced Filters or Reset to this month."
+                  title={activeType ? `No ${activeTypeLabel.toLowerCase()} rows` : "No attendance rows"}
+                  description={
+                    activeType
+                      ? `No employees match the ${activeTypeLabel.toLowerCase()} KPI for the selected period. Clear the KPI filter or adjust Advanced Filters.`
+                      : "No employees match the selected dates and filters. Adjust Advanced Filters or Reset to this month."
+                  }
+                  actionLabel={activeType ? "Clear KPI filter" : undefined}
+                  onAction={activeType ? clearTypeFilter : undefined}
                 />
               }
             />
@@ -565,7 +760,8 @@ export default function HrmsAttendanceReportPage() {
 
           <TabsContent value="detail" className="mt-0 flex min-h-[360px] flex-1 flex-col">
             <p className="mb-1.5 text-xs text-muted-foreground">
-              Daily punches and exceptions for {periodLabel}. Export matches these filters.
+              Daily punches and exceptions for {periodLabel}
+              {activeType ? ` · ${activeTypeLabel} filter active` : ""}. Export matches these filters.
             </p>
             <PaginatedTable
               key={`detail-${tableKey}`}
@@ -576,8 +772,14 @@ export default function HrmsAttendanceReportPage() {
               emptyState={
                 <EmptyState
                   icon={IconFileSpreadsheet}
-                  title="No daily rows"
-                  description="No punches or exceptions for the selected date range and filters."
+                  title={activeType ? `No ${activeTypeLabel.toLowerCase()} daily rows` : "No daily rows"}
+                  description={
+                    activeType
+                      ? `No daily rows match the ${activeTypeLabel.toLowerCase()} KPI for the selected period. Clear the KPI filter to see all rows.`
+                      : "No punches or exceptions for the selected date range and filters."
+                  }
+                  actionLabel={activeType ? "Clear KPI filter" : undefined}
+                  onAction={activeType ? clearTypeFilter : undefined}
                 />
               }
             />

@@ -225,6 +225,16 @@ export default function AttendanceCalendar({
                     cell.late_waived ? " · late waived" : ""
                   }${cell.check_in_at ? ` · in ${timeIST(cell.check_in_at)}` : ""}${
                     cell.check_out_at ? ` · out ${timeIST(cell.check_out_at)}` : ""
+                  }${
+                    cell.break_start_at || Number(cell.break_seconds || 0) > 0
+                      ? ` · break ${Math.max(0, Math.round(Number(cell.break_seconds || 0) / 60))}m total${
+                          cell.break_start_at
+                            ? ` (last: ${timeIST(cell.break_start_at)} – ${
+                                cell.break_end_at ? timeIST(cell.break_end_at) : "on break"
+                              })`
+                            : ""
+                        }`
+                      : ""
                   }`}
                   aria-label={`Day ${cell.day}: ${
                     TYPE_LEGEND.find(([k]) => k === cell.type)?.[1] || "No record"
@@ -242,6 +252,36 @@ export default function AttendanceCalendar({
                   {cell.check_in_at || cell.check_out_at ? (
                     <div className="mt-0.5 text-[9px] tabular-nums opacity-80">
                       {timeIST(cell.check_in_at) || "—"} – {timeIST(cell.check_out_at) || "—"}
+                    </div>
+                  ) : null}
+                  {cell.break_start_at || Number(cell.break_seconds || 0) > 0 ? (
+                    <div className="mt-0.5 text-[9px] tabular-nums opacity-80">
+                      {(() => {
+                        const totalMins = Math.max(0, Math.round(Number(cell.break_seconds || 0) / 60));
+                        const start = cell.break_start_at ? timeIST(cell.break_start_at) : null;
+                        const end = cell.break_end_at ? timeIST(cell.break_end_at) : "On break";
+                        const windowMins =
+                          cell.break_start_at && cell.break_end_at
+                            ? Math.max(
+                                0,
+                                Math.round(
+                                  (new Date(cell.break_end_at).getTime() -
+                                    new Date(cell.break_start_at).getTime()) /
+                                    60000
+                                )
+                              )
+                            : 0;
+                        const earlier = !cell.break_end_at ? 0 : Math.max(0, totalMins - windowMins);
+                        if (start) {
+                          return (
+                            <>
+                              ☕ {totalMins}m · {start}–{end}
+                              {earlier >= 1 ? ` +${earlier}m earlier` : ""}
+                            </>
+                          );
+                        }
+                        return <>☕ {totalMins}m break</>;
+                      })()}
                     </div>
                   ) : null}
                   {cell.working_hours != null ? (
