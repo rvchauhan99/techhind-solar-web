@@ -37,8 +37,11 @@ import { validatePhone, validateEmail, validateGSTIN, formatPhone, formatToUpper
 import { toastSuccess, toastError } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import AddressFields, { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 export default function CompanyProfilePage() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Company Profile" });
     const soLabels = useB2bSalesOrderLabels();
     const [company, setCompany] = useState(null);
     const [bankAccounts, setBankAccounts] = useState([]);
@@ -1357,12 +1360,7 @@ export default function CompanyProfilePage() {
 
     return (
         <ProtectedRoute>
-            <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-                {/* Page Title */}
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900">
-                    Company Profile
-                </h2>
+            <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-6">
 
                 {/* Success/Error Messages */}
                 {success && (

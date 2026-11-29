@@ -18,7 +18,6 @@ import {
   IconMessageCircle,
   IconUpload,
   IconFileDescription,
-  IconHome,
   IconDownload,
 } from "@tabler/icons-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -40,6 +39,7 @@ import { toastError } from "@/utils/toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const statusVariantMap = {
   pending: "secondary",
@@ -95,8 +95,6 @@ export default function ListView({
   exportButtonLabel,
   onExportClick,
   exportDisabled = false,
-  showHomeButton = false,
-  onHomeClick,
   showQueryOrders = false,
 }) {
   const router = useRouter();
@@ -423,11 +421,13 @@ export default function ListView({
 
   const tableHeight = "calc(100vh - 150px)";
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title });
+
   return (
     <Container className="flex flex-col gap-2 py-2 h-full min-h-0 max-w-[1536px] mx-auto">
-      <div className="flex justify-between items-center flex-shrink-0">
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <div className="flex gap-2">
+      <div className="flex justify-end items-center flex-shrink-0 empty:hidden">
+        <div className="flex gap-2 empty:hidden">
           {showQueryOrders && (
             <Button
               onClick={() => { setQueryOnly((v) => !v); setPage(1); }}
@@ -449,12 +449,6 @@ export default function ListView({
             >
               <IconDownload className="size-4" />
               {exportButtonLabel}
-            </Button>
-          )}
-          {showHomeButton && onHomeClick && (
-            <Button onClick={onHomeClick} size="sm" variant="outline" className="gap-1.5">
-              <IconHome className="size-4" />
-              Home
             </Button>
           )}
         </div>

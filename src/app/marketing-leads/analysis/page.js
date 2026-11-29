@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Button } from "@/components/ui/button";
 import DateField from "@/components/common/DateField";
 import Select, { MenuItem } from "@/components/common/Select";
@@ -55,6 +56,7 @@ import {
   Label,
 } from "recharts";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const INITIAL_FILTERS = {
@@ -249,6 +251,8 @@ function todayIsoDate() {
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function MarketingLeadAnalysisPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Marketing Analysis", subtitle: "Lead \u2192 Inquiry \u2192 Order \u2192 Delivery" });
   const router = useRouter();
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -412,53 +416,10 @@ export default function MarketingLeadAnalysisPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-3 py-3 pb-8 space-y-2.5">
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
 
-          {/* ── Header ─────────────────────────────────────────────────────── */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="bg-primary/10 p-1.5 rounded-lg">
-                <IconChartBar size={16} stroke={1.8} className="text-primary" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold tracking-tight text-slate-900 leading-tight">Marketing Analysis</h1>
-                <p className="text-[11px] text-slate-500">Lead → Inquiry → Order → Delivery</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {/* Date presets */}
-              <span className="flex items-center gap-1 text-[10px] text-slate-400">
-                <IconCalendar size={11} /> Quick:
-              </span>
-              {DATE_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  onClick={() => applyPreset(p)}
-                  disabled={loading}
-                  className={[
-                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
-                    activePreset === p.label
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
-                  ].join(" ")}
-                >
-                  {p.label}
-                </button>
-              ))}
-              {activeFilterCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}</Badge>
-              )}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              <Button size="sm" variant="outline" onClick={() => { setFilters(INITIAL_FILTERS); setActivePreset(null); setActiveStatusTab(null); loadSummary(INITIAL_FILTERS); }} disabled={loading} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={() => { setActivePreset(null); loadSummary(); }} disabled={loading} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> Apply
-              </Button>
-            </div>
-          </div>
 
-          {/* ── Status Quick Tabs ───────────────────────────────────────────── */}
+
           <div className="flex items-center gap-1.5 flex-wrap">
             {STATUS_TABS.map((tab) => {
               const isActive = activeStatusTab === tab.value;
@@ -477,22 +438,47 @@ export default function MarketingLeadAnalysisPage() {
                 </button>
               );
             })}
+            <div className="ml-auto flex items-center gap-1.5 flex-wrap">
+              <span className="flex items-center gap-1 text-[10px] text-slate-400">
+                <IconCalendar size={11} /> Quick:
+              </span>
+              {DATE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  onClick={() => applyPreset(p)}
+                  disabled={loading}
+                  className={[
+                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
+                    activePreset === p.label
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                  ].join(" ")}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* ── Collapsible Filters ─────────────────────────────────────────── */}
           <Card className="rounded-xl shadow-sm border-slate-200 bg-white overflow-visible">
-            <button
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="w-full flex items-center justify-between px-3 py-2 hover:bg-slate-50 transition-colors rounded-xl"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <IconFilter size={12} /> Advanced Filters
-                {activeFilterCount > 0 && <Badge variant="secondary" className="text-[10px] h-4 px-1">{activeFilterCount}</Badge>}
-              </span>
-              {filtersOpen ? <IconChevronUp size={13} className="text-slate-400" /> : <IconChevronDown size={13} className="text-slate-400" />}
-            </button>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="min-w-0 flex-1 flex items-center justify-between px-3 py-2 hover:bg-slate-50 transition-colors rounded-xl"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <IconFilter size={12} /> Advanced Filters
+                  {activeFilterCount > 0 && <Badge variant="secondary" className="text-[10px] h-4 px-1">{activeFilterCount}</Badge>}
+                </span>
+                {filtersOpen ? <IconChevronUp size={13} className="text-slate-400" /> : <IconChevronDown size={13} className="text-slate-400" />}
+              </button>
+              <FilterChips chips={chips} onRemove={removeChip} spacer={false} />
+              <FilterResetIcon show={activeFilterCount > 0} onReset={() => { setFilters(INITIAL_FILTERS); setActivePreset(null); setActiveStatusTab(null); loadSummary(INITIAL_FILTERS); }} />
+            </div>
             {filtersOpen && (
-              <div className="border-t border-slate-100 px-3 py-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 overflow-visible relative z-20">
+              <div className="border-t border-slate-100 px-3 py-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 overflow-visible relative z-20">
                 <DateField label="From Date" name="from" fullWidth value={filters.from} onChange={(e) => fc("from", e.target.value)} />
                 <DateField label="To Date" name="to" fullWidth value={filters.to} onChange={(e) => fc("to", e.target.value)} />
                 <Select name="branch_id" label="Branch" fullWidth value={filters.branch_id} onChange={(e) => fc("branch_id", e.target.value)}>
@@ -560,31 +546,11 @@ export default function MarketingLeadAnalysisPage() {
                   usePortal
                 />
               </div>
+                <FilterDrawerFooter onReset={() => { setFilters(INITIAL_FILTERS); setActivePreset(null); setActiveStatusTab(null); loadSummary(INITIAL_FILTERS); }} onApply={() => { { setActivePreset(null); loadSummary(); }; setFiltersOpen(false); }} />
+              </div>
             )}
           </Card>
 
-          {/* ── Active Filter Chips ─────────────────────────────────────────── */}
-          {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Filters:</span>
-              {chips.map(({ key, label, value }) => (
-                <button
-                  key={key}
-                  onClick={() => removeChip(key)}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                >
-                  {label}: <span className="font-semibold">{value}</span>
-                  <IconX size={9} />
-                </button>
-              ))}
-              <button
-                onClick={() => { setFilters(INITIAL_FILTERS); setActivePreset(null); setActiveStatusTab(null); loadSummary(INITIAL_FILTERS); }}
-                className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
 
           {/* ── KPI Strip ──────────────────────────────────────────────────── */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 h-auto lg:h-[100px]">

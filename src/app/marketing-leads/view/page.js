@@ -27,6 +27,7 @@ import FacebookLeadDetailsSection, {
   isFacebookMarketingLead,
   hasFacebookSurvey,
 } from "@/components/marketing-leads/FacebookLeadDetailsSection";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -80,6 +81,8 @@ function priorityBadge(priority) {
 
 /** Top hero-style header banner */
 function LeadHeroBanner({ lead, onEdit }) {
+  // Customer name as breadcrumb; the hero card stays as record data.
+  usePageHeader({ crumb: lead?.customer_name || undefined, backHref: "/marketing-leads", backLabel: "Marketing Leads" });
   const isFb = isFacebookMarketingLead(lead);
   return (
     <div

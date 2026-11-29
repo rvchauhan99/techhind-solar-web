@@ -15,6 +15,7 @@ import moment from "moment";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function MarketingLeadsCallReportPage() {
   const today = moment().format("YYYY-MM-DD");
   const [filters, setFilters] = useState({
@@ -170,26 +171,14 @@ export default function MarketingLeadsCallReportPage() {
     },
   ];
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Call Report", subtitle: `Telecaller-wise call summary and details${visibility === "my_team" ? " · My team scope" : ""}` });
   return (
     <ProtectedRoute>
       <div className="min-h-full flex flex-col flex-1 bg-background">
         <Container className="py-2 flex flex-col gap-2 flex-1 min-h-0">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="bg-primary/10 text-primary p-1.5 rounded-lg">
-                <IconPhoneCall className="size-5" stroke={2} />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-foreground">
-                  Call Report
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  Telecaller-wise call summary and details
-                  {visibility === "my_team" ? " · My team scope" : ""}
-                </p>
-              </div>
-            </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 shrink-0">
             <div className="flex items-center gap-2">
               <Button
                 size="sm"

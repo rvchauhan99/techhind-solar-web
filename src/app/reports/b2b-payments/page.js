@@ -15,6 +15,7 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Card } from "@/components/ui/card";
 import DateField from "@/components/common/DateField";
 import AutocompleteField from "@/components/common/AutocompleteField";
@@ -24,6 +25,7 @@ import companyService from "@/services/companyService";
 import b2bClientService from "@/services/b2bClientService";
 import B2bPaymentsReportView from "@/app/reports/payments/components/B2bPaymentsReportView";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
@@ -187,6 +189,8 @@ const loadClientOptions = async (q) => {
 };
 
 export default function B2bPaymentsReportPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "B2B Payments Report", subtitle: "B2B collections by order and client" });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -242,52 +246,8 @@ export default function B2bPaymentsReportPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-3 py-3 pb-8 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="bg-emerald-500/10 p-1.5 rounded-lg">
-                <IconCurrencyRupee size={16} className="text-emerald-600" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold tracking-tight text-slate-900 leading-tight">
-                  B2B Payments Report
-                </h1>
-                <p className="text-[11px] text-slate-500">B2B collections by order and client</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="flex items-center gap-1 text-[10px] text-slate-400">
-                <IconCalendar size={11} /> Quick:
-              </span>
-              {DATE_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => handlePreset(p)}
-                  className={[
-                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
-                    activePreset === p.label
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
-                  ].join(" ")}
-                >
-                  {p.label}
-                </button>
-              ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
-                  {activeCount} active
-                </Badge>
-              )}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              <Button size="sm" variant="outline" onClick={handleReset} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={handleApply} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> Apply
-              </Button>
-            </div>
-          </div>
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
+
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {STATUS_TABS.map((tab) => {
@@ -310,30 +270,55 @@ export default function B2bPaymentsReportPage() {
                 </button>
               );
             })}
+            <div className="ml-auto flex items-center gap-1.5 flex-wrap">
+              <span className="flex items-center gap-1 text-[10px] text-slate-400">
+                <IconCalendar size={11} /> Quick:
+              </span>
+              {DATE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handlePreset(p)}
+                  className={[
+                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
+                    activePreset === p.label
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                  ].join(" ")}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <Card className="rounded-xl shadow-sm border-slate-200 bg-white overflow-visible">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="w-full flex items-center justify-between px-3 py-2 hover:bg-slate-50 transition-colors rounded-xl"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <IconFilter size={12} /> Advanced Filters
-                {activeCount > 0 && (
-                  <Badge variant="secondary" className="text-[10px] h-4 px-1">
-                    {activeCount}
-                  </Badge>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="min-w-0 flex-1 flex items-center justify-between px-3 py-2 hover:bg-slate-50 transition-colors rounded-xl"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <IconFilter size={12} /> Advanced Filters
+                  {activeCount > 0 && (
+                    <Badge variant="secondary" className="text-[10px] h-4 px-1">
+                      {activeCount}
+                    </Badge>
+                  )}
+                </span>
+                {filtersOpen ? (
+                  <IconChevronUp size={13} className="text-slate-400" />
+                ) : (
+                  <IconChevronDown size={13} className="text-slate-400" />
                 )}
-              </span>
-              {filtersOpen ? (
-                <IconChevronUp size={13} className="text-slate-400" />
-              ) : (
-                <IconChevronDown size={13} className="text-slate-400" />
-              )}
-            </button>
+              </button>
+              <FilterChips chips={chips} onRemove={removeChip} spacer={false} />
+              <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+            </div>
             {filtersOpen && (
-              <div className="border-t border-slate-100 px-3 py-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+              <div className="border-t border-slate-100 px-3 py-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                 <DateField
                   label="Date From"
                   name="start_date"
@@ -416,34 +401,11 @@ export default function B2bPaymentsReportPage() {
                   onChange={(e) => fc("receipt_number", e.target.value || null)}
                 />
               </div>
+                <FilterDrawerFooter onReset={handleReset} onApply={() => { handleApply(); setFiltersOpen(false); }} />
+              </div>
             )}
           </Card>
 
-          {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Filters:
-              </span>
-              {chips.map(({ key, label, value }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => removeChip(key)}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                >
-                  {label}: <span className="font-semibold">{value}</span>
-                  <IconX size={9} />
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={handleReset}
-                className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
 
           <B2bPaymentsReportView key={refreshKey} filters={appliedFilters} />
         </div>

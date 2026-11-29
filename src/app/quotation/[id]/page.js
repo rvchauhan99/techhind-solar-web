@@ -15,7 +15,6 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import DownloadIcon from "@mui/icons-material/Download";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
@@ -35,6 +34,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 // Module-level dedupe: one in-flight request per id (survives Strict Mode remounts and multiple effect runs)
 const quotationFetchInFlight = new Set();
@@ -97,6 +97,12 @@ export default function QuotationDetail() {
     const id = params?.id;
 
     const [quotation, setQuotation] = useState(null);
+    // Record title + back link live in the global top bar.
+    usePageHeader({
+        crumb: quotation?.quotation_number || id ? `Quotation No #${quotation?.quotation_number || id}` : undefined,
+        backHref: "/quotation",
+        backLabel: "Quotations",
+    });
     const [loading, setLoading] = useState(true);
     const [pdfUrl, setPdfUrl] = useState(null);
     const [pdfJobId, setPdfJobId] = useState(null);
@@ -553,18 +559,7 @@ export default function QuotationDetail() {
                         bgcolor: "#fff"
                     }}
                 >
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                        <IconButton
-                            onClick={() => router.push("/quotation")}
-                            size="small"
-                            sx={{ color: "text.secondary" }}
-                        >
-                            <ArrowBackIcon />
-                        </IconButton>
-                        <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "1.1rem" }}>
-                            Quotation No #{quotation?.quotation_number || id}
-                        </Typography>
-                    </Box>
+                    <Box />
 
                     {/* Action Buttons */}
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>

@@ -10,6 +10,7 @@ import EmptyState from "@/components/common/EmptyState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const money = (v) =>
   `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -30,6 +31,7 @@ export default function PayrollSlipPage() {
   const router = useRouter();
   const id = params?.id;
   const [row, setRow] = useState(null);
+  usePageHeader({ crumb: row ? row.employee_name || row.emp_code : undefined, backHref: "/hrms/payroll", backLabel: "Payroll" });
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -101,26 +103,18 @@ export default function PayrollSlipPage() {
 
   return (
     <ProtectedRoute>
-      <div className="mx-auto max-w-4xl space-y-4 p-4">
+      <div className="mx-auto max-w-4xl space-y-3 px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold text-foreground">
-                {row.employee_name || row.emp_code || "Employee"}
-              </h1>
-              <StatusBadge
-                status={row.is_acknowledged ? "approved" : "pending"}
-                label={row.is_acknowledged ? "Acknowledged" : "Not acknowledged"}
-              />
-            </div>
-            <p className="text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <StatusBadge
+              status={row.is_acknowledged ? "approved" : "pending"}
+              label={row.is_acknowledged ? "Acknowledged" : "Not acknowledged"}
+            />
+            <span>
               {row.salary_month} · {row.department_title || "—"} · {row.designation_title || "—"}
-            </p>
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={() => router.push("/hrms/payroll")}>
-              <IconArrowLeft className="size-4" /> Back
-            </Button>
             <Button size="sm" variant="outline" onClick={download}>
               <IconDownload className="size-4" /> Slip PDF
             </Button>

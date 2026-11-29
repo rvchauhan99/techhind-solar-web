@@ -16,14 +16,12 @@ import {
     Button,
     Stack,
     IconButton,
-    Tooltip,
     Dialog,
     DialogTitle,
     DialogContent,
     DialogActions,
     Drawer,
 } from "@mui/material";
-import HomeIcon from "@mui/icons-material/Home";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
 import EventIcon from "@mui/icons-material/Event";
@@ -63,6 +61,7 @@ import {
 } from "@/utils/orderPaymentSummary";
 import { formatRupeesInteger } from "@/utils/orderFormatters";
 import { getOrderCancelEligibility } from "@/utils/orderCancelEligibility";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const getUserOptionLabel = (opt) =>
     opt?.name ?? opt?.label ?? opt?.username ?? (opt?.id != null ? String(opt.id) : "");
@@ -233,6 +232,12 @@ function ConfirmedOrderViewPageContent() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [orderData, setOrderData] = useState(null);
+    // Record title + back link live in the global top bar.
+    usePageHeader({
+        crumb: orderData ? `Confirmed Order - ${orderData.order_number || "N/A"}` : undefined,
+        backHref: "/confirm-orders",
+        backLabel: "Confirmed Orders",
+    });
     const [orderDocuments, setOrderDocuments] = useState([]);
     const [tabValue, setTabValue] = useState(0);
     const mountedRef = useRef(true);
@@ -667,17 +672,7 @@ function ConfirmedOrderViewPageContent() {
 
     return (
         <Box>
-            <Box px={1} py={0.5} display="flex" justifyContent="space-between" alignItems="center">
-                <Stack direction="row" spacing={1} alignItems="center">
-                    <Tooltip title="Back to Confirmed Orders">
-                        <IconButton size="small" onClick={() => router.push("/confirm-orders")}>
-                            <HomeIcon fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                    <Typography variant="subtitle1" fontWeight="bold">
-                        Confirmed Order - {orderData?.order_number || "N/A"}
-                    </Typography>
-                </Stack>
+            <Box px={1} py={0.5} display="flex" justifyContent="flex-end" alignItems="center">
                 <Stack direction="row" spacing={1}>
                     <Button
                         variant="outlined"

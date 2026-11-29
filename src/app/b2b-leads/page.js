@@ -8,7 +8,6 @@ import {
   IconChartPie,
   IconLayoutKanban,
   IconList,
-  IconHome,
   IconUserPlus,
   IconDownload,
   IconUpload,
@@ -26,7 +25,10 @@ import {
 } from "./b2bLeadFilterOptions";
 import { toast } from "sonner";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function B2bLeadsPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "B2B Leads" });
   const router = useRouter();
   const [view, setView] = useState("kanban");
   const [kanbanLeads, setKanbanLeads] = useState([]);
@@ -132,8 +134,7 @@ export default function B2bLeadsPage() {
   return (
     <ProtectedRoute>
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold flex-1">B2B Leads</h1>
+        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="default"
@@ -188,13 +189,6 @@ export default function B2bLeadsPage() {
                   Kanban View
                 </>
               )}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => router.push("/home")}
-            >
-              <IconHome className="mr-2 size-4" />
-              Home
             </Button>
           </div>
         </div>

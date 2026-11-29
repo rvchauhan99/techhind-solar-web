@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const COLUMN_FILTER_KEYS = [
   "quotation_number",
   "quotation_number_op",
@@ -94,6 +95,8 @@ const APPROVAL_STATUS_OPTIONS = [
 ];
 
 export default function QuotationList() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Quotations", subtitle: "Create and manage quotations. Use column filters to search." });
   const { modulePermissions, currentModuleId } = useAuth();
   const currentPerm = modulePermissions?.[currentModuleId] || {
     can_create: false,
@@ -619,13 +622,7 @@ export default function QuotationList() {
     <ProtectedRoute>
       <Container className="flex flex-col gap-1 py-1 h-full min-h-0 max-w-[1536px] mx-auto">
         {/* Header: same pattern as home - title + subtitle left; pills + divider + buttons right */}
-        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border pb-1.5 mb-1">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">Quotations</h1>
-            <p className="text-[11px] text-slate-500">
-              Create and manage quotations. Use column filters to search.
-            </p>
-          </div>
+        <div className="flex items-center justify-end flex-wrap gap-2 border-b border-border pb-1.5 mb-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="flex items-center gap-1 text-[10px] text-slate-400">Show:</span>
             {showConvertedPills.map((p) => {

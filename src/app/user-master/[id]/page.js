@@ -4,10 +4,12 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import userService from "@/services/userMasterService";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Box, Typography, Button } from "@mui/material";
-import Link from "next/link";
+import { Box, Typography } from "@mui/material";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function UserViewById() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "User", backHref: "/user-master", backLabel: "Users" });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const params = useParams();
@@ -31,7 +33,6 @@ export default function UserViewById() {
   return (
     <ProtectedRoute>
       <Box>
-        <Typography variant="h5">User</Typography>
         {data ? (
           <Box sx={{ mt: 2 }}>
             <div>
@@ -69,14 +70,6 @@ export default function UserViewById() {
         ) : (
           <div>User not found</div>
         )}
-        <Button
-          component={Link}
-          href="/user-master"
-          variant="outlined"
-          sx={{ mb: 2 }}
-        >
-          Back
-        </Button>
       </Box>
     </ProtectedRoute>
   );

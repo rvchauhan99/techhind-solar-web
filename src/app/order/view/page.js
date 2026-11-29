@@ -65,6 +65,7 @@ import { fetchPendingOrderKycEnabled } from "@/utils/pendingOrderKycConfig";
 import { Button as UiButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const getValidationStatusMeta = (status) => {
     const s = String(status || "").toLowerCase();
@@ -1138,6 +1139,13 @@ function OrderViewPageContent() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [orderData, setOrderData] = useState(null);
+    // Record title + customer · branch live in the global top bar.
+    usePageHeader({
+        crumb: orderData ? `Pending Order - ${orderData.order_number || "N/A"}` : undefined,
+        subtitle: orderData ? `${orderData.customer_name || "N/A"} · ${orderData.branch_name || "N/A"}` : undefined,
+        backHref: "/order",
+        backLabel: "Pending Orders",
+    });
     const [tabValue, setTabValue] = useState(Number.isFinite(explicitTab) ? explicitTab : 0);
     const [visitedTabs, setVisitedTabs] = useState(new Set([Number.isFinite(explicitTab) ? explicitTab : 0]));
     const [paymentsDocumentsRefreshKey, setPaymentsDocumentsRefreshKey] = useState(0);
@@ -1430,15 +1438,7 @@ function OrderViewPageContent() {
                     </Box>
                 )}
                 
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1.5 mb-2">
-                    <div className="min-w-0">
-                        <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
-                            Pending Order - {orderData?.order_number || "N/A"}
-                        </h1>
-                        <p className="text-[11px] text-slate-500 truncate">
-                            {orderData?.customer_name || "N/A"} · {orderData?.branch_name || "N/A"}
-                        </p>
-                    </div>
+                <div className="flex items-center justify-end gap-2 pb-1.5 mb-1">
                     <div className="flex items-center gap-1.5 shrink-0">
                         <UiButton
                             type="button"

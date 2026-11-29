@@ -12,6 +12,7 @@ import Input from "@/components/common/Input";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Card } from "@/components/ui/card";
 import {
   IconHistory,
@@ -161,7 +162,7 @@ export default function CommissionPayoutApprovalPage() {
   const [reviewId, setReviewId] = useState(null);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const isHistory = viewMode === VIEW_HISTORY;
   const fc = (key, val) => setFilters((p) => ({ ...p, [key]: val }));
@@ -388,38 +389,29 @@ export default function CommissionPayoutApprovalPage() {
         <div className="flex flex-col gap-2 px-1 pb-2">
           {isHistory && (
             <>
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                {activeCount > 0 && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                    {activeCount} active
-                  </Badge>
-                )}
-                <Button size="sm" variant="outline" onClick={handleReset} className="h-7 gap-1 px-2 text-xs">
-                  <IconRefresh size={11} /> Reset
-                </Button>
-                <Button size="sm" onClick={handleApply} className="h-7 gap-1 px-2 text-xs">
-                  <IconFilter size={11} /> Apply
-                </Button>
-              </div>
 
               <Card className="overflow-visible rounded-xl border-slate-200 bg-white shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen((o) => !o)}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <IconFilter size={12} /> Filters
-                    {activeCount > 0 && (
-                      <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                        {activeCount}
-                      </Badge>
-                    )}
-                  </span>
-                  {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-                </button>
+                <div className="flex items-center gap-1 pr-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen((o) => !o)}
+                    className="flex min-w-0 flex-1 items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <IconFilter size={12} /> Filters
+                      {activeCount > 0 && (
+                        <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                          {activeCount}
+                        </Badge>
+                      )}
+                    </span>
+                    {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+                  </button>
+                  <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+                </div>
                 {filtersOpen && (
-                  <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-3 py-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  <div className="border-t border-slate-100 px-3 py-2.5">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                     <AutocompleteField
                       usePortal
                       name="status"
@@ -502,6 +494,8 @@ export default function CommissionPayoutApprovalPage() {
                       value={filters.paid_to || ""}
                       onChange={(e) => fc("paid_to", e.target.value || "")}
                     />
+                  </div>
+                    <FilterDrawerFooter onReset={handleReset} onApply={() => { handleApply(); setFiltersOpen(false); }} />
                   </div>
                 )}
               </Card>

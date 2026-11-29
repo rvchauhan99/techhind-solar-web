@@ -49,6 +49,7 @@ import {
 import { formatRupeesInteger } from "@/utils/orderFormatters";
 import { getSafeReturnPathAllowlist } from "@/utils/listNavigation";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const TAB_PENDING = "pending";
 const TAB_HISTORY = "history";
 
@@ -70,6 +71,8 @@ const STAGES = [
 ];
 
 function InstallationManagerApprovalPageContent() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Installation Manager Approval", subtitle: "Review submitted installations and approve or reject by planned warehouse." });
     const router = useRouter();
     const searchParams = useSearchParams();
     const returnToRef = useRef(null);
@@ -404,13 +407,7 @@ function InstallationManagerApprovalPageContent() {
     return (
         <ProtectedRoute>
             <Container className="py-1 h-full min-h-0 max-w-[1536px] mx-auto flex flex-col gap-2">
-                <div className="flex items-center justify-between border-b pb-1">
-                    <div>
-                        <h1 className="text-xl font-bold leading-tight">Installation Manager Approval</h1>
-                        <p className="text-[11px] text-slate-500">
-                            Review submitted installations and approve or reject by planned warehouse.
-                        </p>
-                    </div>
+                <div className="flex items-center justify-end border-b pb-1">
                     <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setPage(1); }}>
                         <TabsList className="h-8">
                             <TabsTrigger value={TAB_PENDING} className="text-[11px]">Pending</TabsTrigger>

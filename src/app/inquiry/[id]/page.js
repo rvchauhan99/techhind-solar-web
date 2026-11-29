@@ -23,8 +23,6 @@ import EmailIcon from "@mui/icons-material/Email";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import HomeIcon from "@mui/icons-material/Home";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import EditIcon from "@mui/icons-material/Edit";
 import Menu from "@mui/material/Menu";
@@ -53,6 +51,7 @@ import { Button as UiButton } from "@/components/ui/button";
 import { IconFileDescription, IconLayoutList, IconPhoto } from "@tabler/icons-react";
 import moment from "moment";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 // Status color mapping (same as KanbanBoard)
 const STATUS_COLUMNS = {
     New: { id: "new", title: "New", color: "#dc3545" },
@@ -161,9 +160,17 @@ const modalStyle = {
 };
 
 function InquiryDetailsContent() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Inquiry Details" });
     const { id } = useParams();
     const router = useRouter();
     const [inquiry, setInquiry] = useState(null);
+    // Record title + back link live in the global top bar.
+    usePageHeader({
+        crumb: inquiry?.inquiry_number ? `Inquiry #${inquiry.inquiry_number}` : "Inquiry Details",
+        backHref: "/inquiry",
+        backLabel: "Inquiry",
+    });
     const [loading, setLoading] = useState(true);
     const [menuAnchor, setMenuAnchor] = useState(null);
     const [activeTab, setActiveTab] = useState(0);
@@ -524,29 +531,6 @@ function InquiryDetailsContent() {
 
     return (
         <Box sx={{ width: "100%", maxWidth: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", minHeight: 0 }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexShrink: 0 }}>
-                <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                    Inquiry Details
-                </Typography>
-                <Stack direction="row" spacing={1}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<HomeIcon />}
-                        onClick={() => router.push("/home")}
-                        size="small"
-                    >
-                        Home
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<ListAltIcon />}
-                        onClick={() => router.push("/inquiry")}
-                        size="small"
-                    >
-                        Inquiry
-                    </Button>
-                </Stack>
-            </Box>
 
             <Grid container spacing={2} sx={{ width: "100%", maxWidth: "100%", margin: 0, flex: 1, minHeight: 0, overflow: "hidden" }}>
                 {/* Left Sidebar - Inquiry Details (Grid size 3) */}

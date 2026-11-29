@@ -194,6 +194,7 @@ export default function FieldTripDetailPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title={trip ? `Trip #${trip.id}` : "Trip detail"}
+        recordTitle={trip ? `Trip #${trip.id}` : undefined}
         subtitle={
           trip
             ? `${trip.user_name || "User"} · ${trip.status} · GPS ${
@@ -201,10 +202,8 @@ export default function FieldTripDetailPage() {
               } · Expense ${trip.expense_status || "none"}`
             : "Loading…"
         }
-        secondaryButtonLabel="Back to list"
-        onSecondaryClick={() => {
-          window.location.href = "/field-trips"
-        }}
+        backHref="/field-trips"
+        backLabel="Field Trips"
       >
         <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>Start: {fmtDt(trip?.started_at)}</span>
@@ -217,9 +216,6 @@ export default function FieldTripDetailPage() {
             <span>Amount: ₹{Number(trip.expense_amount).toFixed(2)}</span>
           ) : null}
           {trip?.description ? <span>Purpose: {trip.description}</span> : null}
-          <Button asChild variant="outline" size="sm" className="h-7">
-            <Link href="/field-trips">List</Link>
-          </Button>
           {trip?.can_approve_expense ? (
             <Button
               type="button"

@@ -22,6 +22,7 @@ import {
   B2B_PRIORITY_OPTIONS,
 } from "../b2bLeadFilterOptions";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const getStatusBadgeVariant = (status) => {
   switch (status) {
     case "created":
@@ -52,6 +53,8 @@ const getPriorityBadgeVariant = (priority) => {
 };
 
 export default function B2bLeadsAssignPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Assign B2B Leads" });
   const [filters, setFilters] = useState({});
   const [selectedIds, setSelectedIds] = useState([]);
   const [selectAllPage, setSelectAllPage] = useState(false);
@@ -265,16 +268,6 @@ export default function B2bLeadsAssignPage() {
       <div className="min-h-full flex flex-col bg-muted/20">
         <Container className="flex-1 max-w-[1600px] mx-auto py-2 px-2 sm:px-4 w-full h-full flex flex-col gap-2">
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
-              <div className="rounded-md bg-primary/10 p-1.5 border border-primary/20 hidden sm:block">
-                <IconUsersGroup className="size-5 text-primary" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-foreground leading-tight">Assign B2B Leads</h1>
-              </div>
-            </div>
-          </div>
 
           <LeadListFilterPanel
             values={filters}

@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Select, { MenuItem } from "@/components/common/Select";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -86,6 +87,8 @@ const DOC_TYPES = [
 
 /** Top hero-style header banner */
 function LeadHeroBanner({ lead, onEdit, onConvert, onOpenTimeline }) {
+  // Company name as breadcrumb; the hero card stays as record data.
+  usePageHeader({ crumb: lead?.company_name || undefined, backHref: "/b2b-leads", backLabel: "B2B Leads" });
   const isConverted = lead.status === "converted";
   
   return (

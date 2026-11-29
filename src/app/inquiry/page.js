@@ -23,6 +23,7 @@ import {
 import Container from "@/components/container";
 import InquiryFilterPanel from "@/components/common/InquiryFilterPanel";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INQUIRY_IMPORT_GUIDELINES = [
   "Download the sample CSV and fill required columns (Customer Name, Mobile Number, Date of Inquiry). Dates accept DD/MM/YYYY, DD-MM-YYYY, or YYYY-MM-DD.",
   "Upload the full file — valid rows are saved immediately; failed rows appear in the table below.",
@@ -54,6 +55,8 @@ function filtersFromSearchParams(searchParams) {
 }
 
 export default function InquiryPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Inquiry" });
   const { modulePermissions, currentModuleId } = useAuth();
   const currentPerm = modulePermissions?.[currentModuleId] || {
     can_create: false,
@@ -193,8 +196,7 @@ export default function InquiryPage() {
   return (
     <ProtectedRoute>
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold flex-1">Inquiry</h1>
+        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {canAccessInquiryModule && (
               <Button onClick={() => router.push("/inquiry/add")}>

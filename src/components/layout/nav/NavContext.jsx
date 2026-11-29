@@ -12,6 +12,8 @@ import useNavCounts from "./useNavCounts";
 import CommandPalette from "./CommandPalette";
 
 const NavContext = createContext(null);
+/** Stable setter only — pages consume this so registering a header never re-renders them. */
+const PageHeaderContext = createContext(null);
 
 const isTypingTarget = (el) =>
   !!el && (/^(input|textarea|select)$/i.test(el.tagName) || el.isContentEditable);
@@ -24,6 +26,7 @@ export function NavProvider({ children, onNavigate }) {
   const pathname = usePathname();
   const [supportEnabled, setSupportEnabled] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pageHeader, setPageHeader] = useState(null); // { title, crumb, subtitle, backHref, backLabel } from the open page
 
   useEffect(() => {
     if (!user) {
@@ -114,13 +117,14 @@ export function NavProvider({ children, onNavigate }) {
     supportEnabled,
     paletteOpen,
     setPaletteOpen,
+    pageHeader,
     goTo,
     ...prefs,
   };
 
   return (
     <NavContext.Provider value={value}>
-      {children}
+      <PageHeaderContext.Provider value={setPageHeader}>{children}</PageHeaderContext.Provider>
       <CommandPalette
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
@@ -144,3 +148,28 @@ export function useNav() {
   if (!ctx) throw new Error("useNav must be used inside <NavProvider>");
   return ctx;
 }
+
+/**
+ * Pages call this instead of rendering their own title. The top bar shows:
+ * - `title`    — only when the page is not a menu screen (the menu name is used otherwise)
+ * - `crumb`    — extra breadcrumb for record / form context, e.g. "Edit Order - 1234"
+ * - `subtitle` — muted description next to the breadcrumb
+ * - `backHref` — back arrow (e.g. to the list)
+ * Safe outside the dashboard shell (no-op).
+ */
+export function usePageHeader({ title, crumb, subtitle, backHref, backLabel } = {}) {
+  const set = useContext(PageHeaderContext);
+  useEffect(() => {
+    if (set) set({ title, crumb, subtitle, backHref, backLabel });
+  }, [set, title, crumb, subtitle, backHref, backLabel]);
+  useEffect(() => () => set?.(null), [set]);
+}
+
+/** Current page title for small screens (mobile bar). */
+export function MobilePageTitle({ className }) {
+  const ctx = useContext(NavContext);
+  const h = ctx?.pageHeader;
+  const text = h?.crumb || ctx?.activeItem?.name || h?.title || "";
+  return text ? <span className={className}>{text}</span> : null;
+}
+

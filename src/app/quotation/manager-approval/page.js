@@ -40,6 +40,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const COLUMN_FILTER_KEYS = [
   "quotation_number",
   "quotation_number_op",
@@ -512,20 +513,12 @@ export default function QuotationManagerApprovalPage() {
 
   const calculatePaginatedTableHeight = () => "calc(100vh - 140px)";
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Branch Manager Approvals", subtitle: activeTab === TAB_PENDING ? "Review pending quotations and approve/reject from this queue." : "View approved and rejected quotation history records." });
   return (
     <ProtectedRoute>
       <Container className="flex flex-col gap-1 py-1 h-full min-h-0 max-w-[1536px] mx-auto">
-        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border pb-1.5 mb-1">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">
-              Branch Manager Approvals
-            </h1>
-            <p className="text-[11px] text-slate-500">
-              {activeTab === TAB_PENDING
-                ? "Review pending quotations and approve/reject from this queue."
-                : "View approved and rejected quotation history records."}
-            </p>
-          </div>
+        <div className="flex items-center justify-end flex-wrap gap-2 border-b border-border pb-1.5 mb-1">
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-auto">
             <TabsList className="h-8 bg-white border border-slate-200 rounded-lg px-1 py-0">
               <TabsTrigger value={TAB_PENDING} className="text-[11px] font-semibold px-2 py-1">

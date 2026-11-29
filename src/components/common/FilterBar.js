@@ -20,6 +20,7 @@ export default function FilterBar({
   onChange,
   onClear,
   showLabels = false,
+  actions,
 }) {
   const hasAnyValue = Object.values(values).some(
     (v) => v != null && String(v).trim() !== ""
@@ -115,6 +116,7 @@ export default function FilterBar({
           Clear filters
         </Button>
       )}
+      {actions ? <div className="ml-auto flex flex-wrap items-center gap-1.5">{actions}</div> : null}
     </div>
   );
 }

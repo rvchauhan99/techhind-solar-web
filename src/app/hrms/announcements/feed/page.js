@@ -10,6 +10,7 @@ import { unwrap } from "@/lib/apiUnwrap";
 import { toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 function stripHtml(html) {
   if (!html) return "";
   return String(html)
@@ -50,17 +51,12 @@ export default function HrmsAnnouncementsFeedPage() {
     };
   }, []);
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "My Announcements", subtitle: `Active announcements for your department {meta?.department_id ? \` (#$${meta.department_id})\` : ""}.` });
   return (
     <ProtectedRoute>
       <div className="p-4 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">My Announcements</h1>
-            <p className="text-sm text-muted-foreground">
-              Active announcements for your department
-              {meta?.department_id ? ` (#${meta.department_id})` : ""}.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-start justify-end gap-3">
           <Button size="sm" variant="outline" onClick={() => router.push("/hrms")}>
             Back to HRMS
           </Button>

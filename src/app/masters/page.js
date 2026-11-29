@@ -31,6 +31,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import { toastSuccess, toastError } from "@/utils/toast";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const VISIBILITY_OPTIONS = [
     { value: "active", label: "Yes" },
     { value: "inactive", label: "No" },
@@ -150,6 +151,8 @@ function ensureTermsSortOrderField(fields) {
 }
 
 export default function MastersPage() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Masters" });
     const { modulePermissions, currentModuleId } = useAuth();
     const [masters, setMastersList] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -703,7 +706,6 @@ export default function MastersPage() {
     return (
         <ProtectedRoute>
             <div className="flex flex-col h-full">
-                <h1 className="text-2xl font-bold mb-2">Masters</h1>
 
                 <div className="flex gap-0 flex-1 min-h-0">
                     {/* Master List Sidebar */}

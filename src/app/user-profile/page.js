@@ -10,7 +10,10 @@ import { toastError } from '@/utils/toast';
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 function UserProfileContent() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "User Profile" });
   const [tab, setTab] = useState(0);
   const handleTab = (_, v) => setTab(v);
 
@@ -108,7 +111,6 @@ function UserProfileContent() {
     <>
       <Box sx={{ p: 2, width: '100%' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant="h5">User Profile</Typography>
           {/* <Typography variant="body2" color="text.secondary">Home / User List / User Profile</Typography> */}
         </Box>
 

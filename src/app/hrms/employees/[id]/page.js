@@ -24,6 +24,7 @@ import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import { listBranches } from "@/services/companyService";
 import AttendanceCalendar from "@/app/hrms/attendance/components/AttendanceCalendar";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 function initials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
@@ -63,6 +64,8 @@ export default function HrmsEmployeeDetailPage() {
   const router = useRouter();
 
   const [emp, setEmp] = useState(null);
+  // Employee name as breadcrumb (the profile card below stays as record data).
+  usePageHeader({ crumb: emp ? emp.user?.name || emp.emp_code : undefined, backHref: "/hrms/employees", backLabel: "Employees" });
   const [loading, setLoading] = useState(true);
   const [branches, setBranches] = useState([]);
   const [quotas, setQuotas] = useState([]);

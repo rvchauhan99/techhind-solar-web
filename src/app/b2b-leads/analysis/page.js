@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Button } from "@/components/ui/button";
 import DateField from "@/components/common/DateField";
 import Select, { MenuItem } from "@/components/common/Select";
@@ -65,6 +66,7 @@ import {
   LabelList,
 } from "recharts";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const EMPTY_FILTERS = {
   from: "",
   to: "",
@@ -422,26 +424,14 @@ export default function B2bLeadsAnalysisPage() {
     Array.isArray(v) ? v.length > 0 : v != null && String(v).trim() !== ""
   ).length;
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "B2B Leads Analysis", backHref: "/b2b-leads", backLabel: "B2B Leads", subtitle: `Pipeline · Velocity · Risks · Tenant growth${report?.meta?.visibility === "my_team" ? " · My team scope" : ""}` });
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-slate-50 via-slate-50 to-indigo-50/40 text-slate-900">
-        <div className="mx-auto max-w-[1440px] px-3 py-4 pb-12 space-y-3.5">
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <div className="flex items-center gap-2.5">
-              <div className="bg-gradient-to-br from-indigo-500 to-blue-600 p-2 rounded-xl shadow-sm border border-indigo-400/20">
-                <IconChartBar size={18} className="text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-black tracking-tight bg-gradient-to-r from-slate-900 to-slate-600 bg-clip-text text-transparent leading-tight">
-                  B2B Leads Analysis
-                </h1>
-                <p className="text-[11px] text-slate-500">
-                  Pipeline · Velocity · Risks · Tenant growth
-                  {report?.meta?.visibility === "my_team" ? " · My team scope" : ""}
-                </p>
-              </div>
-            </div>
+          <div className="flex items-center justify-end gap-2 flex-wrap mb-2">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="flex items-center gap-1 text-[10px] text-slate-400">
                 <IconCalendar size={11} /> Quick:
@@ -462,45 +452,35 @@ export default function B2bLeadsAnalysisPage() {
                   {p.label}
                 </button>
               ))}
-              {activeFilterCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
-                  {activeFilterCount} filters
-                </Badge>
-              )}
-              <Button size="sm" variant="outline" onClick={resetFilters} disabled={loading} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
-              </Button>
               <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="h-7 text-xs gap-1 px-2">
                 <IconDownload size={11} /> {exporting ? "…" : "Export"}
-              </Button>
-              <Button size="sm" onClick={applyFilters} disabled={loading} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> Apply
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => router.push("/b2b-leads")} className="h-7 text-xs px-2">
-                Back
               </Button>
             </div>
           </div>
 
           {/* Filters */}
           <Card className="rounded-xl shadow-sm border-slate-200 bg-white">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="w-full flex items-center justify-between px-3 py-2 hover:bg-slate-50 rounded-xl"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <IconFilter size={12} /> Advanced Filters
-                {activeFilterCount > 0 && (
-                  <Badge variant="secondary" className="text-[10px] h-4 px-1">
-                    {activeFilterCount}
-                  </Badge>
-                )}
-              </span>
-              {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-            </button>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="min-w-0 flex-1 flex items-center justify-between px-3 py-2 hover:bg-slate-50 rounded-xl"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <IconFilter size={12} /> Advanced Filters
+                  {activeFilterCount > 0 && (
+                    <Badge variant="secondary" className="text-[10px] h-4 px-1">
+                      {activeFilterCount}
+                    </Badge>
+                  )}
+                </span>
+                {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+              </button>
+              <FilterResetIcon show={activeFilterCount > 0} onReset={resetFilters} />
+            </div>
             {filtersOpen && (
-              <div className="border-t border-slate-100 px-3 py-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+              <div className="border-t border-slate-100 px-3 py-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                 <DateField label="From" name="from" fullWidth value={filters.from} onChange={(e) => fc("from", e.target.value)} />
                 <DateField label="To" name="to" fullWidth value={filters.to} onChange={(e) => fc("to", e.target.value)} />
                 <MultiSelect
@@ -566,6 +546,8 @@ export default function B2bLeadsAnalysisPage() {
                   placeholder="Type to search..."
                   clearable
                 />
+              </div>
+                <FilterDrawerFooter onReset={resetFilters} onApply={() => { applyFilters(); setFiltersOpen(false); }} />
               </div>
             )}
           </Card>

@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Alert,
-  Typography,
 } from "@mui/material";
 import Link from "next/link";
 import AutocompleteField from "@/components/common/AutocompleteField";
@@ -69,7 +68,6 @@ export default function RoleModuleForm({ defaultValues = null, onSubmit, loading
 
   return (
     <Box component="form" onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} sx={{ display: "grid", gap: 2, maxWidth: 700 }}>
-      <Typography variant="h5">{defaultValues?.id ? 'Update Role-Module' : 'Add Role-Module'}</Typography>
       {serverError ? <Alert severity="error">{serverError}</Alert> : null}
 
       <AutocompleteField

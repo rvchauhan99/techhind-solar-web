@@ -50,6 +50,7 @@ import {
 } from "@/utils/orderFormatters";
 import { printPlanningBomByOrderId } from "@/utils/challanPrintUtils";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const COLUMNS = [
   { key: "pending", title: "Pending", headerBg: "#dc2626", chipBg: "#b91c1c" },
   { key: "partial", title: "Partial Delivered", headerBg: "#eab308", chipBg: "#ca8a04" },
@@ -127,6 +128,8 @@ const isTeamAssignmentPending = (order) => {
 };
 
 export default function DeliveryExecutionPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Delivery Execution & Team Planning" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -397,9 +400,6 @@ export default function DeliveryExecutionPage() {
     >
       <Card className="rounded-xl shadow-sm border-slate-200 bg-white">
         <div className="flex flex-col sm:flex-row items-center gap-1.5 px-2 py-1.5">
-          <h1 className="text-base font-bold text-slate-900 whitespace-nowrap shrink-0">
-            Delivery Execution & Team Planning
-          </h1>
           <OrderListQuickSearch
             value={quickSearch}
             onValueChange={handleQuickSearchChange}

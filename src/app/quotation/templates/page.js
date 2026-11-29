@@ -30,7 +30,10 @@ import { Button as ThemeButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function QuotationTemplatesPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Quotation PDF Templates" });
   const router = useRouter();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -155,7 +158,6 @@ export default function QuotationTemplatesPage() {
             >
               ← Quotations
             </ThemeButton>
-            <h1 className="text-xl font-semibold">Quotation PDF Templates</h1>
           </div>
           <ThemeButton size="sm" className="gap-1" onClick={handleOpenAdd}>
             <IconPlus className="size-4" />

@@ -14,6 +14,7 @@ import { getIcon } from "@/utils/iconMapper";
 import { unwrap } from "@/lib/apiUnwrap";
 import * as hrmsService from "@/services/hrmsService";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const GROUPS = [
   { title: "People", keys: ["hrms_employees", "hrms_departments", "hrms_designations"] },
   {
@@ -85,6 +86,8 @@ const COUNT_LABEL = {
 };
 
 export default function HrmsHubPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "HRMS", subtitle: "People, time, leave, payroll and reports. Pending approvals are highlighted." });
   const router = useRouter();
   const { user } = useAuth();
   const [counts, setCounts] = useState({});
@@ -186,13 +189,7 @@ export default function HrmsHubPage() {
   return (
     <ProtectedRoute>
       <div className="p-4 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">HRMS</h1>
-            <p className="text-sm text-muted-foreground">
-              People, time, leave, payroll and reports. Pending approvals are highlighted.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-start justify-end gap-3">
           {punchStatus !== null || tiles.some((t) => t.key === "hrms_attendance") ? (
             <Card className="flex items-center gap-2 px-3 py-2">
               <IconFingerprint className="size-4 text-primary" />

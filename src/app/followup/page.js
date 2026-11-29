@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { toastSuccess, toastError } from "@/utils/toast";
-import { IconPhoneCall, IconFileDescription, IconCalendar, IconRefresh } from "@tabler/icons-react";
+import { IconPhoneCall, IconFileDescription, IconCalendar, IconDownload } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -23,6 +23,7 @@ import FollowupListFilterPanel, {
 import followupService from "@/services/followupService";
 import FollowupForm from "./components/FollowupForm";
 import { useAuth } from "@/hooks/useAuth";
+import { FilterResetIcon } from "@/components/common/FilterCardParts";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import { formatDate } from "@/utils/dataTableUtils";
@@ -519,41 +520,33 @@ export default function FollowupPage() {
         fullWidth
         addButtonLabel={currentPerm.can_create ? "Add Followup" : undefined}
         onAddClick={currentPerm.can_create ? () => handleOpenModal(null) : undefined}
-        exportButtonLabel="Export"
-        onExportClick={handleExport}
-        exportDisabled={exporting}
+        actions={
+          <>
+            <span className="flex items-center gap-1 text-[10px] text-slate-400">
+              <IconCalendar size={11} /> Quick:
+            </span>
+            {DATE_PRESETS.map((p) => (
+              <button
+                key={p.value}
+                onClick={() => handlePreset(p)}
+                className={[
+                  "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
+                  effectiveActivePreset === p.label
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                ].join(" ")}
+              >
+                {p.label}
+              </button>
+            ))}
+            <FilterResetIcon show onReset={handleClearFilters} />
+            <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="gap-1">
+              <IconDownload className="size-4" /> Export
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col flex-1 min-h-0 gap-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap px-1 py-0.5">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="flex items-center gap-1 text-[10px] text-slate-400">
-                <IconCalendar size={11} /> Quick:
-              </span>
-              {DATE_PRESETS.map((p) => (
-                <button
-                  key={p.value}
-                  onClick={() => handlePreset(p)}
-                  className={[
-                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
-                    effectiveActivePreset === p.label
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
-                  ].join(" ")}
-                >
-                  {p.label}
-                </button>
-              ))}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleClearFilters}
-                className="h-7 text-xs gap-1 px-2"
-              >
-                <IconRefresh size={11} /> Reset
-              </Button>
-            </div>
-          </div>
           <FollowupListFilterPanel
             open={filterPanelOpen}
             onToggle={setFilterPanelOpen}

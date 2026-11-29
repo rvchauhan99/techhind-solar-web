@@ -2,7 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { IconCash, IconDownload, IconNotes, IconFilter, IconRefresh, IconCalendar, IconX, IconCoinRupee, IconHistory, IconPhoneCall, IconEye, IconBrandWhatsapp } from "@tabler/icons-react";
+import { IconDownload, IconNotes, IconFilter, IconCalendar, IconCoinRupee, IconHistory, IconPhoneCall, IconEye, IconBrandWhatsapp } from "@tabler/icons-react";
 import OrderListFilterPanel, {
   EMPTY_VALUES as ORDER_FILTER_EMPTY_VALUES,
   ORDER_STAGE_OPTIONS,
@@ -14,6 +14,7 @@ import { useListingQueryState } from "@/hooks/useListingQueryState";
 import paymentOutstandingService from "@/services/paymentOutstandingService";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon } from "@/components/common/FilterCardParts";
 import { Card, CardContent } from "@/components/ui/card";
 import PaymentFollowUpForm from "./components/PaymentFollowUpForm";
 import PaymentFollowUpHistory from "./components/PaymentFollowUpHistory";
@@ -22,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PaymentOutstandingAnalysis from "./components/PaymentOutstandingAnalysis";
 import { formatRupeesInteger } from "@/utils/orderFormatters";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INR = (v) => formatRupeesInteger(v);
 const fmtINDate = (d) => {
   if (!d) return "-";
@@ -143,6 +145,8 @@ function countActive(f) {
 }
 
 export default function PaymentOutstandingPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Payment Outstanding", subtitle: "All orders with pending payment and quick actions" });
   const { page, limit, setPage, setLimit } = useListingQueryState({ defaultLimit: 25 });
   const [totalCount, setTotalCount] = useState(0);
   const [filters, setFilters] = useState(getInitialFilters());
@@ -379,120 +383,79 @@ export default function PaymentOutstandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-full bg-slate-50 text-slate-900">
       <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
         {/* Tabs wrapper (switcher rendered in header for space saving) */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 
-          {/* Header + Quick Filters + CSV Export (top right) */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="bg-emerald-500/10 p-1.5 rounded-lg">
-                <IconCash size={16} stroke={2} className="text-emerald-600" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-base font-bold tracking-tight text-slate-900 leading-tight">Payment Outstanding</h1>
-                  <TabsList className="h-7 bg-white border border-slate-200 rounded-lg px-1 py-0">
-                    <TabsTrigger value="report" className="text-[11px] font-semibold px-2 py-1">Report</TabsTrigger>
-                    <TabsTrigger value="summary" className="text-[11px] font-semibold px-2 py-1">Summary</TabsTrigger>
-                  </TabsList>
-                </div>
-                <p className="text-[11px] text-slate-500">All orders with pending payment and quick actions.</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="flex items-center gap-1 text-[10px] text-slate-400">
-                <IconCalendar size={11} /> Quick:
-              </span>
-              {DATE_PRESETS.map((p) => (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <TabsList className="h-7 w-auto shrink-0 bg-white border border-slate-200 rounded-lg px-1 py-0">
+              <TabsTrigger value="report" className="text-[11px] font-semibold px-2 py-1">Report</TabsTrigger>
+              <TabsTrigger value="summary" className="text-[11px] font-semibold px-2 py-1">Summary</TabsTrigger>
+            </TabsList>
+            <div className="h-4 w-px bg-slate-200 mx-0.5" />
+            {PAYMENT_TYPE_TABS.map((tab) => {
+              const isActive = activePaymentTypeTab === tab.value;
+              return (
                 <button
-                  key={p.label}
-                  onClick={() => handlePreset(p)}
+                  key={tab.value || "all"}
+                  onClick={() => handlePaymentTypeTab(tab.value)}
                   className={[
-                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
-                    activePreset === p.label
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                    "flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-all",
+                    isActive
+                      ? (tab.activeCls || "bg-primary text-primary-foreground border-primary")
+                      : `bg-white ${tab.cls}`,
                   ].join(" ")}
                 >
-                  {p.label}
+                  {tab.label}
                 </button>
-              ))}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              {STATUS_TABS.map((t) => (
-                <button
-                  key={t.value || "all-status"}
-                  onClick={() => handleStatusTab(t.value)}
-                  className={[
-                    "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
-                    (filters.status || "") === (t.value || "")
-                      ? "bg-slate-100 text-slate-800 border-slate-400"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-700",
-                  ].join(" ")}
-                >
-                  {t.label}
-                </button>
-              ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{activeCount} active</Badge>
-              )}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              <Button size="sm" variant="outline" onClick={handleClearFilters} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
+              );
+            })}
+            <div className="ml-auto flex items-center gap-1.5">
+              <FilterResetIcon show={activeCount > 0} onReset={handleClearFilters} />
+              <Button size="sm" variant={filterPanelOpen ? "default" : "outline"} onClick={() => setFilterPanelOpen((o) => !o)} className="h-7 text-xs gap-1 px-2">
+                <IconFilter size={11} /> Filters
+                {activeCount > 0 && <Badge variant="secondary" className="text-[10px] h-4 px-1">{activeCount}</Badge>}
               </Button>
-              <Button size="sm" onClick={() => setFilterPanelOpen((o) => !o)} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> {filterPanelOpen ? "Hide" : "Filters"}
-              </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs gap-1 px-2 ml-1" onClick={exportCsv}>
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1 px-2" onClick={exportCsv}>
                 <IconDownload size={12} /> Excel
               </Button>
             </div>
           </div>
 
-          {/* Payment Type Quick Tabs + Applied Filter Chips (same row) */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {PAYMENT_TYPE_TABS.map((tab) => {
-                const isActive = activePaymentTypeTab === tab.value;
-                return (
-                  <button
-                    key={tab.value || "all"}
-                    onClick={() => handlePaymentTypeTab(tab.value)}
-                    className={[
-                      "flex items-center gap-1 text-[11px] font-semibold px-3 py-1 rounded-full border transition-all",
-                      isActive
-                        ? (tab.activeCls || "bg-primary text-primary-foreground border-primary")
-                        : `bg-white ${tab.cls}`,
-                    ].join(" ")}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {chips.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Filters:</span>
-                {chips.map(({ key, label, value }) => (
-                  <button
-                    key={key}
-                    onClick={() => removeChip(key)}
-                    className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                  >
-                    {label}: <span className="font-semibold">{value}</span>
-                    <IconX size={9} />
-                  </button>
-                ))}
-                <button
-                  onClick={handleClearFilters}
-                  className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-                >
-                  Clear all
-                </button>
-              </div>
-            )}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <IconCalendar size={11} className="text-slate-400" />
+            {DATE_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                onClick={() => handlePreset(p)}
+                className={[
+                  "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
+                  activePreset === p.label
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                ].join(" ")}
+              >
+                {p.label}
+              </button>
+            ))}
+            <div className="h-4 w-px bg-slate-200 mx-0.5" />
+            {STATUS_TABS.map((t) => (
+              <button
+                key={t.value || "all-status"}
+                onClick={() => handleStatusTab(t.value)}
+                className={[
+                  "text-[11px] px-2 py-0.5 rounded-full border font-medium transition-all",
+                  (filters.status || "") === (t.value || "")
+                    ? "bg-slate-100 text-slate-800 border-slate-400"
+                    : "bg-white border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-700",
+                ].join(" ")}
+              >
+                {t.label}
+              </button>
+            ))}
+            {chips.length > 0 && <div className="h-4 w-px bg-slate-200 mx-0.5" />}
+            <FilterChips chips={chips} onRemove={removeChip} spacer={false} />
           </div>
 
           {/* Collapsible Advanced Filters */}

@@ -12,7 +12,6 @@ import {
   IconChartPie,
   IconLayoutKanban,
   IconList,
-  IconHome,
   IconDownload,
 } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
@@ -23,6 +22,7 @@ import KanbanBoard from "./KanbanBoard";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import { toast } from "sonner";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 /** Filter keys persisted in the URL by ListView (useListingQueryState). */
 const LIST_EXPORT_FILTER_KEYS = [
   "customer_name",
@@ -44,6 +44,8 @@ const LIST_EXPORT_FILTER_KEYS = [
 ];
 
 export default function MarketingLeadsPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Marketing Leads" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const [view, setView] = useState(() => (searchParams.get("view") === "list" ? "list" : "kanban"));
@@ -149,8 +151,7 @@ export default function MarketingLeadsPage() {
   return (
     <ProtectedRoute>
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold flex-1">Marketing Leads</h1>
+        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="default"
@@ -212,13 +213,6 @@ export default function MarketingLeadsPage() {
                   Kanban View
                 </>
               )}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => router.push("/home")}
-            >
-              <IconHome className="mr-2 size-4" />
-              Home
             </Button>
           </div>
         </div>

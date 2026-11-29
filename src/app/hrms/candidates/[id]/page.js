@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  IconArrowLeft,
   IconCalendarPlus,
   IconCircleCheck,
   IconExternalLink,
@@ -442,15 +441,6 @@ export default function HrmsCandidateDetailPage() {
         {!loading && candidate ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => router.push("/hrms/candidates")}
-              >
-                <IconArrowLeft className="mr-1 h-4 w-4" />
-                Pipeline
-              </Button>
               <Button
                 type="button"
                 size="sm"

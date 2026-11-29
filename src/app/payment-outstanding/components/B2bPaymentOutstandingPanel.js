@@ -38,6 +38,7 @@ import AutocompleteField from "@/components/common/AutocompleteField";
 import Input from "@/components/common/Input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Card, CardContent } from "@/components/ui/card";
 import b2bPaymentOutstandingService from "@/services/b2bPaymentOutstandingService";
 import b2bClientService from "@/services/b2bClientService";
@@ -607,56 +608,33 @@ export default function B2bPaymentOutstandingPanel() {
               {t.label}
             </button>
           ))}
-          <div className="h-4 w-px bg-slate-200 mx-1" />
-          {activeCount > 0 && (
-            <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{activeCount} active</Badge>
-          )}
-          <Button size="sm" variant="outline" onClick={handleReset} className="h-7 text-xs gap-1 px-2">
-            <IconRefresh size={12} /> Reset
-          </Button>
-          <Button size="sm" onClick={handleApply} className="h-7 text-xs gap-1 px-2 bg-[#00823b] hover:bg-[#00823b]/90 text-white">
-            <IconFilter size={12} /> Apply
-          </Button>
         </div>
       </div>
 
-      {/* Active Filter Chips */}
-      {chips.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap px-0.5">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Filters:</span>
-          {chips.map(({ key, label, value }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => removeChip(key)}
-              className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full border border-slate-200 bg-white text-slate-600 hover:border-red-300 hover:text-red-600 transition-colors"
-            >
-              <span className="text-slate-400">{label}:</span>
-              <span className="max-w-[120px] truncate">{value}</span>
-              <IconX size={10} />
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Advanced Filters Collapsible Card */}
       <Card className="rounded-lg shadow-sm border-slate-200 bg-white overflow-visible">
-        <button
-          type="button"
-          onClick={() => setFiltersOpen((o) => !o)}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 hover:bg-slate-50 transition-colors rounded-lg"
-        >
-          <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-            <IconFilter size={12} /> Advanced Filters
-          </span>
-          {filtersOpen ? (
-            <IconChevronUp size={13} className="text-slate-400" />
-          ) : (
-            <IconChevronDown size={13} className="text-slate-400" />
-          )}
-        </button>
+        <div className="flex items-center gap-1 pr-1.5">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            className="min-w-0 flex-1 flex items-center justify-between px-2.5 py-1.5 hover:bg-slate-50 transition-colors rounded-lg"
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              <IconFilter size={12} /> Advanced Filters
+            </span>
+            {filtersOpen ? (
+              <IconChevronUp size={13} className="text-slate-400" />
+            ) : (
+              <IconChevronDown size={13} className="text-slate-400" />
+            )}
+          </button>
+          <FilterChips chips={chips} onRemove={removeChip} spacer={false} />
+          <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+        </div>
         {filtersOpen && (
-          <div className="border-t border-slate-100 px-2.5 py-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="border-t border-slate-100 px-2.5 py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
             <Input
               name="order_no"
               label="Order #"
@@ -728,6 +706,8 @@ export default function B2bPaymentOutstandingPanel() {
               value={filters.order_date_to}
               onChange={(e) => setFilters((p) => ({ ...p, order_date_to: e.target.value }))}
             />
+          </div>
+            <FilterDrawerFooter onReset={handleReset} onApply={() => { handleApply(); setFiltersOpen(false); }} />
           </div>
         )}
       </Card>

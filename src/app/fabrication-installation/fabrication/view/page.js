@@ -1,18 +1,18 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Box, Paper, Alert, CircularProgress, Grid } from "@mui/material";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
-import { Button } from "@/components/ui/button";
 import CustomerProjectDetails from "@/app/confirm-orders/view/components/CustomerProjectDetails";
 import Fabrication from "@/app/confirm-orders/components/Fabrication";
 import orderService from "@/services/orderService";
 import { toastError } from "@/utils/toast";
 import { COMPACT_SECTION_HEADER_CLASS } from "@/utils/formConstants";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 function FabricationViewContent() {
-    const router = useRouter();
+  usePageHeader({ title: "Fabrication", backHref: "/fabrication-installation", backLabel: "Fabrication & Installation" });
     const searchParams = useSearchParams();
     const orderId = searchParams.get("id");
     const [loading, setLoading] = useState(true);
@@ -96,9 +96,6 @@ function FabricationViewContent() {
                     >
                         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5, flexShrink: 0 }}>
                             <div className={COMPACT_SECTION_HEADER_CLASS}>Fabrication</div>
-                            <Button size="sm" variant="outline" onClick={() => router.push("/fabrication-installation")}>
-                                Back
-                            </Button>
                         </Box>
                         <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
                             <Fabrication

@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { IconArrowLeft, IconHistory } from "@tabler/icons-react";
+import { IconHistory } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
@@ -43,7 +41,6 @@ function monthOptions() {
 }
 
 export default function PayrollRunsPage() {
-  const router = useRouter();
   const months = useMemo(monthOptions, []);
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
   const [q, setQ] = useState("");
@@ -172,11 +169,8 @@ export default function PayrollRunsPage() {
       <ListingPageContainer
         title="Payroll Run History"
         subtitle="Every payroll attempt — manual and scheduled — with what it processed"
-        actions={
-          <Button size="sm" variant="outline" onClick={() => router.push("/hrms/payroll")}>
-            <IconArrowLeft className="size-4" /> Back to payroll
-          </Button>
-        }
+        backHref="/hrms/payroll"
+        backLabel="Payroll"
       >
         <PayrollRunsFilterPanel
           values={filterPanelValues}

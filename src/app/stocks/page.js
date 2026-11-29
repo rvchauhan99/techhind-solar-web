@@ -11,8 +11,8 @@ import {
   IconChevronUp,
   IconFilter,
   IconPackage,
-  IconRefresh,
   IconReportAnalytics,
+  IconDownload,
   IconX,
 } from "@tabler/icons-react";
 import {
@@ -39,6 +39,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import PaginationControls from "@/components/common/PaginationControls";
 import { Button } from "@/components/ui/button";
+import { FilterChips, FilterResetIcon } from "@/components/common/FilterCardParts";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import AutocompleteField from "@/components/common/AutocompleteField";
@@ -829,47 +830,10 @@ export default function StockPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title={qtyOnly ? "Stock Quantity" : "iStock Dashboard"}
-        exportButtonLabel="Export"
-        onExportClick={handleExport}
-        exportDisabled={exporting}
+        subtitle={`${qtyOnly ? "Stock quantities without price details" : "Product Type focus with GST-aware valuation"} · After Reserve = Total AVL - Reserved`}
       >
         <div className="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded [&::-webkit-scrollbar-thumb]:bg-muted-foreground/20">
           <div className="flex flex-col gap-2 p-1 pt-0">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="bg-indigo-500/10 p-1.5 rounded-lg">
-                <IconReportAnalytics size={16} className="text-indigo-600" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold leading-tight">
-                  {qtyOnly ? "Quantity Insights" : "Inventory Insights"}
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  {qtyOnly
-                    ? "Stock quantities without price details"
-                    : "Product Type focus with GST-aware valuation"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  After Reserve = Total AVL - Reserved
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
-                {activeFilterChips.length} active
-              </Badge>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={resetAllFilters}
-                className="h-7 text-xs gap-1 px-2"
-              >
-                <IconRefresh size={11} />
-                Reset
-              </Button>
-            </div>
-          </div>
-
           <div className="flex items-center gap-1.5 flex-wrap">
             {productTypeTabs.map((option) => {
               const isActive = String(filters.product_type_id || "") === String(option.value || "");
@@ -939,19 +903,28 @@ export default function StockPage() {
                 </div>
               </>
             )}
+            <div className="ml-auto flex items-center gap-1.5">
+              <FilterResetIcon show={activeFilterChips.length > 0} onReset={resetAllFilters} />
+              <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="h-7 text-xs gap-1 px-2">
+                <IconDownload size={12} /> Export
+              </Button>
+            </div>
           </div>
 
           <Card className="rounded-xl border border-border bg-card overflow-visible">
-            <button
-              onClick={() => setFiltersOpen((open) => !open)}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl hover:bg-muted/30 transition-colors"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold">
-                <IconFilter size={12} />
-                Advanced Filters
-              </span>
-              {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-            </button>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                onClick={() => setFiltersOpen((open) => !open)}
+                className="min-w-0 flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl hover:bg-muted/30 transition-colors"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
+                  <IconFilter size={12} />
+                  Advanced Filters
+                </span>
+                {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+              </button>
+              <FilterChips chips={activeFilterChips} onRemove={removeFilterChip} spacer={false} />
+            </div>
             {filtersOpen && (
               <div className="border-t border-border/50 p-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
                 <AutocompleteField
@@ -1155,19 +1128,6 @@ export default function StockPage() {
             )}
           </Card>
 
-          {activeFilterChips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {activeFilterChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  onClick={() => removeFilterChip(chip.key)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary/30 bg-primary/10 text-primary text-[10px] hover:border-red-300 hover:text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  {chip.label}: <span className="font-semibold">{chip.value}</span>
-                </button>
-              ))}
-            </div>
-          )}
 
           <div className={`grid grid-cols-2 md:grid-cols-3 ${qtyOnly ? "xl:grid-cols-4" : "xl:grid-cols-6"} gap-2`}>
             <StatCard

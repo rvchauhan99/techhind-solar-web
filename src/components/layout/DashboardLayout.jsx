@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { getAccessToken } from "@/lib/authStorage";
 import Sidebar from "@/components/layout/Sidebar";
-import { NavProvider } from "@/components/layout/nav/NavContext";
+import { NavProvider, MobilePageTitle } from "@/components/layout/nav/NavContext";
 import TopBar from "@/components/layout/nav/TopBar";
 import { Button } from "@/components/ui/button";
 import {
@@ -307,6 +307,7 @@ export default function DashboardLayout({ children }) {
                 Solar
               </span>
             </Link>
+            <MobilePageTitle className="text-muted-foreground min-w-0 truncate text-sm font-medium" />
             <Button
               type="button"
               variant="outline"

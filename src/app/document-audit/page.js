@@ -2,16 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
-import {
-  IconChecklist,
-  IconFilter,
-  IconChevronDown,
-  IconChevronUp,
-  IconRefresh,
-  IconX,
-} from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconFilter, IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import DateField from "@/components/common/DateField";
 import Input from "@/components/common/Input";
 import AutocompleteField from "@/components/common/AutocompleteField";
@@ -19,6 +12,7 @@ import OrderListQuickSearch from "@/components/common/OrderListQuickSearch";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import DocumentAuditTable from "./components/DocumentAuditTable";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
@@ -67,6 +61,8 @@ function getChips(filters) {
 }
 
 export default function DocumentAuditPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Document Audit" });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -123,30 +119,7 @@ export default function DocumentAuditPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-3 py-2 pb-4 space-y-1.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="bg-blue-500/10 p-1 rounded-lg">
-                <IconChecklist size={14} stroke={2} className="text-blue-600" />
-              </div>
-              <h1 className="text-sm font-bold tracking-tight text-slate-900">Document Audit</h1>
-              <span className="text-[11px] text-slate-400 hidden sm:inline">· Review & Approve Documents</span>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
-                  {activeCount} active
-                </Badge>
-              )}
-              <Button size="sm" variant="outline" onClick={reset} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={() => apply()} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> Apply
-              </Button>
-            </div>
-          </div>
-
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
           <div className="rounded-xl shadow-sm border border-slate-200 bg-white overflow-visible">
             <div className="flex flex-col sm:flex-row items-center gap-2 px-2.5 py-1.5">
               <button
@@ -167,6 +140,7 @@ export default function DocumentAuditPage() {
                   <IconChevronDown size={13} className="text-slate-400" />
                 )}
               </button>
+              <FilterChips chips={chips} onRemove={removeChip} />
               <OrderListQuickSearch
                 value={quickSearch}
                 onValueChange={handleQuickSearchChange}
@@ -174,10 +148,12 @@ export default function DocumentAuditPage() {
                 placeholder="Quick Search (Order/Customer/Doc Type/Keyword)"
                 className="w-full sm:w-[320px] sm:ml-auto"
               />
+              <FilterResetIcon show={activeCount > 0} onReset={reset} />
             </div>
 
             {filtersOpen && (
-              <div className="border-t border-slate-100 px-2.5 py-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
+              <div className="border-t border-slate-100 px-2.5 py-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
                 <DateField
                   label="Date From"
                   name="start_date"
@@ -235,32 +211,10 @@ export default function DocumentAuditPage() {
                   onChange={(e) => setField("search", e.target.value || null)}
                 />
               </div>
+              <FilterDrawerFooter onReset={reset} onApply={() => { apply(); setFiltersOpen(false); }} />
+              </div>
             )}
           </div>
-
-          {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Filters:
-              </span>
-              {chips.map(({ key, label, value }) => (
-                <button
-                  key={key}
-                  onClick={() => removeChip(key)}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                >
-                  {label}: <span className="font-semibold">{value}</span>
-                  <IconX size={9} />
-                </button>
-              ))}
-              <button
-                onClick={reset}
-                className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
 
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
             <DocumentAuditTable key={refreshKey} filterParams={appliedFilters} />

@@ -4,11 +4,9 @@ import { useState, useEffect, useMemo } from "react";
 import mastersService from "@/services/mastersService";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import {
-  IconPackage,
   IconFilter,
   IconChevronDown,
   IconChevronUp,
-  IconRefresh,
   IconCalendar,
   IconX,
   IconCheck,
@@ -17,7 +15,7 @@ import {
   IconLock,
   IconBox,
 } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { FilterChips, FilterResetIcon } from "@/components/common/FilterCardParts";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import DateField from "@/components/common/DateField";
@@ -27,6 +25,7 @@ import { getReferenceOptionsSearch } from "@/services/mastersService";
 import ReportFilters from "./components/ReportFilters";
 import SerializedInventoryReport from "./components/SerializedInventoryReport";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
@@ -150,6 +149,8 @@ function countActive(f) {
 }
 
 export default function SerializedInventoryReportPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Serialized Inventory Report", subtitle: "Serials · Status · Warehouse · Inward" });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -232,61 +233,7 @@ export default function SerializedInventoryReportPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-2 py-2 pb-6 space-y-2">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="bg-emerald-500/10 p-1 rounded-lg">
-                <IconPackage size={14} stroke={2} className="text-emerald-600" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold tracking-tight text-slate-900 leading-tight">
-                  Serialized Inventory Report
-                </h1>
-                <p className="text-[10px] text-slate-500">
-                  Serials · Status · Warehouse · Inward
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="flex items-center gap-1 text-[9px] text-slate-400">
-                <IconCalendar size={10} /> Quick:
-              </span>
-              {DATE_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  onClick={() => handlePreset(p)}
-                  className={[
-                    "text-[10px] px-1.5 py-0 rounded-full border font-medium transition-all",
-                    activePreset === p.label
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
-                  ].join(" ")}
-                >
-                  {p.label}
-                </button>
-              ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[9px] h-4 px-1">
-                  {activeCount} active
-                </Badge>
-              )}
-              <div className="h-3 w-px bg-slate-200 mx-0.5" />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleReset}
-                className="h-6 text-[10px] gap-1 px-1.5"
-              >
-                <IconRefresh size={10} /> Reset
-              </Button>
-              <Button size="sm" onClick={handleApply} className="h-6 text-[10px] gap-1 px-1.5">
-                <IconFilter size={10} /> Apply
-              </Button>
-            </div>
-          </div>
-
-          {/* Status Quick Tabs */}
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
           <div className="flex items-center gap-1 flex-wrap">
             {STATUS_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -307,13 +254,33 @@ export default function SerializedInventoryReportPage() {
                 </button>
               );
             })}
+            <div className="ml-auto flex items-center gap-1 flex-wrap">
+              <span className="flex items-center gap-1 text-[9px] text-slate-400">
+                <IconCalendar size={10} /> Quick:
+              </span>
+              {DATE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  onClick={() => handlePreset(p)}
+                  className={[
+                    "text-[10px] px-1.5 py-0 rounded-full border font-medium transition-all",
+                    activePreset === p.label
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-white border-slate-200 text-slate-500 hover:border-primary hover:text-primary",
+                  ].join(" ")}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Collapsible Advanced Filters */}
           <Card className="rounded-xl shadow-sm border-slate-200 bg-white overflow-visible">
+            <div className="flex items-center gap-1 pr-1.5">
             <button
               onClick={() => setFiltersOpen((o) => !o)}
-              className="w-full flex items-center justify-between px-2 py-1 hover:bg-slate-50 transition-colors rounded-xl"
+              className="min-w-0 flex-1 flex items-center justify-between px-2 py-1 hover:bg-slate-50 transition-colors rounded-xl"
             >
               <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
                 <IconFilter size={11} /> Advanced Filters
@@ -329,6 +296,9 @@ export default function SerializedInventoryReportPage() {
                 <IconChevronDown size={11} className="text-slate-400" />
               )}
             </button>
+            <FilterChips chips={chips} onRemove={removeChip} spacer={false} />
+            <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+            </div>
             {filtersOpen && (
               <ReportFilters
                 filters={filters}
@@ -339,30 +309,6 @@ export default function SerializedInventoryReportPage() {
             )}
           </Card>
 
-          {/* Active Filter Chips */}
-          {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Filters:
-              </span>
-              {chips.map(({ key, label, value }) => (
-                <button
-                  key={key}
-                  onClick={() => removeChip(key)}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                >
-                  {label}: <span className="font-semibold">{value}</span>
-                  <IconX size={9} />
-                </button>
-              ))}
-              <button
-                onClick={handleReset}
-                className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
 
           {/* Main View */}
           <SerializedInventoryReport

@@ -28,6 +28,7 @@ import B2bSalesOrderLinesReport from "./components/B2bSalesOrderLinesReport";
 import Select, { MenuItem } from "@/components/common/Select";
 import { useB2bSalesOrderLabels } from "@/hooks/useB2bSalesOrderLabels";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const getLast3MonthsDateRange = () => {
   const n = new Date();
   const start = new Date(n);
@@ -317,24 +318,13 @@ export default function B2bSalesOrderLinesReportPage() {
     setRefreshKey((k) => k + 1);
   };
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: soLabels.linesReportTitle, subtitle: "Line level order value \u00b7 shipment progress \u00b7 pending insights" });
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
         <div className="mx-auto max-w-[1500px] px-2 py-2 pb-6 space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="bg-blue-500/10 p-1 rounded-lg">
-                <IconFileAnalytics size={15} className="text-blue-600" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold tracking-tight text-slate-900 leading-tight">
-                  {soLabels.linesReportTitle}
-                </h1>
-                <p className="text-[10px] text-slate-500">
-                  Line level order value · shipment progress · pending insights
-                </p>
-              </div>
-            </div>
+          <div className="flex items-center justify-end gap-2 flex-wrap">
             <div className="flex items-center gap-1 flex-wrap">
               <div className="flex items-center gap-1">
                 <span className="text-[9px] text-slate-400 whitespace-nowrap">Filtered by:</span>

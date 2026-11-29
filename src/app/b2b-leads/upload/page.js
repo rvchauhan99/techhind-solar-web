@@ -20,6 +20,7 @@ import b2bLeadService from "@/services/b2bLeadService";
 import { toastError, toastSuccess } from "@/utils/toast";
 import { cn } from "@/lib/utils";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function B2bLeadsUploadPage() {
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -155,6 +156,8 @@ export default function B2bLeadsUploadPage() {
   };
 
   const StatusCell = ({ status }) => {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "B2B Leads Bulk Upload", subtitle: "Import dealer and business leads using the Excel template. Review validation results before saving." });
     switch (status) {
       case "valid":
       case "imported":
@@ -182,13 +185,7 @@ export default function B2bLeadsUploadPage() {
     <ProtectedRoute>
       <div className="min-h-full flex flex-col pt-2 bg-gradient-to-b from-muted/30 to-transparent">
         <Container className="flex-1 max-w-[1536px] mx-auto py-4 w-full">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6 px-2">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">B2B Leads Bulk Upload</h1>
-              <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-                Import dealer and business leads using the Excel template. Review validation results before saving.
-              </p>
-            </div>
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-end gap-4 mb-6 px-2">
             <div className="flex items-center gap-3 self-start">
               {result && (
                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-xs py-1 px-2.5">

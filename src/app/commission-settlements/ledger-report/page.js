@@ -13,6 +13,7 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import DateField from "@/components/common/DateField";
@@ -21,6 +22,7 @@ import { getReferenceOptionsSearch } from "@/services/mastersService";
 import CommissionLedgerReportView from "./components/CommissionLedgerReportView";
 import { masterAutocompleteValue, referenceAutocompleteDisplay } from "../utils/filterChips";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const PERMISSION_MODULE_KEY = "/commission-settlements/ledger-report";
 
 function findModuleRecursive(list, matchPredicate) {
@@ -116,6 +118,8 @@ function countActive(f) {
 }
 
 export default function CommissionLedgerReportPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Commission ledger report", subtitle: "Bank statement \u00b7 Payout debits show UTR/ref \u00b7 Date range filters payout date" });
   const { user, modulePermissions, fetchPermissionForModule } = useAuth();
   const permModule = useMemo(
     () => findModuleByPermissionKey(user?.modules || [], PERMISSION_MODULE_KEY),
@@ -161,7 +165,7 @@ export default function CommissionLedgerReportPage() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [activePreset, setActivePreset] = useState(null);
   const [selectedStatuses, setSelectedStatuses] = useState([]);
 
@@ -225,21 +229,8 @@ export default function CommissionLedgerReportPage() {
             }
           }
         `}</style>
-        <div className="mx-auto max-w-[1440px] space-y-2 px-3 py-2 pb-6 print:max-w-none print:px-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-primary/10 p-1.5">
-                <IconBuildingBank size={16} className="text-primary" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold leading-tight tracking-tight">
-                  Commission ledger report
-                </h1>
-                <p className="text-[11px] text-slate-500">
-                  Bank statement · Payout debits show UTR/ref · Date range filters payout date
-                </p>
-              </div>
-            </div>
+        <div className="mx-auto max-w-[1440px] space-y-2 px-3 py-2 print:max-w-none print:px-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="flex items-center gap-1 text-[10px] text-slate-400">
                 <IconCalendar size={11} /> Period:
@@ -259,38 +250,31 @@ export default function CommissionLedgerReportPage() {
                   {p.label}
                 </button>
               ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                  {activeCount} active
-                </Badge>
-              )}
-              <Button size="sm" variant="outline" onClick={handleReset} className="h-7 gap-1 px-2 text-xs">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={handleApply} className="h-7 gap-1 px-2 text-xs">
-                <IconFilter size={11} /> Apply
-              </Button>
             </div>
           </div>
 
           <Card className="overflow-visible rounded-xl border-slate-200 bg-white shadow-sm print:hidden">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="flex w-full items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <IconFilter size={12} /> Filters
-                {activeCount > 0 && (
-                  <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                    {activeCount}
-                  </Badge>
-                )}
-              </span>
-              {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-            </button>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="flex min-w-0 flex-1 items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <IconFilter size={12} /> Filters
+                  {activeCount > 0 && (
+                    <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                      {activeCount}
+                    </Badge>
+                  )}
+                </span>
+                {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+              </button>
+              <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+            </div>
             {filtersOpen && (
-              <div className="space-y-2 border-t border-slate-100 px-3 py-2.5">
+              <div className="border-t border-slate-100 px-3 py-2.5">
+                <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                   <div className="space-y-0.5">
                     <AutocompleteField
@@ -368,6 +352,8 @@ export default function CommissionLedgerReportPage() {
                   />
                   Include in-settlement & approved transactions
                 </label>
+              </div>
+                <FilterDrawerFooter onReset={handleReset} onApply={() => { handleApply(); setFiltersOpen(false); }} />
               </div>
             )}
           </Card>

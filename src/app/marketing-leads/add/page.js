@@ -9,7 +9,10 @@ import MarketingLeadForm from "../components/MarketingLeadForm";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import { toastError, toastSuccess } from "@/utils/toast";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function AddMarketingLeadPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Add Marketing Lead" });
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (values) => {
@@ -32,9 +35,6 @@ export default function AddMarketingLeadPage() {
       <div className="min-h-full bg-gradient-to-b from-muted/30 to-transparent">
         <Container className="pt-2">
           <Box sx={{ p: PAGE_PADDING }}>
-            <Typography variant="h5" sx={{ mb: 2, fontWeight: 700 }}>
-              Add Marketing Lead
-            </Typography>
             <MarketingLeadForm onSubmit={handleSubmit} loading={saving} />
           </Box>
         </Container>
