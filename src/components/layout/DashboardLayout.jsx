@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { getAccessToken } from "@/lib/authStorage";
 import Sidebar from "@/components/layout/Sidebar";
+import { NavProvider } from "@/components/layout/nav/NavContext";
+import TopBar from "@/components/layout/nav/TopBar";
 import { Button } from "@/components/ui/button";
 import {
   IconMenu2,
@@ -58,12 +60,13 @@ export default function DashboardLayout({ children }) {
     !isMobile && sidebarCollapsed && sidebarHoverExpanded;
   const layoutSidebarExpanded = !sidebarCollapsed;
 
-  // Mobile drawer must never use the desktop icon-rail width (w-16)
+  // Dual-rail sidebar: rail (68px) + context panel (262px) = 330px. Collapsed = rail only.
+  // Mobile drawer must never use the desktop icon-rail width (w-17)
   const sidebarShellWidthClass = isMobile
-    ? "w-64 max-w-[85vw]"
+    ? "w-[330px] max-w-[90vw]"
     : layoutSidebarExpanded || isFloatingHover
-      ? "w-64"
-      : "w-16";
+      ? "w-[330px]"
+      : "w-17";
 
   const persistFocusFullscreen = useCallback((next) => {
     setFocusFullscreen(next);
@@ -193,6 +196,7 @@ export default function DashboardLayout({ children }) {
   }
 
   return (
+    <NavProvider onNavigate={() => setSidebarOpen(false)}>
     <div className="bg-background relative flex h-screen overflow-hidden">
       {focusFullscreen && (
         <div className="fixed top-2 right-2 z-[1600] flex gap-1">
@@ -277,8 +281,8 @@ export default function DashboardLayout({ children }) {
           focusFullscreen
             ? "lg:pl-0"
             : layoutSidebarExpanded
-              ? "lg:pl-64"
-              : "lg:pl-16"
+              ? "lg:pl-[330px]"
+              : "lg:pl-17"
         }`}
       >
         {/* Mobile top bar */}
@@ -317,6 +321,14 @@ export default function DashboardLayout({ children }) {
           </div>
         )}
 
+        {!focusFullscreen && (
+          <TopBar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={handleToggleCollapse}
+            onEnterFocusFullscreen={() => persistFocusFullscreen(true)}
+          />
+        )}
+
         <main
           className={
             focusFullscreen
@@ -328,5 +340,6 @@ export default function DashboardLayout({ children }) {
         </main>
       </div>
     </div>
+    </NavProvider>
   );
 }

@@ -91,6 +91,10 @@ import {
   IconTable,
   IconGridDots,
   IconClipboardList,
+  IconTargetArrow,
+  IconStack2,
+  IconWallet,
+  IconAdjustments,
 } from "@tabler/icons-react";
 
 const iconMap = {
@@ -255,6 +259,20 @@ const iconMap = {
   event_note: IconCalendarEvent,
   b2b_leads: IconUsersGroup,
   b2b_lead_followup: IconCalendarEvent,
+
+  // Sidebar rail domains (modules keyed nav_*, see API migration 20261130100000)
+  nav_home: IconLayoutDashboard,
+  nav_sales: IconTargetArrow,
+  nav_orders: IconPackage,
+  nav_b2b: IconBuildingStore,
+  nav_supply: IconStack2,
+  nav_finance: IconWallet,
+  nav_service: IconTool,
+  nav_people: IconUsersGroup,
+  nav_field: IconMapPin,
+  nav_reports: IconChartBar,
+  nav_admin: IconAdjustments,
+  hrms: IconUsersGroup,
 };
 
 /**

@@ -106,7 +106,16 @@ export default function HrmsHubPage() {
   }, []);
 
   const tiles = useMemo(() => {
-    const root = (user?.modules || []).find((m) => m.key === "hrms");
+    // `hrms` may be nested in the menu (e.g. under "People & Field") — find it anywhere in the tree.
+    const findKey = (nodes, key) => {
+      for (const n of nodes || []) {
+        if (n?.key === key) return n;
+        const hit = findKey(n?.submodules, key);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const root = findKey(user?.modules, "hrms");
     const out = [];
     const walk = (nodes) => {
       for (const n of nodes || []) {

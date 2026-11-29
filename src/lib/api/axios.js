@@ -275,7 +275,8 @@ axiosInstance.interceptors.response.use(
     }
 
     // 403: any permission denied -> redirect to Access Denied page (Back + Home)
-    if (status === 403 && typeof window !== "undefined") {
+    // Background calls (e.g. sidebar count badges) pass `_silent403: true` to just fail quietly.
+    if (status === 403 && typeof window !== "undefined" && !error?.config?._silent403) {
       const pagePath =
         typeof window.location !== "undefined"
           ? window.location.pathname + window.location.search
