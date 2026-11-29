@@ -293,7 +293,7 @@ export default function HrmsAttendanceRequestsPage() {
         sortable: false,
         render: (row) => (
           <div className="flex flex-wrap items-center justify-end gap-1">
-            {row.status === "pending_l1" && (
+            {row.status === "pending_l1" && row.can_act_l1 && (
               <>
                 <Button size="sm" variant="outline" onClick={() => openDecision(row, 1, "approve")}>
                   Approve (L1)
@@ -303,7 +303,7 @@ export default function HrmsAttendanceRequestsPage() {
                 </Button>
               </>
             )}
-            {row.status === "pending_l2" && perm.can_update && (
+            {row.status === "pending_l2" && row.can_act_l2 && (
               <>
                 <Button size="sm" onClick={() => openDecision(row, 2, "approve")}>
                   Approve (L2)
@@ -313,7 +313,7 @@ export default function HrmsAttendanceRequestsPage() {
                 </Button>
               </>
             )}
-            {row.status !== "pending_l1" && row.status !== "pending_l2" && (
+            {!row.can_act_l1 && !row.can_act_l2 && (
               <span className="text-xs text-muted-foreground">No action</span>
             )}
           </div>

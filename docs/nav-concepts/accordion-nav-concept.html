@@ -1,0 +1,398 @@
+<title>TechHind Accordion Nav Concept</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: sticky navy sidebar, single-open accordion groups, collapses to icon rail with click-flyouts; HRMS group gated behind a tenant-flag toggle */
+:root{
+  --bg:#f8fafc; --surface:#ffffff; --surface-2:#eef1f5; --border:#e2e8f0;
+  --fg:#101828; --fg-muted:#64748b; --fg-faint:#94a3b8;
+  --brand-dark:#1b365d; --brand-hover:#142847; --brand-primary:#00823b; --brand-accent:#f37021;
+  --accent-weak:#e3f3ea;
+  --success:#00823b; --success-weak:#e3f3ea; --warning:#c2410c; --warning-weak:#fdf0e6;
+  --shadow: 0 10px 30px -12px rgb(20 24 34 / .18);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1420; --surface:#161c2b; --surface-2:#1c2434; --border:#2b3447;
+    --fg:#e7eaf1; --fg-muted:#98a1b3; --fg-faint:#6c7589;
+    --accent-weak:#163327;
+    --success:#34c77b; --success-weak:#13291e; --warning:#f0a05e; --warning-weak:#33220f;
+    --shadow: 0 10px 30px -12px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1420; --surface:#161c2b; --surface-2:#1c2434; --border:#2b3447;
+  --fg:#e7eaf1; --fg-muted:#98a1b3; --fg-faint:#6c7589;
+  --accent-weak:#163327;
+  --success:#34c77b; --success-weak:#13291e; --warning:#f0a05e; --warning-weak:#33220f;
+  --shadow: 0 10px 30px -12px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;}
+.ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+
+/* ---------- sidebar (fixed navy brand skin, same in both themes) ---------- */
+.sidebar{width:272px;flex-shrink:0;background:var(--brand-dark);border-right:1px solid #0f1f3a;
+  display:flex;flex-direction:column;height:100%;transition:width .18s ease;position:relative;z-index:30;color:#cfe0f5}
+.sidebar.collapsed{width:76px}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 14px 14px;border-bottom:1px solid #0f1f3a;flex-shrink:0}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--brand-primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px}
+.brand-name{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13.5px;letter-spacing:.2px;white-space:nowrap;color:#fff}
+.brand-sub{font-size:10.5px;color:#9db3cf;white-space:nowrap}
+.sidebar.collapsed .brand-text{display:none}
+.collapse-btn{margin-left:auto;background:none;border:1px solid #2a4064;border-radius:8px;width:28px;height:28px;
+  display:flex;align-items:center;justify-content:center;color:#9db3cf;cursor:pointer;flex-shrink:0}
+.collapse-btn:hover{color:#fff;background:var(--brand-hover)}
+.sidebar.collapsed .collapse-btn{margin-left:0}
+
+.filter-wrap{padding:12px 14px;border-bottom:1px solid #0f1f3a;flex-shrink:0}
+.sidebar.collapsed .filter-wrap{display:none}
+.filter-box{display:flex;align-items:center;gap:8px;background:var(--brand-hover);border:1px solid #2a4064;
+  border-radius:9px;padding:7px 10px;color:#9db3cf}
+.filter-box input{border:none;background:none;outline:none;color:#fff;font-size:13px;width:100%;font-family:inherit}
+.filter-box input::placeholder{color:#7d96b8}
+
+.nav-scroll{flex:1;overflow-y:auto;padding:10px 10px 10px}
+.nav-top-link,.group-head{display:flex;align-items:center;gap:11px;width:100%;border:none;background:none;cursor:pointer;
+  color:#cfe0f5;font-family:inherit;font-size:13.5px;font-weight:500;padding:9px 10px;border-radius:7px;text-align:left;
+  border-left:3px solid transparent}
+.nav-top-link:hover,.group-head:hover{background:var(--brand-hover);color:#fff}
+.nav-top-link.active{background:var(--brand-hover);color:#fff;border-left-color:var(--brand-primary)}
+.label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.micro{display:none;font-size:9px;font-weight:700;letter-spacing:.02em;line-height:1.1}
+.sidebar.collapsed .label,.sidebar.collapsed .chev,.sidebar.collapsed .count{display:none}
+.sidebar.collapsed .micro{display:block}
+.sidebar.collapsed .nav-top-link,.sidebar.collapsed .group-head{flex-direction:column;gap:4px;justify-content:center;padding:9px 4px;border-left:none}
+.count{font-size:10.5px;color:#9db3cf;background:var(--brand-hover);border-radius:20px;padding:1px 7px;flex-shrink:0}
+.chev{transition:transform .15s ease;color:#7d96b8;flex-shrink:0}
+.group-head[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.group{margin-top:2px}
+.group-panel{display:none;padding:2px 0 6px 14px;margin-left:19px;border-left:1px solid #2a4064}
+.group[data-open="true"] .group-panel{display:block}
+.sub-heading{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7d96b8;
+  padding:10px 10px 4px;display:flex;align-items:center;gap:6px}
+.soon-pill{font-size:9px;letter-spacing:.03em;text-transform:none;font-weight:700;color:var(--brand-accent);
+  background:rgb(243 112 33 / .15);border-radius:20px;padding:1px 7px}
+.item{display:flex;align-items:center;gap:9px;padding:6.5px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:#aec1dc}
+.item:hover{background:var(--brand-hover);color:#fff}
+.item.active{background:var(--brand-hover);color:#fff;font-weight:600}
+.item .dot{width:5px;height:5px;border-radius:50%;background:#7d96b8;flex-shrink:0}
+.item.active .dot{background:var(--brand-primary)}
+.item.disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+.sep{height:1px;background:#0f1f3a;margin:10px 4px}
+
+.hrms-toggle-row{display:flex;align-items:center;gap:9px;padding:10px 12px;margin:4px 10px 2px;border-radius:8px;
+  background:rgb(255 255 255 / .04);border:1px dashed #2a4064}
+.hrms-toggle-row span.lbl{flex:1;font-size:11.5px;color:#9db3cf;line-height:1.3}
+.switch{position:relative;width:34px;height:19px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch .track{position:absolute;inset:0;background:#2a4064;border-radius:20px;transition:.15s;cursor:pointer}
+.switch .track::before{content:"";position:absolute;width:14px;height:14px;left:2.5px;top:2.5px;background:#cfe0f5;border-radius:50%;transition:.15s}
+.switch input:checked + .track{background:var(--brand-primary)}
+.switch input:checked + .track::before{transform:translateX(15px);background:#fff}
+
+.flyout{position:fixed;left:86px;width:240px;background:var(--brand-dark);border:1px solid #2a4064;border-radius:12px;
+  box-shadow:var(--shadow);padding:10px 0;z-index:50;max-height:70vh;overflow-y:auto;color:#cfe0f5}
+.flyout-title{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px;padding:2px 14px 8px;border-bottom:1px solid #2a4064;margin-bottom:4px;color:#fff}
+
+/* ---------- main ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+.topbar{height:60px;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--surface);
+  display:flex;align-items:center;gap:14px;padding:0 20px}
+.mobile-menu-btn{display:none;background:none;border:none;color:var(--fg);cursor:pointer}
+.search-pill{flex:1;max-width:420px;display:flex;align-items:center;gap:8px;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--fg-muted);font-size:13px}
+.search-pill input{border:none;background:none;outline:none;color:var(--fg);width:100%;font-family:inherit;font-size:13px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.icon-btn{position:relative;background:none;border:none;color:var(--fg-muted);cursor:pointer;display:flex}
+.icon-btn:hover{color:var(--fg)}
+.dot-badge{position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;background:var(--brand-accent);border:1.5px solid var(--surface)}
+.user{display:flex;align-items:center;gap:9px;padding-left:12px;border-left:1px solid var(--border)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--brand-primary);color:#fff;display:flex;
+  align-items:center;justify-content:center;font-weight:700;font-size:12.5px;font-family:"Space Grotesk",sans-serif}
+.user-meta{display:none}
+@media (min-width:640px){.user-meta{display:block}}
+.user-name{font-size:12.5px;font-weight:600}
+.user-role{font-size:11px;color:var(--fg-muted)}
+
+.content{flex:1;overflow-y:auto;padding:26px 28px 40px}
+.crumb{font-size:12px;color:var(--fg-muted);margin-bottom:6px}
+.crumb b{color:var(--fg)}
+h1{font-family:"Space Grotesk",sans-serif;font-size:24px;margin:0;text-wrap:balance}
+.page-note{color:var(--fg-muted);font-size:13px;margin-top:5px;max-width:560px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.cards{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
+.card-icon{width:32px;height:32px;border-radius:9px;background:var(--accent-weak);color:var(--brand-primary);
+  display:flex;align-items:center;justify-content:center}
+.card-val{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;margin-top:12px}
+.card-label{font-size:12.5px;color:var(--fg-muted);margin-top:2px}
+.delta{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:20px;padding:2px 8px;margin-top:9px}
+.delta.good{color:var(--success);background:var(--success-weak)}
+.delta.warn{color:var(--warning);background:var(--warning-weak)}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-top:22px;overflow:hidden}
+.panel-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-head h2{font-size:14.5px;margin:0;font-family:"Space Grotesk",sans-serif}
+.panel-head span{font-size:11.5px;color:var(--fg-faint)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;color:var(--fg-faint);text-transform:uppercase;letter-spacing:.05em;padding:9px 18px;font-weight:600}
+td{padding:11px 18px;border-top:1px solid var(--border)}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--surface-2)}
+.tag{font-size:11px;color:var(--fg-muted);background:var(--surface-2);border-radius:20px;padding:2px 8px}
+
+.overlay{position:fixed;inset:0;background:rgb(10 12 20 / .45);opacity:0;pointer-events:none;transition:opacity .15s;z-index:25}
+.overlay.show{opacity:1;pointer-events:auto}
+
+@media (max-width:880px){
+  .sidebar{position:fixed;left:0;top:0;height:100%;width:280px;transform:translateX(-100%);transition:transform .2s ease}
+  .sidebar.mobile-open{transform:translateX(0)}
+  .sidebar.collapsed{width:280px}
+  .mobile-menu-btn{display:flex}
+  .collapse-btn{display:none}
+}
+</style>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">TH</div>
+      <div class="brand-text">
+        <div class="brand-name">TECHHIND SOLAR</div>
+        <div class="brand-sub">Platform</div>
+      </div>
+      <button class="collapse-btn" id="collapseBtn" title="Collapse sidebar"></button>
+    </div>
+    <div class="filter-wrap">
+      <div class="filter-box">
+        <span id="filterIcon"></span>
+        <input id="filterInput" placeholder="Search menus…" />
+      </div>
+    </div>
+    <nav class="nav-scroll" id="navScroll"></nav>
+  </aside>
+
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="mobile-menu-btn" id="mobileMenuBtn"></button>
+      <div class="search-pill"><span id="searchIcon"></span><input placeholder="Search inquiries, orders, commission reports…" /></div>
+      <div class="topbar-right">
+        <button class="icon-btn" title="Notifications"><span id="bellIcon"></span><span class="dot-badge"></span></button>
+        <div class="user">
+          <div class="avatar">AK</div>
+          <div class="user-meta"><div class="user-name">Aarav Kapoor</div><div class="user-role">Sales Admin</div></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="crumb" id="crumb">Home</div>
+      <h1 id="pageTitle">Dashboard</h1>
+      <p class="page-note">Concept preview — this mockup focuses on navigation structure. Figures below are placeholder, illustrative data only.</p>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Recent activity</h2><span>Example data</span></div>
+        <table>
+          <thead><tr><th>Item</th><th>Group</th><th>Updated</th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  home:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9.5h5V15h2v4.5h5V10"/>',
+  funnel:'<path d="M4 5h16l-6.3 8.2V18l-3.4 1.7v-6.5L4 5Z"/>',
+  clipboard:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V4.5"/><path d="M8.5 13.2l2.2 2.2 4.3-4.6"/>',
+  badge:'<rect x="5.5" y="4" width="13" height="17" rx="2.5"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><circle cx="12" cy="10.3" r="2.1"/><path d="M8.7 16.3c.6-1.8 2-2.8 3.3-2.8s2.7 1 3.3 2.8"/>',
+  box:'<path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/>',
+  chart:'<path d="M4 20V10"/><path d="M11 20V4"/><path d="M18 20v-7"/><path d="M3 20h18"/>',
+  cash:'<ellipse cx="12" cy="6.4" rx="7" ry="2.7"/><path d="M5 6.4v5.3c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V6.4"/><path d="M5 11.7V17c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-5.3"/>',
+  exchange:'<path d="M4 8h13"/><path d="M14 4.3 17.3 8 14 11.7"/><path d="M20 16H7"/><path d="M10 19.7 6.7 16 10 12.3"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.8a7.7 7.7 0 0 0-1.7-1l-.4-2.4h-4l-.4 2.4a7.7 7.7 0 0 0-1.7 1l-2.3-.8-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.8a7.7 7.7 0 0 0 1.7 1l.4 2.4h4l.4-2.4a7.7 7.7 0 0 0 1.7-1l2.3.8 2-3.4-2-1.5Z"/>',
+  chevron:'<path d="M6 9l6 6 6-6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  bell:'<path d="M6 10a6 6 0 1 1 12 0c0 3.2 1 5 2 6H4c1-1 2-2.8 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  panel:'<rect x="3.5" y="4" width="17" height="16" rx="2.2"/><path d="M9.5 4v16"/>'
+};
+function ic(name){ return `<svg class="ic" viewBox="0 0 24 24">${ICONS[name]}</svg>`; }
+document.getElementById('filterIcon').innerHTML = ic('search');
+document.getElementById('searchIcon').innerHTML = ic('search');
+document.getElementById('bellIcon').innerHTML = ic('bell');
+document.getElementById('collapseBtn').innerHTML = ic('panel');
+document.getElementById('mobileMenuBtn').innerHTML = ic('menu');
+
+const NAV = [
+  {id:'crm', label:'CRM & Pre-Sales', icon:'funnel', short:'CRM', sub:[
+    {heading:'Leads', items:['Marketing Leads','Meta Lead Ads','B2B Leads']},
+    {heading:'Inquiries', items:['Inquiry','Site Visit','Followup','Site Survey','Inquiry Documents','Quotation']}
+  ]},
+  {id:'sales', label:'Sales & Orders', icon:'clipboard', short:'SALES', sub:[
+    {heading:'Orders', items:['Pending Orders','Fabrication & Installation','Confirm Orders','Closed Orders','Cancelled Orders','Order Documents','Delivery Report','Payment Audit','Document Audit']},
+    {heading:'Service', items:['Add Quick Service','Service Tickets','My Service Tickets','Service Project Search','Service Warranty Claims','Service Dashboard']}
+  ]},
+  {id:'procurement', label:'Procurement & Inventory', icon:'box', short:'PROC', sub:[
+    {heading:'Procurement', items:['Product','Bill of Materials','Project Price List','Supplier Master','Purchase Orders','PO Inwards','PO Lines']},
+    {heading:'Inventory', items:['Stocks','Inventory Ledger','Stock Transfers','Stock Adjustments','Serialized Inventory Report','Stock Ledger']},
+    {heading:'Production', items:['Production/Assembly Dashboard','BOM Master','Work Orders'], soon:true}
+  ]},
+  {id:'b2b', label:'B2B Trading', icon:'exchange', short:'B2B', sub:[
+    {heading:'Clients & Quotes', items:['B2B Clients','B2B Sales Quotes','B2B Sales Orders','B2B Sales Planning','Sales Planning Dashboard']},
+    {heading:'Payments & Shipping', items:['B2B Order Payments','B2B Payments Report','B2B Payment Outstanding','B2B Shipments','B2B Shipment Returns','B2B Invoices']}
+  ]},
+  {id:'commission', label:'Commission', icon:'cash', short:'COMM', sub:[
+    {heading:'Rates & Pending', items:['User Order Commission Rates','Commission Pending (Unsettled)','Commission Pending Approval']},
+    {heading:'Settlement & Payout', items:['Commission Settlement Report','Settled Commission History','Commission Ledger Report','Commission Payout','Pending Payout Approval']}
+  ]},
+  {id:'admin', label:'Platform & Admin', icon:'settings', short:'ADMIN', sub:[
+    {heading:'Settings', items:['Users Master','Roles','Modules','Role Modules','Company Profile','Masters','Billing','Admin']},
+    {heading:'Automation', items:['WhatsApp Setup','Agent Master','Agent Logs']}
+  ]},
+  {id:'hrms', label:'HRMS', icon:'badge', short:'HRMS', gated:true, sub:[
+    {heading:'People', items:['Employees','Departments','Designations','Holidays','Leave Types']},
+    {heading:'Attendance & Leave', items:['Attendance','Attendance Requests','Leaves','Annexure','Attendance Report','Leave Report','Leave Balance Report']}
+  ]}
+];
+
+const navScroll = document.getElementById('navScroll');
+let hrmsEnabled = false;
+
+function groupCount(g){ return g.sub.reduce((n,s)=>n+s.items.length,0); }
+
+function renderNav(){
+  let html = `<button class="nav-top-link active" id="dashLink">${ic('home')}<span class="label">Dashboard</span><span class="micro">HOME</span></button><div class="sep"></div>`;
+  NAV.forEach(g=>{
+    if (g.gated && !hrmsEnabled) return;
+    html += `<div class="group" data-id="${g.id}" data-open="false">
+      <button class="group-head" aria-expanded="false" title="${g.label}">${ic(g.icon)}<span class="label">${g.label}</span><span class="count">${groupCount(g)}</span>${ic('chevron')}<span class="micro">${g.short}</span></button>
+      <div class="group-panel">${renderSubItems(g)}</div>
+    </div>`;
+  });
+  html += `<div class="hrms-toggle-row">
+    <span class="lbl">HRMS module<br>${hrmsEnabled? 'enabled for this tenant':'disabled for this tenant'}</span>
+    <label class="switch"><input type="checkbox" id="hrmsToggle" ${hrmsEnabled?'checked':''}><span class="track"></span></label>
+  </div>`;
+  navScroll.innerHTML = html;
+  document.getElementById('dashLink').addEventListener('click', ()=>selectItem('Dashboard', null, null, document.getElementById('dashLink')));
+  document.getElementById('hrmsToggle').addEventListener('change', e=>{ hrmsEnabled = e.target.checked; renderNav(); });
+  navScroll.querySelectorAll('.group-head').forEach(btn=>btn.addEventListener('click', e=>onGroupClick(e.currentTarget)));
+  navScroll.querySelectorAll('.item:not(.disabled)').forEach(el=>el.addEventListener('click', e=>{
+    const t = e.currentTarget;
+    selectItem(t.dataset.item, t.dataset.group, t.dataset.heading, t);
+  }));
+}
+function renderSubItems(g){
+  return g.sub.map(s=>`<div class="sub-heading">${s.heading}${s.soon?'<span class="soon-pill">Soon</span>':''}</div>` +
+    s.items.map(i=>`<div class="item${s.soon?' disabled':''}" data-item="${i}" data-group="${g.label}" data-heading="${s.heading}"><span class="dot"></span><span class="label">${i}</span></div>`).join('')
+  ).join('');
+}
+
+function onGroupClick(btn){
+  const group = btn.closest('.group');
+  const willOpen = group.dataset.open !== 'true';
+  if (document.getElementById('sidebar').classList.contains('collapsed')){
+    openFlyout(group, btn);
+    return;
+  }
+  navScroll.querySelectorAll('.group').forEach(g=>{ g.dataset.open='false'; g.querySelector('.group-head').setAttribute('aria-expanded','false'); });
+  if (willOpen){ group.dataset.open='true'; btn.setAttribute('aria-expanded','true'); }
+}
+
+let flyoutEl = null;
+function closeFlyout(){ if (flyoutEl){ flyoutEl.remove(); flyoutEl=null; } }
+function openFlyout(group, btn){
+  closeFlyout();
+  const g = NAV.find(x=>x.id===group.dataset.id);
+  const rect = btn.getBoundingClientRect();
+  flyoutEl = document.createElement('div');
+  flyoutEl.className = 'flyout';
+  flyoutEl.style.top = Math.min(rect.top, window.innerHeight-300) + 'px';
+  flyoutEl.innerHTML = `<div class="flyout-title">${g.label}</div>` + renderSubItems(g);
+  document.body.appendChild(flyoutEl);
+  flyoutEl.querySelectorAll('.item:not(.disabled)').forEach(el=>el.addEventListener('click', e=>{
+    const t = e.currentTarget;
+    selectItem(t.dataset.item, t.dataset.group, t.dataset.heading, null);
+    closeFlyout();
+  }));
+  setTimeout(()=>document.addEventListener('click', onDocClickCloseFlyout, {once:true}), 0);
+}
+function onDocClickCloseFlyout(e){ if (flyoutEl && !flyoutEl.contains(e.target)) closeFlyout(); }
+
+function selectItem(label, group, heading, el){
+  document.getElementById('pageTitle').textContent = label;
+  document.getElementById('crumb').innerHTML = group ? `Home · <b>${group}</b>${heading? ' · '+heading:''}` : 'Home';
+  navScroll.querySelectorAll('.item, .nav-top-link').forEach(n=>n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (!group) document.getElementById('dashLink').classList.add('active');
+  if (window.innerWidth <= 880) closeMobile();
+}
+
+document.getElementById('filterInput').addEventListener('input', e=>{
+  const q = e.target.value.trim().toLowerCase();
+  navScroll.querySelectorAll('.group').forEach(groupEl=>{
+    let anyMatch = false;
+    groupEl.querySelectorAll('.item').forEach(item=>{
+      const match = !q || item.textContent.toLowerCase().includes(q);
+      item.style.display = match ? 'flex' : 'none';
+      if (match) anyMatch = true;
+    });
+    groupEl.style.display = (!q || anyMatch) ? '' : 'none';
+    groupEl.dataset.open = q ? 'true' : groupEl.dataset.open;
+    groupEl.querySelector('.group-head').setAttribute('aria-expanded', q ? 'true' : groupEl.querySelector('.group-head').getAttribute('aria-expanded'));
+  });
+});
+
+const sidebar = document.getElementById('sidebar');
+document.getElementById('collapseBtn').addEventListener('click', ()=>{
+  sidebar.classList.toggle('collapsed');
+  closeFlyout();
+});
+document.getElementById('mobileMenuBtn').addEventListener('click', ()=>openMobile());
+const overlay = document.getElementById('overlay');
+overlay.addEventListener('click', closeMobile);
+function openMobile(){ sidebar.classList.add('mobile-open'); overlay.classList.add('show'); }
+function closeMobile(){ sidebar.classList.remove('mobile-open'); overlay.classList.remove('show'); }
+
+const CARDS = [
+  {icon:'truck', label:'Open Orders', val:'218', delta:'+14 this week', cls:'good'},
+  {icon:'users', label:'New Inquiries', val:'96', delta:'+8 today', cls:'good'},
+  {icon:'cash', label:'Pending Commission Payout', val:'₹4.2L', delta:'12 approvals due', cls:'warn'},
+  {icon:'box', label:'Low Stock Items', val:'7', delta:'needs reorder', cls:'warn'}
+];
+document.getElementById('cards').innerHTML = CARDS.map(c=>`
+  <div class="card">
+    <div class="card-icon">${ic(c.icon)}</div>
+    <div class="card-val">${c.val}</div>
+    <div class="card-label">${c.label}</div>
+    <div class="delta ${c.cls}">${c.delta}</div>
+  </div>`).join('');
+
+const ROWS = [
+  ['Commission Settlement Report','Commission','2 min ago'],
+  ['Confirm Orders','Sales & Orders','18 min ago'],
+  ['B2B Sales Quotes','B2B Trading','1 hr ago'],
+  ['Stock Adjustments','Procurement & Inventory','3 hrs ago'],
+  ['Site Visit','CRM & Pre-Sales','Yesterday']
+];
+document.getElementById('tableBody').innerHTML = ROWS.map(r=>`
+  <tr class="row" data-item="${r[0]}" data-group="${r[1]}"><td>${r[0]}</td><td><span class="tag">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('');
+document.querySelectorAll('tr.row').forEach(row=>row.addEventListener('click', e=>{
+  const t = e.currentTarget;
+  selectItem(t.dataset.item, t.dataset.group, null, null);
+}));
+
+renderNav();
+</script>
