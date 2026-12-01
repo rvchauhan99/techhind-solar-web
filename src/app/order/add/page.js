@@ -15,6 +15,7 @@ import quotationService from "@/services/quotationService";
 import inquiryService from "@/services/inquiryService";
 import inquiryDocumentsService from "@/services/inquiryDocumentsService";
 import { useAuth } from "@/hooks/useAuth";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
 import {
     LEGACY_ORDER_FORM_DOCUMENTS,
     useOrderFormDocumentConfig,
@@ -69,6 +70,7 @@ function AddOrderContent() {
     const [inquiryNumber, setInquiryNumber] = useState('');
     const [confirmNoApprovedOpen, setConfirmNoApprovedOpen] = useState(false);
     const [fullQuotationDetails, setFullQuotationDetails] = useState(null);
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
     const [fullQuotationDetailsLoading, setFullQuotationDetailsLoading] = useState(false);
     const [selectedQuotationDetails, setSelectedQuotationDetails] = useState(null);
     const [inquiryDocuments, setInquiryDocuments] = useState([]);
@@ -320,6 +322,16 @@ function AddOrderContent() {
                 Number(quotationData.total_project_value ?? quotationData.project_cost ?? 0);
             defaults.project_cost = Number.isFinite(payable) ? payable : 0;
 
+            // Base price (feature-flagged on API; server copies it from the quotation as source of truth)
+            const baseSource = selectedQuotationDetails ?? quotationData;
+            if (baseSource?.base_total_value != null && baseSource.base_total_value !== "") {
+                defaults.base_total_value = Number(baseSource.base_total_value);
+                defaults.base_price_per_kw = baseSource.base_price_per_kw ?? null;
+            }
+            if (baseSource?.total_project_value != null && baseSource.total_project_value !== "") {
+                defaults.project_value = Number(baseSource.total_project_value);
+            }
+
             defaults.discount = quotationData.discount || 0;
 
             // Override assignment fields from quotation if available
@@ -476,6 +488,12 @@ function AddOrderContent() {
                                         <span>{fullQuotationDetails.project_capacity != null ? `${fullQuotationDetails.project_capacity} KW` : "-"}</span>
                                         <span>Project Cost</span>
                                         <span>{fullQuotationDetails.total_project_value != null ? formatCurrency(fullQuotationDetails.total_project_value) : "-"}</span>
+                                        {basePriceEnabled && fullQuotationDetails.base_total_value != null && (
+                                            <>
+                                                <span>Base Price</span>
+                                                <span>{formatCurrency(fullQuotationDetails.base_total_value)}</span>
+                                            </>
+                                        )}
                                         {dialogTotalPayable != null && (
                                             <>
                                                 <span>Total Payable</span>

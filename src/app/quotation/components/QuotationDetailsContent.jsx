@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatInr, formatProjectCommissionBeneficiary } from "@/utils/projectCommission";
 import { formatDate } from "@/utils/dataTableUtils";
 import { getBomLineProduct } from "@/utils/bomUtils";
 import { calculateTotals } from "./quotation/quotationCalculations";
@@ -24,6 +26,7 @@ const SectionTitle = ({ children }) => (
 );
 
 export default function QuotationDetailsContent({ quotation, loading }) {
+  const { enabled: basePriceEnabled } = useBasePriceEnabled();
   const totals = useMemo(() => {
     if (!quotation) return null;
     const r = quotation;
@@ -288,6 +291,28 @@ export default function QuotationDetailsContent({ quotation, loading }) {
         <DetailRow label="Project Capacity" value={r.project_capacity != null ? `${r.project_capacity} kW` : null} />
         <DetailRow label="Price Per KW" value={formatCurrency(r.price_per_kw)} />
         <DetailRow label="Total Project Value" value={formatCurrency(r.total_project_value)} />
+        {basePriceEnabled && (
+          <>
+            <DetailRow label="Base Price Per KW" value={formatCurrency(r.base_price_per_kw)} />
+            <DetailRow label="Base Total Value" value={formatCurrency(r.base_total_value)} />
+            {r.project_commission_estimate && (
+              <DetailRow
+                label="Est. Project Commission"
+                value={`${formatInr(r.project_commission_estimate.amount)}${
+                  formatProjectCommissionBeneficiary(
+                    r.project_commission_estimate.beneficiary_name,
+                    r.project_commission_estimate.beneficiary_role
+                  )
+                    ? ` → ${formatProjectCommissionBeneficiary(
+                      r.project_commission_estimate.beneficiary_name,
+                      r.project_commission_estimate.beneficiary_role
+                    )}`
+                    : ""
+                }`}
+              />
+            )}
+          </>
+        )}
         <DetailRow label="Structure Amount" value={formatCurrency(r.structure_amount)} />
         <DetailRow label="Subsidy Amount" value={formatCurrency(r.subsidy_amount)} />
         <DetailRow label="State Subsidy Amount" value={formatCurrency(r.state_subsidy_amount)} />

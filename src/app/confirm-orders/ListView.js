@@ -49,6 +49,8 @@ import { toastSuccess } from "@/utils/toast";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatOrderProjectCommission } from "@/utils/projectCommission";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import Input from "@/components/common/Input";
@@ -117,6 +119,7 @@ export default function ListView() {
     const router = useRouter();
     const { user } = useAuth();
     const canReleaseStockRole = useRoleAccess(RBAC_CONFIG_KEYS.CONFIRM_ORDERS_RELEASE_STOCK);
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
     const canChangeHandledByRole = useRoleAccess(RBAC_CONFIG_KEYS.CONFIRM_ORDERS_CHANGE_HANDLED_BY);
     const listingState = useListingQueryState({
         defaultLimit: 25,
@@ -578,6 +581,10 @@ export default function ListView() {
                                     : "Not reserved"
                             )}
                             {renderOrderDetail("Total Payable", `Rs. ${formatRupeesInteger(totalPayable)}`)}
+                            {basePriceEnabled && row.base_total_value != null &&
+                                renderOrderDetail("Base Price", `Rs. ${formatRupeesInteger(row.base_total_value)}`)}
+                            {basePriceEnabled && formatOrderProjectCommission(row) &&
+                                renderOrderDetail("Project Commission", formatOrderProjectCommission(row))}
                             {renderOrderDetail("Payment Received", `Rs. ${formatRupeesInteger(totalReceived)}`)}
                             <Box mb={0.4}>
                                 <Typography variant="caption" color="text.secondary" display="block" sx={{ fontSize: "0.68rem", lineHeight: 1.1 }}>

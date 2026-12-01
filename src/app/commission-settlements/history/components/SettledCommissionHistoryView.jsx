@@ -31,6 +31,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { roleLabel } from "../../utils/roleFilters";
 
 const INR = (v) =>
   Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -201,7 +202,7 @@ export default function SettledCommissionHistoryView({ filters, refreshKey, onVi
   const timeseriesLabel =
     dashboard?.timeseries_by === "payout_date" ? "Settled by payout date" : "Settled by approval date";
   const rolePie = (dashboard?.by_role || []).map((r, i) => ({
-    name: r.role || "—",
+    name: r.role ? roleLabel(r.role) : "—",
     value: Number(r.amount) || 0,
     color: PIE_COLORS[i % PIE_COLORS.length],
   }));
@@ -249,7 +250,7 @@ export default function SettledCommissionHistoryView({ filters, refreshKey, onVi
         ),
       },
       { field: "beneficiary_name", label: "Beneficiary", sortable: false, render: (r) => r.beneficiary_name || "—" },
-      { field: "role", label: "Role", sortable: false, render: (r) => r.role || "—" },
+      { field: "role", label: "Role", sortable: false, render: (r) => (r.role ? roleLabel(r.role) : "—") },
       {
         field: "amount",
         label: "Amount",

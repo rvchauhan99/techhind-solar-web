@@ -96,6 +96,7 @@ const ROLE_OPTIONS = [
   { value: "fabricator", label: "Fabricator" },
   { value: "installer", label: "Installer" },
   { value: "fabricator_installer", label: "Fabricator & installer" },
+  { value: "project_commission", label: "Project commission" },
 ];
 
 const STATUS_CHIPS = [

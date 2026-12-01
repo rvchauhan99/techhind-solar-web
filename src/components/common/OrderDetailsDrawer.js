@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatOrderProjectCommission } from "@/utils/projectCommission";
 import {
     Button,
 } from "@mui/material";
@@ -57,6 +59,7 @@ export default function OrderDetailsDrawer({
     showDeliverySnapshot = true,
     extraActions = null,
 }) {
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
     const [loading, setLoading] = useState(false);
     const [resolvedOrder, setResolvedOrder] = useState(order || null);
     const [printLoading, setPrintLoading] = useState(false);
@@ -212,6 +215,12 @@ export default function OrderDetailsDrawer({
                     </div>
                     <div className="mt-1 border-t border-dashed border-border pt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0">
                         <DetailRow label="Total Payable" value={formatCurrency(resolvedOrder?.project_cost)} />
+                        {basePriceEnabled && resolvedOrder?.base_total_value != null && (
+                            <DetailRow label="Base Price" value={formatCurrency(resolvedOrder?.base_total_value)} />
+                        )}
+                        {basePriceEnabled && formatOrderProjectCommission(resolvedOrder) && (
+                            <DetailRow label="Project Commission" value={formatOrderProjectCommission(resolvedOrder)} />
+                        )}
                         <DetailRow label="Total Paid" value={formatCurrency(totalPaidAmount)} />
                         <DetailRow
                             label="Outstanding Balance"

@@ -120,6 +120,7 @@ const ROLE_FILTER_OPTIONS = [
   { value: "fabricator", label: "Fabricator" },
   { value: "installer", label: "Installer" },
   { value: "fabricator_installer", label: "Fabricator & installer" },
+  { value: "project_commission", label: "Project commission" },
 ];
 
 const ROLE_OPTIONS = [
@@ -127,6 +128,7 @@ const ROLE_OPTIONS = [
   { value: "handled_by", label: "Handled by" },
   { value: "channel_partner", label: "Channel partner" },
   { value: "inquiry_by", label: "Inquiry by" },
+  { value: "project_commission", label: "Project commission" },
 ];
 
 const FILTER_LABELS = {

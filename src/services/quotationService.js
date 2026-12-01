@@ -90,3 +90,7 @@ export default {
     downloadPdfJob,
     getPdfStatus
 };
+
+/** Base price feature flag (platform config `quotation.base_price.enabled`). Auth only, no module permission. */
+export const getBasePriceConfig = () =>
+    apiClient.get("/quotation/base-price-config").then((r) => r.data);

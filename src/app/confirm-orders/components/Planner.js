@@ -32,6 +32,8 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { computeProjectCommission, formatProjectCommissionBeneficiary } from "@/utils/projectCommission";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
 import SubstituteProductPicker from "@/components/common/SubstituteProductPicker";
 
@@ -325,6 +327,11 @@ function computePlannerCostPreviewFromInputs({
     manualFinalPayable,
     isManualOverride,
     hasPlannerElevatedAccess,
+    baseTotal = null,
+    manualBaseOverride = "",
+    isManualBaseOverride = false,
+    projectValue = null,
+    projectCommissionRate = null,
 }) {
     const baseProjectCost = Number(projectCost) || 0;
     const qtyNum = (n) => (n != null && !Number.isNaN(Number(n)) ? Number(n) : 0);
@@ -426,14 +433,45 @@ function computePlannerCostPreviewFromInputs({
         };
     });
     const lines = [...activeLines, ...removedLines];
-    const autoProjectCost = baseProjectCost + lines.reduce((sum, line) => sum + line.deltaCost, 0);
+    const totalDeltaCost = lines.reduce((sum, line) => sum + line.deltaCost, 0);
+    const autoProjectCost = baseProjectCost + totalDeltaCost;
     const manual = manualFinalPayable === "" ? null : Number(manualFinalPayable);
     const finalProjectCost =
         hasPlannerElevatedAccess && isManualOverride && Number.isFinite(manual) ? manual : autoProjectCost;
+    // Base price follows the same material deltas as project cost (null when order has no base price).
+    const hasBase = baseTotal != null && baseTotal !== "" && Number.isFinite(Number(baseTotal));
+    const currentBaseTotal = hasBase ? Number(baseTotal) : null;
+    const autoBaseTotal = hasBase ? currentBaseTotal + totalDeltaCost : null;
+    const manualBase = manualBaseOverride === "" || manualBaseOverride == null ? null : Number(manualBaseOverride);
+    const finalBaseTotal =
+        hasPlannerElevatedAccess && isManualBaseOverride && Number.isFinite(manualBase) ? manualBase : autoBaseTotal;
+    // Project value (like-for-like with base) follows material deltas + final override delta.
+    const hasProjectValue = projectValue != null && projectValue !== "" && Number.isFinite(Number(projectValue));
+    const currentProjectValue = hasProjectValue ? Number(projectValue) : null;
+    const finalProjectValue = hasProjectValue
+        ? currentProjectValue + totalDeltaCost + (finalProjectCost - autoProjectCost)
+        : null;
+    const currentProjectCommission = computeProjectCommission({
+        projectValue: currentProjectValue,
+        baseTotal: currentBaseTotal,
+        ratePercent: projectCommissionRate,
+    });
+    const finalProjectCommission = computeProjectCommission({
+        projectValue: finalProjectValue,
+        baseTotal: finalBaseTotal,
+        ratePercent: projectCommissionRate,
+    });
     return {
         baseProjectCost,
         autoProjectCost,
         finalProjectCost,
+        currentBaseTotal,
+        autoBaseTotal,
+        finalBaseTotal,
+        currentProjectValue,
+        finalProjectValue,
+        currentProjectCommission,
+        finalProjectCommission,
         lines,
     };
 }
@@ -506,6 +544,16 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
     const [adjustmentByRow, setAdjustmentByRow] = useState({});
     const [manualFinalPayable, setManualFinalPayable] = useState("");
     const [isManualOverride, setIsManualOverride] = useState(false);
+    const { enabled: basePriceEnabled, projectCommissionRate } = useBasePriceEnabled();
+    const [manualBaseOverride, setManualBaseOverride] = useState("");
+    const [isManualBaseOverride, setIsManualBaseOverride] = useState(false);
+    const orderBaseTotal = basePriceEnabled ? (orderData?.base_total_value ?? null) : null;
+    const orderProjectValue = basePriceEnabled ? (orderData?.project_value ?? null) : null;
+    const projectCommissionWho = formatProjectCommissionBeneficiary(
+        orderData?.project_commission_user_name ||
+            (orderData?.channel_partner_id ? orderData?.channel_partner_name : orderData?.handled_by_name),
+        orderData?.project_commission_role || (orderData?.channel_partner_id ? "channel_partner" : "handled_by")
+    );
     const [loadingPrices, setLoadingPrices] = useState(false);
     const [costAmendments, setCostAmendments] = useState([]);
     const [costUpdateSummary, setCostUpdateSummary] = useState(null);
@@ -524,7 +572,10 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
     }, []);
 
     useEffect(() => {
-        if (!hasPlannerElevatedAccess) setIsManualOverride(false);
+        if (!hasPlannerElevatedAccess) {
+            setIsManualOverride(false);
+            setIsManualBaseOverride(false);
+        }
     }, [hasPlannerElevatedAccess]);
 
     useEffect(() => {
@@ -628,6 +679,8 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
         setRemovedLineAdjustments([]);
         setManualFinalPayable("");
         setIsManualOverride(false);
+        setManualBaseOverride("");
+        setIsManualBaseOverride(false);
         setCostUpdateSummary(null);
         setSaveConfirmOpen(false);
         setSaveConfirmPayload(null);
@@ -779,6 +832,11 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                 manualFinalPayable,
                 isManualOverride,
                 hasPlannerElevatedAccess,
+                baseTotal: orderBaseTotal,
+                manualBaseOverride,
+                isManualBaseOverride,
+                projectValue: orderProjectValue,
+                projectCommissionRate,
             });
             const previewCapacityKwForSave = computeBomCapacityPreviewKw(planForSave);
 
@@ -881,6 +939,19 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
             if (hasManualOverrideValue) {
                 payload.manual_project_cost_override = parsedManualOverride;
             }
+            const parsedManualBaseOverride = Number(manualBaseOverride);
+            const hasManualBaseOverrideValue =
+                basePriceEnabled &&
+                !skipCostEffectsOnce &&
+                hasPlannerElevatedAccess &&
+                isManualBaseOverride &&
+                manualBaseOverride !== "" &&
+                Number.isFinite(parsedManualBaseOverride) &&
+                (costForSave.autoBaseTotal == null ||
+                    Math.abs(parsedManualBaseOverride - costForSave.autoBaseTotal) > 0.009);
+            if (hasManualBaseOverrideValue) {
+                payload.manual_base_price_override = parsedManualBaseOverride;
+            }
 
             if (orderData?.stages?.["planner"] === "completed") {
                 delete payload.stages;
@@ -925,10 +996,19 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                     };
                 });
 
+            const previousBaseTotal = costForSave.currentBaseTotal;
+            const finalBaseTotal = skipCostEffectsOnce ? previousBaseTotal : costForSave.finalBaseTotal;
             setSaveConfirmSummary({
                 previousProjectCost,
                 autoProjectCost,
                 finalProjectCost,
+                showBasePrice: basePriceEnabled && (previousBaseTotal != null || finalBaseTotal != null),
+                previousBaseTotal,
+                finalBaseTotal,
+                previousProjectCommission: costForSave.currentProjectCommission,
+                finalProjectCommission: skipCostEffectsOnce
+                    ? costForSave.currentProjectCommission
+                    : costForSave.finalProjectCommission,
                 totalDelta: skipCostEffectsOnce ? 0 : (finalProjectCost - previousProjectCost),
                 discount,
                 payableAmount,
@@ -1437,6 +1517,11 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                 manualFinalPayable,
                 isManualOverride,
                 hasPlannerElevatedAccess,
+                baseTotal: orderBaseTotal,
+                manualBaseOverride,
+                isManualBaseOverride,
+                projectValue: orderProjectValue,
+                projectCommissionRate,
             }),
         [
             orderData?.project_cost,
@@ -1447,6 +1532,11 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
             manualFinalPayable,
             isManualOverride,
             hasPlannerElevatedAccess,
+            orderBaseTotal,
+            manualBaseOverride,
+            isManualBaseOverride,
+            orderProjectValue,
+            projectCommissionRate,
         ]
     );
 
@@ -1456,7 +1546,14 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
         }
     }, [costPreview.autoProjectCost, isManualOverride]);
 
+    useEffect(() => {
+        if (!isManualBaseOverride) {
+            setManualBaseOverride(costPreview.autoBaseTotal != null ? costPreview.autoBaseTotal.toFixed(2) : "");
+        }
+    }, [costPreview.autoBaseTotal, isManualBaseOverride]);
+
     const formatMoneyOrDash = (value) => {
+        if (value == null || value === "") return "—";
         const num = Number(value);
         return Number.isFinite(num) ? num.toFixed(2) : "—";
     };
@@ -1465,6 +1562,7 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
         if (changeType === "ADD_QTY") return { label: "Add Qty", tone: "text-emerald-700" };
         if (changeType === "DEDUCT_QTY") return { label: "Deduct Qty", tone: "text-rose-700" };
         if (changeType === "FINAL_OVERRIDE") return { label: "Final Override", tone: "text-amber-700" };
+        if (changeType === "BASE_OVERRIDE") return { label: "Base Price Override", tone: "text-violet-700" };
         return { label: changeType || "Amendment", tone: "text-foreground" };
     };
 
@@ -1685,6 +1783,83 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                                 </div>
                             </div>
                         </div>
+                        {basePriceEnabled && (costPreview.currentBaseTotal != null || hasPlannerElevatedAccess) && (
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-1.5 md:gap-1 mb-1.5 md:mb-1">
+                                <div className="rounded border border-slate-200 bg-slate-50 p-1.5 md:p-1.5 text-xs">
+                                    <div className="text-muted-foreground">Current Base Price</div>
+                                    <div className="font-semibold text-slate-700">{formatMoneyOrDash(costPreview.currentBaseTotal)}</div>
+                                </div>
+                                <div className="rounded border border-blue-200 bg-blue-50 p-1.5 md:p-1.5 text-xs">
+                                    <div className="text-muted-foreground">Auto Base Price</div>
+                                    <div className={`font-semibold ${getMoneyToneClass((costPreview.autoBaseTotal ?? 0) - (costPreview.currentBaseTotal ?? 0))}`}>
+                                        {formatMoneyOrDash(costPreview.autoBaseTotal)}
+                                    </div>
+                                </div>
+                                <div className="rounded border border-indigo-200 bg-indigo-50 p-1.5 md:p-1.5 text-xs">
+                                    <div className="text-muted-foreground">Final Base Price</div>
+                                    <div className={`font-semibold ${getMoneyToneClass((costPreview.finalBaseTotal ?? 0) - (costPreview.currentBaseTotal ?? 0))}`}>
+                                        {formatMoneyOrDash(costPreview.finalBaseTotal)}
+                                    </div>
+                                </div>
+                                <div
+                                    className={`rounded border p-1.5 md:p-1.5 text-xs ${
+                                        hasPlannerElevatedAccess && isManualBaseOverride
+                                            ? "border-amber-300 bg-amber-50"
+                                            : "border-emerald-200 bg-emerald-50"
+                                    }`}
+                                >
+                                    <label className="text-muted-foreground block mb-1">Base Price Override</label>
+                                    <div className="flex items-center gap-1">
+                                        <input
+                                            type="number"
+                                            value={manualBaseOverride}
+                                            onChange={(e) => {
+                                                setManualBaseOverride(e.target.value);
+                                                setIsManualBaseOverride(true);
+                                            }}
+                                            disabled={isPlannerLocked || isReadOnly || !hasPlannerElevatedAccess || isBomEditingBlocked}
+                                            className="w-full border border-input rounded px-1 py-0.5 bg-background disabled:opacity-60"
+                                        />
+                                        {hasPlannerElevatedAccess && isManualBaseOverride && !isPlannerLocked && !isReadOnly && !isBomEditingBlocked && (
+                                            <button
+                                                type="button"
+                                                className="px-2 py-0.5 text-[11px] border rounded hover:bg-muted"
+                                                onClick={() => {
+                                                    setIsManualBaseOverride(false);
+                                                }}
+                                            >
+                                                Auto
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground mt-1">
+                                        {!hasPlannerElevatedAccess
+                                            ? "Only superadmin can set base price override."
+                                            : isBomEditingBlocked
+                                              ? "Lock warehouse first to enable planner cost amendments."
+                                            : isManualBaseOverride
+                                              ? "Manual base override active"
+                                              : "Auto (follows material changes)"}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {basePriceEnabled && costPreview.finalProjectCommission != null && (
+                            <div className="rounded border border-emerald-200 bg-emerald-50/80 p-1.5 text-xs mb-1.5 md:mb-1 flex flex-wrap gap-x-4 gap-y-0.5">
+                                <span>
+                                    <span className="text-muted-foreground">Project Value: </span>
+                                    <span className="font-medium">{formatMoneyOrDash(costPreview.currentProjectValue)} → {formatMoneyOrDash(costPreview.finalProjectValue)}</span>
+                                </span>
+                                <span>
+                                    <span className="text-muted-foreground">Project Commission: </span>
+                                    <span className="font-semibold text-emerald-800">
+                                        {formatMoneyOrDash(costPreview.currentProjectCommission)} → {formatMoneyOrDash(costPreview.finalProjectCommission)}
+                                    </span>
+                                    {projectCommissionWho ? <span className="text-muted-foreground"> · {projectCommissionWho}</span> : null}
+                                </span>
+                                <span className="text-muted-foreground">(Project − Base) ÷ (1 + {projectCommissionRate}%)</span>
+                            </div>
+                        )}
                         <div className="rounded border border-amber-200/80 bg-amber-50/90 p-1.5 text-[11px] mb-1.5 md:mb-1 leading-tight">
                             <span className="text-muted-foreground">Order capacity (BOM preview, W×qty→kW): </span>
                             <span className="font-semibold text-slate-800">
@@ -1722,6 +1897,34 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                                         </div>
                                     </div>
                                 </div>
+                                {basePriceEnabled && costUpdateSummary.final_base_total != null && (
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 mt-1.5 pt-1.5 border-t border-emerald-200/80">
+                                        <div>
+                                            <div className="text-muted-foreground">Base before</div>
+                                            <div className="font-medium text-slate-700">{formatMoneyOrDash(costUpdateSummary.previous_base_total)}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-muted-foreground">Base auto</div>
+                                            <div className="font-medium text-blue-700">{formatMoneyOrDash(costUpdateSummary.auto_calculated_base_total)}</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-muted-foreground">Base final</div>
+                                            <div className="font-medium text-indigo-700">{formatMoneyOrDash(costUpdateSummary.final_base_total)}</div>
+                                        </div>
+                                        {costUpdateSummary.project_commission_amount != null && (
+                                            <div>
+                                                <div className="text-muted-foreground">Project commission</div>
+                                                <div className="font-medium text-emerald-700">{formatMoneyOrDash(costUpdateSummary.project_commission_amount)}</div>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <div className="text-muted-foreground">Base override</div>
+                                            <div className={`font-semibold ${costUpdateSummary.base_override_applied ? "text-amber-700" : "text-emerald-700"}`}>
+                                                {costUpdateSummary.base_override_applied ? "Yes" : "No"}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 mt-1.5 pt-1.5 border-t border-emerald-200/80">
                                     <div>
                                         <div className="text-muted-foreground">Capacity before (kW)</div>
@@ -2059,6 +2262,27 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                                         </div>
                                     </div>
                                 </div>
+                                {saveConfirmSummary?.showBasePrice && (
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                        <div className="rounded border border-slate-200 bg-slate-50 p-2">
+                                            <div className="text-muted-foreground">Current Base Price</div>
+                                            <div className="font-semibold text-slate-700">{formatMoneyOrDash(saveConfirmSummary?.previousBaseTotal)}</div>
+                                        </div>
+                                        <div className="rounded border border-indigo-200 bg-indigo-50 p-2">
+                                            <div className="text-muted-foreground">Final Base Price</div>
+                                            <div className="font-semibold text-indigo-700">{formatMoneyOrDash(saveConfirmSummary?.finalBaseTotal)}</div>
+                                        </div>
+                                        {saveConfirmSummary?.finalProjectCommission != null && (
+                                            <div className="rounded border border-emerald-200 bg-emerald-50 p-2 md:col-span-2">
+                                                <div className="text-muted-foreground">Project Commission</div>
+                                                <div className="font-semibold text-emerald-800">
+                                                    {formatMoneyOrDash(saveConfirmSummary?.previousProjectCommission)} → {formatMoneyOrDash(saveConfirmSummary?.finalProjectCommission)}
+                                                    {projectCommissionWho ? ` · ${projectCommissionWho}` : ""}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                                     <div className="rounded border border-cyan-200 bg-cyan-50 p-2">
                                         <div className="text-muted-foreground">Payable</div>
@@ -2237,7 +2461,13 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                                     : "—";
                                 const actorName = entry.actor_user_name || "—";
                                 const when = entry.created_at ? moment(entry.created_at).format("DD MMM YYYY, HH:mm") : "—";
-                                const productName = entry.product_name || (entry.change_type === "FINAL_OVERRIDE" ? "Final Override" : "—");
+                                const productName =
+                                    entry.product_name ||
+                                    (entry.change_type === "FINAL_OVERRIDE"
+                                        ? "Final Override"
+                                        : entry.change_type === "BASE_OVERRIDE"
+                                          ? "Base Price Override"
+                                          : "—");
                                 return (
                                     <Paper key={`cost-${entry.id}`} variant="outlined" sx={{ p: 1.25 }}>
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -2267,6 +2497,18 @@ export default function Planner({ orderId, orderData, onSuccess, amendMode = fal
                                             <span className="text-muted-foreground">Final Payable:</span>{" "}
                                             <span>{hasPlannerElevatedAccess ? `${formatMoneyOrDash(entry.final_payable_before)} → ${formatMoneyOrDash(entry.final_payable_after)}` : "—"}</span>
                                         </div>
+                                        {basePriceEnabled && (entry.base_total_before != null || entry.base_total_after != null) && (
+                                            <div className="mt-0.5 text-[11px]">
+                                                <span className="text-muted-foreground">Base Price:</span>{" "}
+                                                <span>{hasPlannerElevatedAccess ? `${formatMoneyOrDash(entry.base_total_before)} → ${formatMoneyOrDash(entry.base_total_after)}` : "—"}</span>
+                                            </div>
+                                        )}
+                                        {basePriceEnabled && (entry.project_value_before != null || entry.project_value_after != null) && (
+                                            <div className="mt-0.5 text-[11px]">
+                                                <span className="text-muted-foreground">Project Value:</span>{" "}
+                                                <span>{hasPlannerElevatedAccess ? `${formatMoneyOrDash(entry.project_value_before)} → ${formatMoneyOrDash(entry.project_value_after)}` : "—"}</span>
+                                            </div>
+                                        )}
                                     </Paper>
                                 );
                             })}
