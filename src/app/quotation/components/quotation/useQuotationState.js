@@ -10,6 +10,7 @@ import { buildBomSubstitutesByProductId } from "./bomSubstituteUtils";
 
 const WHOLE_RUPEE_KEYS = new Set([
     "total_project_value",
+    "base_total_value",
     "subsidy_amount",
     "state_subsidy_amount",
 ]);
@@ -88,7 +89,9 @@ export function useQuotationState({ user, defaultValues = {} }) {
             Object.entries(defaultValues).map(([key, value]) => {
                 if (value === null || value === undefined) return [key, ""];
                 if (WHOLE_RUPEE_KEYS.has(key)) return [key, toWholeRupeeOrEmpty(value)];
-                if (key === "price_per_kw" && value !== "") return [key, roundToPaise(value)];
+                if ((key === "price_per_kw" || key === "base_price_per_kw") && value !== "") {
+                    return [key, roundToPaise(value)];
+                }
                 return [key, value];
             })
         );
@@ -221,6 +224,9 @@ export function useQuotationState({ user, defaultValues = {} }) {
             project_capacity: toNumber(formData.project_capacity),
             price_per_kw: toNumber(formData.price_per_kw),
             total_project_value: toNumber(formData.total_project_value),
+            // Server strips these when base price feature is off and re-locks them to master when a project is selected.
+            base_price_per_kw: toNumber(formData.base_price_per_kw),
+            base_total_value: toNumber(formData.base_total_value),
             structure_amount: toNumber(formData.structure_amount),
             subsidy_amount: toNumber(formData.subsidy_amount),
             state_subsidy_amount: toNumber(formData.state_subsidy_amount),

@@ -14,6 +14,7 @@ import orderService from "@/services/orderService";
 import orderDocumentsService from "@/services/orderDocumentsService";
 import { resolveDocumentUrl } from "@/services/apiClient";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
 import AddressFields, { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
 import { validatePostalCode } from "@/utils/validators";
 import {
@@ -70,6 +71,7 @@ export default function OrderForm({
     inquiryDocuments = [],
 }) {
     const { documents: orderFormDocuments, documentKeys } = useOrderFormDocumentConfig();
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
 
     const [formData, setFormData] = useState({
         // Order details
@@ -78,6 +80,8 @@ export default function OrderForm({
         capacity: "",
         existing_pv_capacity: "",
         project_cost: "",
+        base_total_value: "",
+        project_value: "",
         discount: "0",
         order_remarks: "",
 
@@ -623,6 +627,34 @@ export default function OrderForm({
                             required
                             disabled={!!formData.inquiry_id}
                         />
+                        {basePriceEnabled && (
+                            <Input
+                                type="number"
+                                name="base_total_value"
+                                label="Base Price"
+                                value={formData.base_total_value ?? ""}
+                                onChange={handleChange}
+                                placeholder="Enter Base Price"
+                                error={!!errors.base_total_value}
+                                helperText={errors.base_total_value}
+                                disabled={!!formData.inquiry_id}
+                                inputProps={{ min: 0, step: 1 }}
+                            />
+                        )}
+                        {basePriceEnabled && (
+                            <Input
+                                type="number"
+                                name="project_value"
+                                label="Project Value (excl. GST)"
+                                value={formData.project_value ?? ""}
+                                onChange={handleChange}
+                                placeholder="Used for project commission"
+                                error={!!errors.project_value}
+                                helperText={errors.project_value}
+                                disabled={!!formData.inquiry_id}
+                                inputProps={{ min: 0, step: 1 }}
+                            />
+                        )}
                         <AutocompleteField
                             name="order_type_id"
                             label="Order Type"

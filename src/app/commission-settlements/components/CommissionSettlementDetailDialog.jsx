@@ -12,6 +12,7 @@ import {
   hasOutstandingOffset,
 } from "../utils/settlementMoney";
 import { formatOrderNumberFromRow } from "../utils/formatOrderNumberLabel";
+import { roleLabel } from "../utils/roleFilters";
 
 export default function CommissionSettlementDetailDialog({
   open,
@@ -83,7 +84,7 @@ export default function CommissionSettlementDetailDialog({
               {(detail.lines || []).map((ln) => (
                 <div key={ln.id} className="flex justify-between gap-2">
                   <span>
-                    {formatOrderNumberFromRow(ln)} · {ln.role} · {ln.beneficiary_name}
+                    {formatOrderNumberFromRow(ln)} · {roleLabel(ln.role)} · {ln.beneficiary_name}
                   </span>
                   <span className="tabular-nums text-right shrink-0">
                     {Number(ln.line_deduction) > 0 ? (

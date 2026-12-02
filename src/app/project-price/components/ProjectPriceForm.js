@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Box,
   Grid,
@@ -19,6 +19,7 @@ import AutocompleteField from "@/components/common/AutocompleteField";
 import FormContainer, { FormActions } from "@/components/common/FormContainer";
 import { COMPACT_FORM_SPACING, COMPACT_SECTION_HEADER_STYLE } from "@/utils/formConstants";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
 import {
   syncTotalFromCapacityAndRate,
   syncRateFromCapacityAndTotal,
@@ -36,6 +37,17 @@ export default function ProjectPriceForm({
   onClearServerError = () => { },
   onCancel = null,
 }) {
+  const { enabled: basePriceEnabled } = useBasePriceEnabled();
+  // Base price defaults to (mirrors) the project price until the user edits the base fields.
+  const baseTouchedRef = useRef(false);
+  const mirrorBase = (patch) =>
+    basePriceEnabled && !baseTouchedRef.current
+      ? {
+        ...patch,
+        ...(patch.price_per_kwa !== undefined ? { base_price_per_kw: patch.price_per_kwa } : {}),
+        ...(patch.total_project_value !== undefined ? { base_total_value: patch.total_project_value } : {}),
+      }
+      : patch;
   const [formData, setFormData] = useState({
     state_id: "",
     project_for_id: "",
@@ -44,6 +56,8 @@ export default function ProjectPriceForm({
     project_capacity: "",
     price_per_kwa: "",
     total_project_value: "",
+    base_price_per_kw: "",
+    base_total_value: "",
     state_subsidy: "",
     structure_amount: "",
     netmeter_amount: "",
@@ -91,6 +105,27 @@ export default function ProjectPriceForm({
             ? roundToPaise(defaultValues.price_per_kwa)
             : "",
         total_project_value: toWholeRupeeOrEmpty(defaultValues.total_project_value),
+        ...(() => {
+          const hasBase = defaultValues.base_total_value != null && defaultValues.base_total_value !== "";
+          const projRate =
+            defaultValues.price_per_kwa != null && defaultValues.price_per_kwa !== ""
+              ? roundToPaise(defaultValues.price_per_kwa)
+              : "";
+          const projTotal = toWholeRupeeOrEmpty(defaultValues.total_project_value);
+          if (!hasBase) {
+            baseTouchedRef.current = false;
+            return { base_price_per_kw: projRate, base_total_value: projTotal };
+          }
+          const baseTotal = toWholeRupeeOrEmpty(defaultValues.base_total_value);
+          baseTouchedRef.current = Number(baseTotal) !== Number(projTotal);
+          return {
+            base_price_per_kw:
+              defaultValues.base_price_per_kw != null && defaultValues.base_price_per_kw !== ""
+                ? roundToPaise(defaultValues.base_price_per_kw)
+                : "",
+            base_total_value: baseTotal,
+          };
+        })(),
         state_subsidy: toWholeRupeeOrEmpty(defaultValues.state_subsidy),
         structure_amount: defaultValues.structure_amount ?? "",
         netmeter_amount: defaultValues.netmeter_amount ?? "",
@@ -191,6 +226,13 @@ export default function ProjectPriceForm({
       validationErrors.price_per_kwa =
         "Price per KWA must be greater than 0";
     }
+    if (basePriceEnabled) {
+      ["base_price_per_kw", "base_total_value"].forEach((field) => {
+        if (formData[field] !== "" && formData[field] !== null && Number(formData[field]) <= 0) {
+          validationErrors[field] = "Base price must be greater than 0";
+        }
+      });
+    }
     [
       "state_subsidy",
       "structure_amount",
@@ -232,6 +274,12 @@ export default function ProjectPriceForm({
       subsidy_amount: toNumber(formData.subsidy_amount),
       system_warranty: formData.system_warranty || null,
       is_locked: !!formData.is_locked,
+      ...(basePriceEnabled
+        ? {
+          base_price_per_kw: toNumber(formData.base_price_per_kw),
+          base_total_value: toNumber(formData.base_total_value),
+        }
+        : {}),
     };
 
     onSubmit(payload);
@@ -253,6 +301,15 @@ export default function ProjectPriceForm({
               price_per_kw: prev.price_per_kwa,
             });
             if (syncedTotal != null) patch.total_project_value = syncedTotal;
+            if (basePriceEnabled && !baseTouchedRef.current) {
+              if (syncedTotal != null) patch.base_total_value = syncedTotal;
+              return patch;
+            }
+            const syncedBaseTotal = syncTotalFromCapacityAndRate({
+              project_capacity,
+              price_per_kw: prev.base_price_per_kw,
+            });
+            if (syncedBaseTotal != null) patch.base_total_value = syncedBaseTotal;
             return patch;
           });
         }
@@ -379,8 +436,10 @@ export default function ProjectPriceForm({
                 });
                 setFormData({
                   ...formData,
-                  price_per_kwa: rate === "" ? "" : Number(rate),
-                  ...(syncedTotal != null ? { total_project_value: syncedTotal } : {}),
+                  ...mirrorBase({
+                    price_per_kwa: rate === "" ? "" : Number(rate),
+                    ...(syncedTotal != null ? { total_project_value: syncedTotal } : {}),
+                  }),
                 });
               }}
             />
@@ -402,7 +461,7 @@ export default function ProjectPriceForm({
               onChange={(e) => {
                 const raw = e.target.value;
                 if (raw === "" || Number.isNaN(Number(raw))) {
-                  setFormData({ ...formData, total_project_value: raw });
+                  setFormData({ ...formData, ...mirrorBase({ total_project_value: raw }) });
                   return;
                 }
                 const roundedTotal = roundToRupee(raw);
@@ -412,12 +471,94 @@ export default function ProjectPriceForm({
                 });
                 setFormData({
                   ...formData,
-                  total_project_value: roundedTotal,
-                  ...(pricePerKwa != null ? { price_per_kwa: pricePerKwa } : {}),
+                  ...mirrorBase({
+                    total_project_value: roundedTotal,
+                    ...(pricePerKwa != null ? { price_per_kwa: pricePerKwa } : {}),
+                  }),
                 });
               }}
             />
           </Grid>
+          {basePriceEnabled && (
+            <>
+              <Grid item xs={12} sm={6} md={4}>
+                <Input
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Base Price per KW"
+                  name="base_price_per_kw"
+                  value={formData.base_price_per_kw}
+                  error={!!errors.base_price_per_kw}
+                  helperText={
+                    errors.base_price_per_kw ||
+                    (Number(formData.base_price_per_kw) > 0 &&
+                    Number(formData.price_per_kwa) > 0 &&
+                    Number(formData.base_price_per_kw) > Number(formData.price_per_kwa)
+                      ? "Base price is above project price"
+                      : "Defaults to project price; lower it to allow margin. Quotations below base need approval")
+                  }
+                  disabled={Number(formData.project_capacity) <= 0}
+                  inputProps={{ step: "0.01" }}
+                  className={Number(formData.project_capacity) <= 0 ? "bg-slate-200" : undefined}
+                  onChange={(e) => {
+                    baseTouchedRef.current = true;
+                    const rate = e.target.value;
+                    const syncedTotal = syncTotalFromCapacityAndRate({
+                      project_capacity: formData.project_capacity,
+                      price_per_kw: rate,
+                    });
+                    setFormData({
+                      ...formData,
+                      base_price_per_kw: rate === "" ? "" : Number(rate),
+                      ...(rate === ""
+                        ? { base_total_value: "" }
+                        : syncedTotal != null
+                          ? { base_total_value: syncedTotal }
+                          : {}),
+                    });
+                  }}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={4}>
+                <Input
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label="Base Total Value"
+                  name="base_total_value"
+                  value={formData.base_total_value}
+                  error={!!errors.base_total_value}
+                  helperText={errors.base_total_value}
+                  disabled={Number(formData.project_capacity) <= 0}
+                  inputProps={{ step: "1" }}
+                  className={Number(formData.project_capacity) <= 0 ? "bg-slate-200" : undefined}
+                  onChange={(e) => {
+                    baseTouchedRef.current = true;
+                    const raw = e.target.value;
+                    if (raw === "" || Number.isNaN(Number(raw))) {
+                      setFormData({
+                        ...formData,
+                        base_total_value: raw,
+                        ...(raw === "" ? { base_price_per_kw: "" } : {}),
+                      });
+                      return;
+                    }
+                    const roundedTotal = roundToRupee(raw);
+                    const baseRate = syncRateFromCapacityAndTotal({
+                      project_capacity: formData.project_capacity,
+                      total_project_value: roundedTotal,
+                    });
+                    setFormData({
+                      ...formData,
+                      base_total_value: roundedTotal,
+                      ...(baseRate != null ? { base_price_per_kw: baseRate } : {}),
+                    });
+                  }}
+                />
+              </Grid>
+            </>
+          )}
           <Grid item xs={12} sm={6} md={4}>
             <Input
               fullWidth

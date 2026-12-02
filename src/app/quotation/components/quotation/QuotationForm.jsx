@@ -18,6 +18,8 @@ import FormContainer, { FormActions } from "@/components/common/FormContainer";
 import mastersService, { getDefaultState, getDefaultBranch, getReferenceOptionsSearch } from "@/services/mastersService";
 import quotationService from "@/services/quotationService";
 import { useAuth } from "@/hooks/useAuth";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { computeProjectCommission, formatInr } from "@/utils/projectCommission";
 import { Button } from "@/components/ui/button";
 import LoadingButton from "@/components/common/LoadingButton";
 import Alert from "@mui/material/Alert";
@@ -91,6 +93,7 @@ export default function QuotationForm({
     onCancel = null,
 }) {
     const { user } = useAuth();
+    const { enabled: basePriceEnabled, projectCommissionRate } = useBasePriceEnabled();
     const {
         formData,
         errors,
@@ -300,6 +303,57 @@ export default function QuotationForm({
         }
     }, [formData.project_capacity, patchForm, setErrors]);
 
+    // Base price pair (feature-flagged): same two-way rate/total sync as project price.
+    const handleBasePricePerKwChange = useCallback((e) => {
+        const value = e.target.value === undefined ? "" : e.target.value;
+        if (value === "") {
+            patchForm({ base_price_per_kw: "", base_total_value: "" });
+            return;
+        }
+        const syncedTotal = syncTotalFromCapacityAndRate({
+            project_capacity: formData.project_capacity,
+            price_per_kw: value,
+        });
+        patchForm({
+            base_price_per_kw: value,
+            ...(syncedTotal != null ? { base_total_value: syncedTotal } : {}),
+        });
+        setErrors((prev) => {
+            const next = { ...prev };
+            delete next.base_price_per_kw;
+            delete next.base_total_value;
+            return next;
+        });
+    }, [formData.project_capacity, patchForm, setErrors]);
+
+    const handleBaseTotalValueChange = useCallback((e) => {
+        const value = e.target.value === undefined ? "" : e.target.value;
+        if (value === "") {
+            patchForm({ base_total_value: "", base_price_per_kw: "" });
+            return;
+        }
+        const capacity = Number(formData.project_capacity);
+        if (capacity > 0 && !Number.isNaN(Number(value))) {
+            const roundedTotal = roundToRupee(value);
+            const baseRate = syncRateFromCapacityAndTotal({
+                project_capacity: capacity,
+                total_project_value: roundedTotal,
+            });
+            patchForm({
+                base_total_value: roundedTotal,
+                ...(baseRate != null ? { base_price_per_kw: baseRate } : {}),
+            });
+        } else {
+            patchForm({ base_total_value: value });
+        }
+        setErrors((prev) => {
+            const next = { ...prev };
+            delete next.base_price_per_kw;
+            delete next.base_total_value;
+            return next;
+        });
+    }, [formData.project_capacity, patchForm, setErrors]);
+
     useEffect(() => {
         if (!defaultValues?.id && defaultValues?.inquiry_id != null && defaultValues?.inquiry_number != null) {
             quotationService.getQuotationCountByInquiry(defaultValues.inquiry_id).then((countResponse) => {
@@ -404,6 +458,23 @@ export default function QuotationForm({
     };
 
     const projectPriceDisabled = !!formData.project_price_id;
+    // With base price enabled, project price stays editable (base is locked instead).
+    const projectRateLocked = projectPriceDisabled && !basePriceEnabled;
+    const baseTotalNum = Number(formData.base_total_value);
+    const isBelowBasePrice =
+        basePriceEnabled &&
+        baseTotalNum > 0 &&
+        formData.total_project_value !== "" &&
+        Number(formData.total_project_value) < baseTotalNum;
+    const lockedSx = { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } };
+    // Internal estimate only (never on the customer quotation PDF).
+    const estimatedProjectCommission = basePriceEnabled
+        ? computeProjectCommission({
+            projectValue: formData.total_project_value,
+            baseTotal: formData.base_total_value,
+            ratePercent: projectCommissionRate,
+        })
+        : null;
 
     return (
         <FormContainer>
@@ -683,11 +754,40 @@ export default function QuotationForm({
                         <Input fullWidth type="number" inputProps={{ step: "0.001" }} label="Project Capacity" name="project_capacity" value={formData.project_capacity} onChange={handleChange} required disabled error={!!errors.project_capacity} helperText={errors.project_capacity} sx={{ "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } }} />
                     </Grid>
                     <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth type="number" inputProps={{ step: "0.01" }} label="Price Per KW" name="price_per_kw" value={formData.price_per_kw} onChange={handlePricePerKwChange} disabled={projectPriceDisabled} required error={!!errors.price_per_kw} helperText={errors.price_per_kw} sx={projectPriceDisabled ? { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } } : undefined} />
+                        <Input fullWidth type="number" inputProps={{ step: "0.01" }} label="Price Per KW" name="price_per_kw" value={formData.price_per_kw} onChange={handlePricePerKwChange} disabled={projectRateLocked} required error={!!errors.price_per_kw} helperText={errors.price_per_kw} sx={projectRateLocked ? lockedSx : undefined} />
                     </Grid>
                     <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth type="number" inputProps={{ step: "1" }} label="Total Project Value" name="total_project_value" value={formData.total_project_value} onChange={handleTotalProjectValueChange} disabled={projectPriceDisabled} required error={!!errors.total_project_value} helperText={errors.total_project_value} sx={projectPriceDisabled ? { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } } : undefined} />
+                        <Input fullWidth type="number" inputProps={{ step: "1" }} label="Total Project Value" name="total_project_value" value={formData.total_project_value} onChange={handleTotalProjectValueChange} disabled={projectRateLocked} required error={!!errors.total_project_value} helperText={errors.total_project_value} sx={projectRateLocked ? lockedSx : undefined} />
                     </Grid>
+                    {basePriceEnabled && (
+                        <>
+                            <Grid item size={{ xs: 12, md: 3 }}>
+                                <Input fullWidth type="number" inputProps={{ step: "0.01" }} label="Base Price Per KW" name="base_price_per_kw" value={formData.base_price_per_kw ?? ""} onChange={handleBasePricePerKwChange} disabled={projectPriceDisabled} error={!!errors.base_price_per_kw} helperText={errors.base_price_per_kw} sx={projectPriceDisabled ? lockedSx : undefined} />
+                            </Grid>
+                            <Grid item size={{ xs: 12, md: 3 }}>
+                                <Input fullWidth type="number" inputProps={{ step: "1" }} label="Base Total Value" name="base_total_value" value={formData.base_total_value ?? ""} onChange={handleBaseTotalValueChange} disabled={projectPriceDisabled} error={!!errors.base_total_value} helperText={errors.base_total_value} sx={projectPriceDisabled ? lockedSx : undefined} />
+                            </Grid>
+                            {estimatedProjectCommission != null && (
+                                <Grid item size={{ xs: 12 }}>
+                                    <Typography variant="caption" sx={{ color: "success.dark", fontWeight: 600 }}>
+                                        Est. project commission (internal): {formatInr(estimatedProjectCommission)}
+                                        {` · (Project − Base) ÷ (1 + ${projectCommissionRate}%)`}
+                                    </Typography>
+                                </Grid>
+                            )}
+                            {(projectPriceDisabled || isBelowBasePrice) && (
+                                <Grid item size={{ xs: 12 }}>
+                                    <Typography variant="caption" sx={{ color: isBelowBasePrice && projectPriceDisabled ? "warning.main" : "text.secondary" }}>
+                                        {projectPriceDisabled
+                                            ? isBelowBasePrice
+                                                ? "Project price is below base price — manager approval will be required."
+                                                : "Base price is locked from the project master. Project price at or above base price needs no approval."
+                                            : "Project price is below base price."}
+                                    </Typography>
+                                </Grid>
+                            )}
+                        </>
+                    )}
                     <Grid item size={{ xs: 12, md: 3 }}>
                         <Input fullWidth type="number" label="Structure Amount" name="structure_amount" value={formData.structure_amount} onChange={handleChange} disabled={projectPriceDisabled} sx={projectPriceDisabled ? { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } } : undefined} />
                     </Grid>

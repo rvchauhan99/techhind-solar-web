@@ -7,6 +7,7 @@ export const ROLE_FILTER_OPTIONS = [
   { value: "fabricator", label: "Fabricator" },
   { value: "installer", label: "Installer" },
   { value: "fabricator_installer", label: "Fabricator & installer", shortLabel: "Fab & inst" },
+  { value: "project_commission", label: "Project commission", shortLabel: "Project comm." },
 ];
 
 export const QUICK_ROLE_FILTERS = ROLE_FILTER_OPTIONS;

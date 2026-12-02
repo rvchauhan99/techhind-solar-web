@@ -3,6 +3,8 @@
 import { useEffect, useState, Suspense, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useListReturnNavigation } from "@/hooks/useListReturnNavigation";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatOrderProjectCommission } from "@/utils/projectCommission";
 import {
     Box,
     Typography,
@@ -1126,6 +1128,7 @@ export default function OrderViewPage() {
 
 function OrderViewPageContent() {
     const router = useRouter();
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
     const searchParams = useSearchParams();
     const { user } = useAuth();
     const canAmendOrder = useRoleAccess(RBAC_CONFIG_KEYS.ORDER_AMEND);
@@ -1580,6 +1583,18 @@ function OrderViewPageContent() {
                                                 <Typography variant="body2" color="text.secondary">Total Payable</Typography>
                                                 <Typography variant="body2" fontWeight="700">₹{formatRupeesInteger(orderData?.project_cost)}</Typography>
                                             </Box>
+                                            {basePriceEnabled && orderData?.base_total_value != null && (
+                                                <Box display="flex" justifyContent="space-between" mb={1}>
+                                                    <Typography variant="body2" color="text.secondary">Base Price</Typography>
+                                                    <Typography variant="body2" fontWeight="700">₹{formatRupeesInteger(orderData?.base_total_value)}</Typography>
+                                                </Box>
+                                            )}
+                                            {basePriceEnabled && formatOrderProjectCommission(orderData) && (
+                                                <Box display="flex" justifyContent="space-between" gap={1} mb={1}>
+                                                    <Typography variant="body2" color="text.secondary">Project Commission</Typography>
+                                                    <Typography variant="body2" fontWeight="700" color="success.dark" textAlign="right">{formatOrderProjectCommission(orderData)}</Typography>
+                                                </Box>
+                                            )}
                                             <Box display="flex" justifyContent="space-between" mb={1.5}>
                                                 <Typography variant="body2" color="text.secondary">Received</Typography>
                                                 <Typography variant="body2" fontWeight="700" color="success.main">₹{formatRupeesInteger(totalReceivedAmount)}</Typography>
