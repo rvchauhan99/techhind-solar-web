@@ -116,6 +116,7 @@ function EditOrderPageContent() {
                 "cost_adjustments",
                 "project_price_id",
                 "manual_project_cost_override",
+                "manual_base_price_override",
                 "planned_delivery_date",
                 "planned_priority",
                 "planned_remarks",

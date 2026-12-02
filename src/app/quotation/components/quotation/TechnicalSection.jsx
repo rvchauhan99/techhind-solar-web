@@ -279,6 +279,11 @@ export default function TechnicalSection({
                                     price_per_kw: formData.price_per_kw,
                                 });
                                 if (syncedTotal != null) patch.total_project_value = syncedTotal;
+                                const syncedBaseTotal = syncTotalFromCapacityAndRate({
+                                    project_capacity,
+                                    price_per_kw: formData.base_price_per_kw,
+                                });
+                                if (syncedBaseTotal != null) patch.base_total_value = syncedBaseTotal;
                                 patchForm(patch);
                             }}
                             placeholder="Type to search..."
@@ -323,6 +328,11 @@ export default function TechnicalSection({
                                     price_per_kw: formData.price_per_kw,
                                 });
                                 if (syncedTotal != null) patch.total_project_value = syncedTotal;
+                                const syncedBaseTotal = syncTotalFromCapacityAndRate({
+                                    project_capacity,
+                                    price_per_kw: formData.base_price_per_kw,
+                                });
+                                if (syncedBaseTotal != null) patch.base_total_value = syncedBaseTotal;
                                 patchForm(patch);
                             }}
                             disabled={disabled}

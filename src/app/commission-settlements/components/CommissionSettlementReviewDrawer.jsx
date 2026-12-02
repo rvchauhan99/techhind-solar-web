@@ -20,6 +20,7 @@ import {
   formatAdjustmentBadge,
 } from "../utils/settlementMoney";
 import { formatOrderNumberFromRow } from "../utils/formatOrderNumberLabel";
+import { roleLabel } from "../utils/roleFilters";
 
 function fmtDate(v) {
   if (!v) return "—";
@@ -287,7 +288,7 @@ export default function CommissionSettlementReviewDrawer({
                         <td className="px-2 py-1 whitespace-nowrap">{fmtDate(ln.order_date)}</td>
                         <td className="px-2 py-1">{ln.branch_name || "—"}</td>
                         <td className="px-2 py-1">{ln.beneficiary_name || "—"}</td>
-                        <td className="px-2 py-1">{ln.role || "—"}</td>
+                        <td className="px-2 py-1">{ln.role ? roleLabel(ln.role) : "—"}</td>
                         <td
                           className="px-2 py-1 text-right whitespace-nowrap"
                           title={ln.master_setup_rate_detail || ln.master_setup_rate_label || undefined}

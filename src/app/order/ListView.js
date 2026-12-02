@@ -39,6 +39,8 @@ import { ORDER_LINK_CLASS } from "@/utils/orderLinkStyles";
 import { toastError } from "@/utils/toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatOrderProjectCommission } from "@/utils/projectCommission";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
 
 const statusVariantMap = {
@@ -103,6 +105,7 @@ export default function ListView({
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const canAmendOrder = useRoleAccess(RBAC_CONFIG_KEYS.ORDER_AMEND);
+  const { enabled: basePriceEnabled } = useBasePriceEnabled();
   const listingState = useListingQueryState({
     defaultLimit: 20,
     filterKeys: COLUMN_FILTER_KEYS,
@@ -342,6 +345,23 @@ export default function ListView({
         render: (row) =>
           row.project_cost != null ? `₹${formatRupeesInteger(row.project_cost)}` : "-",
       },
+      ...(basePriceEnabled
+        ? [
+          {
+            field: "base_total_value",
+            label: "Base Price",
+            sortable: false,
+            render: (row) =>
+              row.base_total_value != null ? `₹${formatRupeesInteger(row.base_total_value)}` : "-",
+          },
+          {
+            field: "project_commission_amount",
+            label: "Project Commission",
+            sortable: false,
+            render: (row) => formatOrderProjectCommission(row) || "-",
+          },
+        ]
+        : []),
       { field: "branch_name", label: "Branch", render: (row) => row.branch_name || "-" },
       { field: "order_remarks", label: "Last Remarks", render: (row) => row.order_remarks || "-" },
       { field: "inquiry_source_name", label: "Source", render: (row) => row.inquiry_source_name || "-" },
@@ -418,7 +438,7 @@ export default function ListView({
         ),
       },
     ],
-    [handleOpenSidebar, handleOpenQuotationDrawer, router, getStatusVariant, canAmendOrder, listReturnTo]
+    [handleOpenSidebar, handleOpenQuotationDrawer, router, getStatusVariant, canAmendOrder, listReturnTo, basePriceEnabled]
   );
 
   const tableHeight = "calc(100vh - 150px)";

@@ -48,6 +48,12 @@ export function validateQuotation(formData) {
     if (!formData.project_capacity) errors.project_capacity = "Project Capacity is required";
     if (!formData.price_per_kw) errors.price_per_kw = "Price Per KW is required";
     if (!formData.total_project_value) errors.total_project_value = "Total Project Value is required";
+    ["base_price_per_kw", "base_total_value"].forEach((key) => {
+        const v = formData[key];
+        if (v !== "" && v !== null && v !== undefined && !(Number(v) > 0)) {
+            errors[key] = "Base price must be greater than 0";
+        }
+    });
 
     if (formData.add_extra_materials) {
         const rows = Array.isArray(formData.extra_materials) ? formData.extra_materials : [];

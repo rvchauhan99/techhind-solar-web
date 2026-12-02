@@ -17,6 +17,7 @@ import {
   getOffsetOrders,
 } from "../utils/settlementMoney";
 import { formatOrderNumberFromRow } from "../utils/formatOrderNumberLabel";
+import { roleLabel } from "../utils/roleFilters";
 
 function KpiCard({ label, value }) {
   return (
@@ -229,7 +230,7 @@ export default function CommissionPayoutReviewDrawer({
                         </button>
                       </td>
                       <td className="px-2 py-1.5">{l.settlement_number || "—"}</td>
-                      <td className="px-2 py-1.5">{l.role || "—"}</td>
+                      <td className="px-2 py-1.5">{l.role ? roleLabel(l.role) : "—"}</td>
                       <td className="px-2 py-1.5">
                         {l.settlement_status === "in_payout"
                           ? "In payout"
