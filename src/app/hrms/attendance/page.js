@@ -17,6 +17,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
+import PunchPhotoCell from "@/components/common/PunchPhotoCell";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
@@ -372,6 +373,29 @@ export default function HrmsAttendancePage() {
             <span className="tabular-nums">{hours}</span>
           );
         },
+      },
+      {
+        field: "photos",
+        label: "Photos",
+        sortable: false,
+        render: (row) => (
+          <PunchPhotoCell
+            photos={[
+              {
+                key: "in",
+                label: "In",
+                url: row.check_in_image_url,
+                caption: row.check_in_address || null,
+              },
+              {
+                key: "out",
+                label: "Out",
+                url: row.check_out_image_url,
+                caption: row.check_out_address || null,
+              },
+            ]}
+          />
+        ),
       },
       {
         field: "status",
