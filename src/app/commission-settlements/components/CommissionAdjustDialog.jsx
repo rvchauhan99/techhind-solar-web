@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import commissionSettlementService from "@/services/commissionSettlementService";
 import { deriveAdjustmentPreview, fmtMoney } from "../utils/settlementMoney";
 import { formatOrderNumberFromRow } from "../utils/formatOrderNumberLabel";
+import { roleLabel } from "../utils/roleFilters";
 
 function roundMoney(n) {
   const v = Number(n);
@@ -109,7 +110,7 @@ export default function CommissionAdjustDialog({ open, row, onClose, onSaved }) 
           </div>
           <div>
             <span className="text-muted-foreground">Role</span>
-            <p className="font-medium">{row.role || "—"}</p>
+            <p className="font-medium">{row.role ? roleLabel(row.role) : "—"}</p>
           </div>
           <div>
             <span className="text-muted-foreground">System commission</span>

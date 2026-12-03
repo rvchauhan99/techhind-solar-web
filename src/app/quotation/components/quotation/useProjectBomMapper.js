@@ -68,6 +68,11 @@ export function mapBomResponseToForm(response) {
     Object.assign(formPatch, getProjectDrivenResetPatch(), {
         project_price_id: datas.id ?? "",
         price_per_kw: datas.price_per_kwa != null ? roundToPaise(datas.price_per_kwa) : "",
+        // Base price (floor) from master; locked on the quotation while a project is selected.
+        base_price_per_kw:
+            datas.base_price_per_kw != null && datas.base_price_per_kw !== ""
+                ? roundToPaise(datas.base_price_per_kw)
+                : "",
         // total_project_value set from master after capacity (see below)
         netmeter_amount: datas.netmeter_amount ?? 0,
         structure_amount: datas.structure_amount ?? "",
@@ -231,6 +236,19 @@ export function mapBomResponseToForm(response) {
             price_per_kw: formPatch.price_per_kw,
         });
         formPatch.total_project_value = syncedTotal != null ? syncedTotal : "";
+    }
+
+    // Base total: same rule as API (base rate × quotation capacity; else master base total).
+    const syncedBaseTotal = syncTotalFromCapacityAndRate({
+        project_capacity,
+        price_per_kw: formPatch.base_price_per_kw,
+    });
+    if (syncedBaseTotal != null) {
+        formPatch.base_total_value = syncedBaseTotal;
+    } else if (datas.base_total_value != null && datas.base_total_value !== "") {
+        formPatch.base_total_value = roundToRupee(datas.base_total_value);
+    } else {
+        formPatch.base_total_value = "";
     }
 
     return { formPatch, bomProductBySection };

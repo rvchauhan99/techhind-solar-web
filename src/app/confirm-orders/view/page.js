@@ -52,6 +52,8 @@ import orderService from "@/services/orderService";
 import QuotationDetailsDrawer from "@/components/common/QuotationDetailsDrawer";
 import mastersService, { getReferenceOptionsSearch } from "@/services/mastersService";
 import { useAuth } from "@/hooks/useAuth";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
+import { formatOrderProjectCommission } from "@/utils/projectCommission";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
 import CloseIcon from "@mui/icons-material/Close";
@@ -224,6 +226,7 @@ export default function ConfirmedOrderViewPage() {
 
 function ConfirmedOrderViewPageContent() {
     const router = useRouter();
+    const { enabled: basePriceEnabled } = useBasePriceEnabled();
     const searchParams = useSearchParams();
     const orderId = searchParams.get("id");
     const { user } = useAuth();
@@ -541,6 +544,24 @@ function ConfirmedOrderViewPageContent() {
                 <Typography variant="body1" fontWeight="bold">
                     Rs. {formatRupeesInteger(orderData?.project_cost)}
                 </Typography>
+
+                {basePriceEnabled && orderData?.base_total_value != null && (
+                    <>
+                        <Typography variant="body2" color="text.secondary" mt={2}>Base Price:</Typography>
+                        <Typography variant="body1" fontWeight="bold">
+                            Rs. {formatRupeesInteger(orderData?.base_total_value)}
+                        </Typography>
+                    </>
+                )}
+
+                {basePriceEnabled && formatOrderProjectCommission(orderData) && (
+                    <>
+                        <Typography variant="body2" color="text.secondary" mt={2}>Project Commission:</Typography>
+                        <Typography variant="body1" fontWeight="bold" color="success.dark">
+                            {formatOrderProjectCommission(orderData)}
+                        </Typography>
+                    </>
+                )}
 
                 <Typography variant="body2" color="text.secondary" mt={2}>Received:</Typography>
                 <Typography variant="body1" fontWeight="bold">

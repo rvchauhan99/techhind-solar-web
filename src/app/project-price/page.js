@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
 import { IconEye, IconPencil, IconTrash } from "@tabler/icons-react";
 
@@ -65,6 +66,7 @@ const VISIBILITY_OPTIONS = [
 ];
 
 export default function ProjectPricePage() {
+  const { enabled: basePriceEnabled } = useBasePriceEnabled();
   const { modulePermissions, currentModuleId } = useAuth();
   const currentPerm = modulePermissions?.[currentModuleId] || {
     can_create: false,
@@ -290,6 +292,19 @@ export default function ProjectPricePage() {
             ? `₹${Number(row.total_project_value).toLocaleString()}`
             : "-",
       },
+      ...(basePriceEnabled
+        ? [
+          {
+            field: "base_total_value",
+            label: "Base Value",
+            sortable: false,
+            render: (row) =>
+              row.base_total_value != null
+                ? `₹${Number(row.base_total_value).toLocaleString()}`
+                : "-",
+          },
+        ]
+        : []),
       {
         field: "system_warranty",
         label: "System Warranty",
@@ -355,7 +370,7 @@ export default function ProjectPricePage() {
         ),
       },
     ],
-    [handleOpenEditModal, handleOpenSidebar]
+    [handleOpenEditModal, handleOpenSidebar, basePriceEnabled]
   );
 
   const fetcher = useMemo(
@@ -412,13 +427,29 @@ export default function ProjectPricePage() {
             ? `₹${Number(r.total_project_value).toLocaleString()}`
             : "-"}
         </p>
+        {basePriceEnabled && (
+          <>
+            <p className="text-xs font-semibold text-muted-foreground">Base Price / kW</p>
+            <p className="text-sm">
+              {r.base_price_per_kw != null
+                ? `₹${Number(r.base_price_per_kw).toLocaleString()}`
+                : "-"}
+            </p>
+            <p className="text-xs font-semibold text-muted-foreground">Base Total Value</p>
+            <p className="text-sm">
+              {r.base_total_value != null
+                ? `₹${Number(r.base_total_value).toLocaleString()}`
+                : "-"}
+            </p>
+          </>
+        )}
         <p className="text-xs font-semibold text-muted-foreground">System Warranty</p>
         <p className="text-sm">{r.system_warranty ?? "-"}</p>
         <p className="text-xs font-semibold text-muted-foreground">Locked</p>
         <p className="text-sm">{r.is_locked ? "Yes" : "No"}</p>
       </div>
     );
-  }, [selectedPrice]);
+  }, [selectedPrice, basePriceEnabled]);
 
   return (
     <ProtectedRoute>
