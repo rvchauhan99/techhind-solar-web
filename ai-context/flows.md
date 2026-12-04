@@ -32,3 +32,10 @@
 1. The product form loads product types plus reference masters (panel technology, inverter type, inverter phase).
 2. Picking a type shows its sub-fields: Panel -> Panel Type + Product Technology; Inverter -> Inverter Type + Inverter Phase (both required).
 3. Values save into `properties.<type>` and prefill on edit; the product list shows the standard columns only.
+
+## Selected Branch (top bar) Flow
+1. Options come from `profile.selectable_branches` + "All branches"; a single branch is shown fixed.
+2. Picking a branch saves it and remounts the page; every API call carries `x-branch-id` (`all` = no focus).
+3. Lists and dropdowns are narrowed by the API. Configuration pickers that must list every branch pass `ignore_selected_branch: 1` to `getReferenceOptionsSearch`.
+4. On `/new`, `/add`, `/create` or `/edit` routes the switcher asks for confirmation first.
+5. `companyService.listBranches` / `listWarehouses` / `listBankAccounts` follow the selection. Use `listAllBranches()`, `listWarehouses(id, { allBranches: true })`, `listBankAccounts({ allBranches: true })` on admin / assignment screens (Company Profile, User Master, employee / candidate branch assignment) and for Stock Transfer "To".

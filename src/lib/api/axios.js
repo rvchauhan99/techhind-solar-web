@@ -7,6 +7,7 @@ import {
   clearTokens,
   getStoredProfile,
 } from "@/lib/authStorage";
+import { getSelectedBranchId } from "@/lib/selectedBranchStorage";
 import {
   getAllowedRoutes,
   isPathAllowedByRoutes,
@@ -129,6 +130,12 @@ axiosInstance.interceptors.request.use(
         const currentModuleRoute = getCurrentOpenedModuleRoute();
         if (currentModuleRoute) {
           config.headers["x-current-module-route"] = currentModuleRoute;
+        }
+
+        // Top-bar selected branch: listings & dropdowns follow it ("all" = no focus).
+        // A caller may set the header itself (e.g. "all") to opt out for one request.
+        if (!config.headers["x-branch-id"]) {
+          config.headers["x-branch-id"] = String(getSelectedBranchId() ?? "all");
         }
 
         // Correlation headers for backend logs

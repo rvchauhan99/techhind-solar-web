@@ -57,6 +57,8 @@ export default function StockTransferForm({
   const [errors, setErrors] = useState({});
   const [itemErrors, setItemErrors] = useState({});
   const [warehouses, setWarehouses] = useState([]);
+  // "To" lists every branch's warehouses so transfers between branches still work.
+  const [toWarehouses, setToWarehouses] = useState([]);
   const [products, setProducts] = useState([]);
   const [availableStocks, setAvailableStocks] = useState({});
   const [availableSerials, setAvailableSerials] = useState([]);
@@ -90,8 +92,10 @@ export default function StockTransferForm({
           warehousesData = warehousesRes;
         }
         
-        console.log("Loaded warehouses:", warehousesData); // Debug log
         setWarehouses(warehousesData);
+        const allRes = await companyService.listWarehouses(null, { allBranches: true });
+        const allData = allRes?.result ?? allRes?.data ?? allRes;
+        setToWarehouses(Array.isArray(allData) ? allData : warehousesData);
       } catch (err) {
         console.error("Failed to load warehouses", err);
         setWarehouses([]);
@@ -604,13 +608,13 @@ export default function StockTransferForm({
             <AutocompleteField
               label="To Warehouse *"
               placeholder="Type to search..."
-              options={warehouses}
+              options={toWarehouses}
               getOptionLabel={(w) => w?.name ?? String(w?.id ?? "")}
-              value={warehouses.find((w) => w.id === parseInt(formData.to_warehouse_id)) || (formData.to_warehouse_id ? { id: parseInt(formData.to_warehouse_id) } : null)}
+              value={toWarehouses.find((w) => w.id === parseInt(formData.to_warehouse_id)) || (formData.to_warehouse_id ? { id: parseInt(formData.to_warehouse_id) } : null)}
               onChange={(e, newValue) => handleChange({ target: { name: "to_warehouse_id", value: newValue?.id ?? "" } })}
               required
               error={!!errors.to_warehouse_id}
-              helperText={errors.to_warehouse_id || (loadingOptions ? "Loading warehouses..." : warehouses.length === 0 ? "No warehouses available" : "")}
+              helperText={errors.to_warehouse_id || (loadingOptions ? "Loading warehouses..." : toWarehouses.length === 0 ? "No warehouses available" : "")}
               disabled={!!(defaultValues && defaultValues.id && defaultValues.status !== "DRAFT") || loadingOptions}
             />
           </Grid>

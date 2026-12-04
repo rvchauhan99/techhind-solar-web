@@ -22,7 +22,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
-import { listBranches } from "@/services/companyService";
+import { listAllBranches } from "@/services/companyService";
 import AttendanceCalendar from "@/app/hrms/attendance/components/AttendanceCalendar";
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 
@@ -118,7 +118,7 @@ export default function HrmsEmployeeDetailPage() {
   useEffect(() => { if (id) load(); }, [id, load]);
 
   useEffect(() => {
-    listBranches()
+    listAllBranches()
       .catch(() => null)
       .then((branchRes) => {
         const bp = unwrap(branchRes);

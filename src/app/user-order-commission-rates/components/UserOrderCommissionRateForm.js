@@ -197,7 +197,7 @@ export default function UserOrderCommissionRateForm({
               name="branch_id"
               label="Branch"
               asyncLoadOptions={(q) =>
-                getReferenceOptionsSearch("company_branch.model", { q, limit: 20 })
+                getReferenceOptionsSearch("company_branch.model", { q, limit: 20, ignore_selected_branch: 1 })
               }
               referenceModel="company_branch.model"
               getOptionLabel={(o) => o?.name ?? o?.label ?? ""}

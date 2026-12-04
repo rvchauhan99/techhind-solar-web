@@ -244,7 +244,7 @@ export default function CompanyProfilePage() {
 
     const loadBankAccounts = async () => {
         try {
-            const response = await companyService.listBankAccounts();
+            const response = await companyService.listBankAccounts({ allBranches: true });
             const accounts = response.result || response.data || response;
             setBankAccounts(Array.isArray(accounts) ? accounts : []);
         } catch (err) {
@@ -256,7 +256,7 @@ export default function CompanyProfilePage() {
     const loadBranches = async (force = false) => {
         if (branchesLoaded && !force) return; // Don't reload if already loaded (unless forced)
         try {
-            const response = await companyService.listBranches();
+            const response = await companyService.listAllBranches();
             const branchesData = response.result || response.data || response;
             setBranches(Array.isArray(branchesData) ? branchesData : []);
             setBranchesLoaded(true);
@@ -269,7 +269,7 @@ export default function CompanyProfilePage() {
     const loadWarehouses = async (force = false) => {
         if (warehousesLoaded && !force) return; // Don't reload if already loaded (unless forced)
         try {
-            const response = await companyService.listWarehouses();
+            const response = await companyService.listWarehouses(null, { allBranches: true });
             const warehousesData = response.result || response.data || response;
             setWarehouses(Array.isArray(warehousesData) ? warehousesData : []);
             setWarehousesLoaded(true);
@@ -2954,7 +2954,7 @@ export default function CompanyProfilePage() {
                                         <AutocompleteField
                                             name="branch_id"
                                             label="Branch"
-                                            asyncLoadOptions={(q) => getReferenceOptionsSearch("company_branch.model", { q, limit: 20 })}
+                                            asyncLoadOptions={(q) => getReferenceOptionsSearch("company_branch.model", { q, limit: 20, ignore_selected_branch: 1 })}
                                             referenceModel="company_branch.model"
                                             getOptionLabel={(o) => o?.name ?? o?.label ?? ""}
                                             value={warehouseFormData.branch_id ? { id: warehouseFormData.branch_id } : null}

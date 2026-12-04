@@ -48,4 +48,12 @@ export function clearTokens() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   clearStoredProfile();
+  // Top-bar branch selection (see selectedBranchStorage.js) resets on logout.
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("solar-selected-branch:"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
 }

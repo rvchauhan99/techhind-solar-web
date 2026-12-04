@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Desktop top bar above every page: panel toggle, [back] breadcrumb + page description, ⌘K search,
+ * Desktop top bar above every page: panel toggle, [back] breadcrumb + page description, branch, ⌘K search,
  * full screen, notifications. Pages don't render their own title — they register it with
  * `usePageHeader` (see NavContext) and it shows here.
  */
@@ -22,6 +22,7 @@ import { useNotifications } from "@/context/NotificationContext";
 import NotificationPanel from "@/components/notifications/NotificationPanel";
 import { useNav } from "./NavContext";
 import { AreaTile, CountBadge, Kbd } from "./navUi";
+import BranchSwitcher from "./BranchSwitcher";
 
 const iconBtn = "text-muted-foreground hover:bg-muted relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] transition-colors";
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
@@ -108,6 +109,8 @@ export default function TopBar({ collapsed, onToggleCollapse, onEnterFocusFullsc
             </span>
           ) : null}
         </div>
+
+        <BranchSwitcher />
 
         <button
           type="button"

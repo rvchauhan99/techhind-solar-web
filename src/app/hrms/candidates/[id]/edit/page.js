@@ -30,7 +30,7 @@ import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
-import { listBranches } from "@/services/companyService";
+import { listAllBranches } from "@/services/companyService";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 
 function todayYmd() {
@@ -234,7 +234,7 @@ export default function HrmsCandidateEditPage() {
         const [metaRes, rowRes, branchRes] = await Promise.all([
           hrmsService.getCandidateMeta(),
           hrmsService.getCandidate(id),
-          listBranches().catch(() => null),
+          listAllBranches().catch(() => null),
         ]);
         if (cancelled) return;
         const meta = unwrap(metaRes) || {};

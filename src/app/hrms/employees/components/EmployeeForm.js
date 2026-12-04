@@ -259,7 +259,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
                 multiple
                 placeholder="Type to search branches…"
                 asyncLoadOptions={(q) =>
-                  getReferenceOptionsSearch("company_branch.model", { q, limit: 20 })
+                  getReferenceOptionsSearch("company_branch.model", { q, limit: 20, ignore_selected_branch: 1 })
                 }
                 getOptionLabel={(b) => b?.label ?? b?.name ?? b?.branch_name ?? ""}
                 value={branchSelections}

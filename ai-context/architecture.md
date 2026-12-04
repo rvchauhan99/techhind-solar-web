@@ -28,3 +28,4 @@
 - Authentication state is provided globally via auth context.
 - Notification provider and floating widget are mounted globally.
 - Shared layout and common components enforce consistent structure across modules.
+- Selected branch: `BranchProvider` (`src/context/BranchContext.jsx`) wraps `DashboardLayout`; `BranchSwitcher` sits in `TopBar` and the mobile header. The choice is stored per user in localStorage (`src/lib/selectedBranchStorage.js`, cleared by `clearTokens`) and sent as `x-branch-id` by the axios request interceptor. Page content is keyed on the selection, so a change remounts the page and reloads its data.

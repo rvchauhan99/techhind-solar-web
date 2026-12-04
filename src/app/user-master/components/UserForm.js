@@ -76,7 +76,7 @@ const UserForm = forwardRef(function UserForm({
       );
 
     companyService
-      .listBranches()
+      .listAllBranches()
       .then((res) => {
         const data = res?.data || res?.result || res || [];
         setBranchOptions(Array.isArray(data) ? data : []);
