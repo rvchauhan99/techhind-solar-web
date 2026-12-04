@@ -62,6 +62,8 @@ const fmtBreak = (secs) => {
 };
 const netHours = (row) => {
   if (!row?.check_in_at || !row?.check_out_at) return null;
+  // Rejected auto punch-out: the day stays a mis-punch with no working hours.
+  if (row.hours_excluded) return "0.00";
   const gross = (new Date(row.check_out_at) - new Date(row.check_in_at)) / 3600000;
   const net = gross - (Number(row.break_seconds) || 0) / 3600;
   return Math.max(0, net).toFixed(2);
