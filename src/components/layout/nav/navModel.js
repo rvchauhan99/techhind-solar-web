@@ -142,7 +142,14 @@ export function buildNavModel(modules, opts = {}) {
     g.items.push({ key: x.key, canonicalKey: x.key, name: x.name, route: x.route, domainKey: d.key, domainName: d.name, domainIcon: d.icon, hue: d.hue, groupName: g.name });
   }
 
-  const items = domains.flatMap((d) => d.groups.flatMap((g) => g.items));
+  // Snapshot before cross-links; keep each screen once (palette / recents / pins).
+  const seenItem = new Set();
+  const items = [];
+  for (const i of domains.flatMap((d) => d.groups.flatMap((g) => g.items))) {
+    if (seenItem.has(i.canonicalKey)) continue;
+    seenItem.add(i.canonicalKey);
+    items.push(i);
+  }
   const byRoute = new Map(items.map((i) => [normalizePath(i.route), i]));
 
   // Cross-links: same screen listed again in another group (group created if the area exists).

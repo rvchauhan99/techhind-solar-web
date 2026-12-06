@@ -13,33 +13,55 @@ const MAX_RESULTS = 40;
  * ⌘K / Ctrl+K / "/" jump-to-screen palette over every menu item the user can open.
  * Empty query shows recent + pinned items. Last option always opens Global Search.
  */
+const itemId = (i) => i?.canonicalKey || i?.key;
+
 export default function CommandPalette({ open, onOpenChange, items, recents, pins, countFor, onSelect, onGlobalSearch }) {
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState(0);
   const listRef = useRef(null);
 
-  useEffect(() => {
-    if (open) {
+  // Clear on close so the next open paints with an empty query (no stale first frame).
+  const handleOpenChange = (next) => {
+    if (!next) {
       setQuery("");
       setSel(0);
     }
-  }, [open]);
+    onOpenChange?.(next);
+  };
 
-  const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
+  const byKey = useMemo(() => {
+    const m = new Map();
+    for (const i of items || []) {
+      if (!m.has(i.key)) m.set(i.key, i);
+      const id = itemId(i);
+      if (id && !m.has(id)) m.set(id, i);
+    }
+    return m;
+  }, [items]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
       const seen = new Set();
-      return [...recents, ...pins]
+      return [...(recents || []), ...(pins || [])]
         .map((k) => byKey.get(k))
-        .filter((i) => i && !seen.has(i.key) && seen.add(i.key));
+        .filter((i) => {
+          const id = itemId(i);
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
     }
-    const words = q.split(/\s+/);
-    return items
+    const words = q.split(/\s+/).filter(Boolean);
+    const seen = new Set();
+    return (items || [])
       .filter((i) => {
+        const id = itemId(i);
+        if (!id || seen.has(id)) return false;
         const hay = `${i.name} ${i.groupName} ${i.domainName} ${i.route}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
+        if (!words.every((w) => hay.includes(w))) return false;
+        seen.add(id);
+        return true;
       })
       .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
       .slice(0, MAX_RESULTS);
@@ -69,7 +91,7 @@ export default function CommandPalette({ open, onOpenChange, items, recents, pin
   }, [sel]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
         className="top-[11vh] flex max-h-[70vh] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:max-w-[640px]"
@@ -78,7 +100,11 @@ export default function CommandPalette({ open, onOpenChange, items, recents, pin
         <div className="border-border text-muted-foreground flex items-center gap-2.5 border-b px-4 py-3.5">
           <IconSearch className="h-[18px] w-[18px] shrink-0" />
           <input
+            key={open ? "cmdk-open" : "cmdk-closed"}
             autoFocus
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -102,7 +128,7 @@ export default function CommandPalette({ open, onOpenChange, items, recents, pin
             const n = countFor?.(item) || 0;
             return (
               <button
-                key={item.key}
+                key={itemId(item)}
                 type="button"
                 data-idx={idx}
                 role="option"

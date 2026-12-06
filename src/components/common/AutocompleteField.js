@@ -83,10 +83,12 @@ const AutocompleteField = forwardRef(function AutocompleteField(
           ? value?.id ?? value?.value
           : value;
 
-  const displayOptions = isAsyncMode ? asyncOptions : options;
+  const safeOptions = Array.isArray(options) ? options : [];
+  const safeAsyncOptions = Array.isArray(asyncOptions) ? asyncOptions : [];
+  const displayOptions = isAsyncMode ? safeAsyncOptions : safeOptions;
   const filterOptions = isAsyncMode
     ? displayOptions
-    : options.filter((opt) => {
+    : safeOptions.filter((opt) => {
         const q = String(inputValue).toLowerCase();
         if (!q) return true;
         const lbl = String(getOptionLabel(opt)).toLowerCase();
@@ -111,8 +113,8 @@ const AutocompleteField = forwardRef(function AutocompleteField(
     if (multiple) return;
     const id = valueId;
     const found =
-      options.find((o) => (o?.id ?? o?.value) == id) ??
-      asyncOptions.find((o) => (o?.id ?? o?.value) == id);
+      safeOptions.find((o) => (o?.id ?? o?.value) == id) ??
+      safeAsyncOptions.find((o) => (o?.id ?? o?.value) == id);
     if (found) {
       selectedOptionCacheRef.current = found;
     } else if (
@@ -122,7 +124,7 @@ const AutocompleteField = forwardRef(function AutocompleteField(
       // Fallback cache: use primitive id so label is never "[object Object]"
       selectedOptionCacheRef.current = { id: id, value: id, label: id != null ? String(id) : "" };
     }
-  }, [value, valueId, options, asyncOptions, multiple]);
+  }, [value, valueId, safeOptions, safeAsyncOptions, multiple]);
 
   // Reset resolve ref when value is cleared so we can resolve again if the same id is set later
   useEffect(() => {
@@ -185,8 +187,8 @@ const AutocompleteField = forwardRef(function AutocompleteField(
         : (typeof value === "object" && value !== null && (value?.name ?? value?.label ?? value?.username ?? value?.product_name ?? value?.source_name) != null
             ? getOptionLabel(value)
             : getOptionLabel(
-                options.find((o) => (o?.id ?? o?.value) == valueId) ??
-                  asyncOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
+                safeOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
+                  safeAsyncOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
                   selectedOptionCacheRef.current
               ))
       : "";

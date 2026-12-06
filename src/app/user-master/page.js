@@ -99,10 +99,10 @@ export default function UserListPage() {
   useEffect(() => {
     setLoadingRoles(true);
     roleService
-      .listRoleMasters()
+      .listRoleMasters({ page: 1, limit: 500 })
       .then((res) => {
-        const data = res?.data || res?.result?.data || res?.rows || [];
-        setRoles(data);
+        const rows = res?.result?.data || res?.data || res?.rows || [];
+        setRoles(Array.isArray(rows) ? rows : []);
       })
       .catch(() => setRoles([]))
       .finally(() => setLoadingRoles(false));
@@ -121,8 +121,8 @@ export default function UserListPage() {
     setLoadingRecord(true);
     try {
       const response = await userService.getUserMaster(id);
-      const result = response?.data || response?.result || response;
-      setSelectedRecord(result);
+      const result = response?.result || response?.data || response;
+      setSelectedRecord(result && typeof result === "object" ? result : null);
       setSidebarOpen(true);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -137,8 +137,8 @@ export default function UserListPage() {
     setServerError(null);
     try {
       const response = await userService.getUserMaster(id);
-      const result = response?.data || response?.result || response;
-      setSelectedRecord(result);
+      const result = response?.result || response?.data || response;
+      setSelectedRecord(result && typeof result === "object" ? result : null);
       setShowEditModal(true);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -537,7 +537,7 @@ export default function UserListPage() {
           key={tableKey}
           columns={columns}
           fetcher={fetcher}
-          moduleKey="user-master"
+          moduleKey="/user-master"
           height="calc(100vh - 200px)"
           showSearch={false}
           showPagination={false}

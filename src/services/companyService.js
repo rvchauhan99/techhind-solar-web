@@ -140,6 +140,7 @@ export default {
   updateBankAccount,
   deleteBankAccount,
   listBranches,
+  listAllBranches,
   listMyBranches,
   listBranchesForPicker,
   getDefaultBranch,
