@@ -16,7 +16,8 @@ import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
-  status: null,
+  // Opens on pending so the list total matches the sidebar "needs action" badge.
+  status: ["pending"],
   order_number: "",
   customer_name: "",
   doc_type: "",
@@ -100,7 +101,8 @@ export default function DocumentAuditPage() {
     });
   };
   const removeChip = (key) => {
-    const next = { ...appliedFilters, [key]: INITIAL_FILTERS[key] };
+    // Removing the status chip clears it (all statuses) instead of snapping back to the pending default.
+    const next = { ...appliedFilters, [key]: key === "status" ? null : INITIAL_FILTERS[key] };
     setFilters(next);
     setAppliedFilters(next);
     setRefreshKey((k) => k + 1);

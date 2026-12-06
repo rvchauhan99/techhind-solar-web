@@ -10,8 +10,6 @@ import HrmsAdvancedFilterShell, {
   buildFilterChips,
   optionLabel,
 } from "@/components/common/HrmsAdvancedFilterShell";
-import { currentMonthDefaults } from "@/components/common/hrmsFilterDates";
-
 export const REQUEST_STATUS_OPTIONS = [
   { value: "pending_l1", label: "Pending L1" },
   { value: "pending_l2", label: "Pending L2" },
@@ -81,16 +79,6 @@ export default function AttendanceRequestFilterPanel({
         source: (raw) => optionLabel(REQUEST_SOURCE_OPTIONS, raw),
         level1_status: (raw) => optionLabel(LEVEL_STATUS_OPTIONS, raw),
         level2_status: (raw) => optionLabel(LEVEL_STATUS_OPTIONS, raw),
-        from: (raw) => {
-          const defaults = currentMonthDefaults();
-          if (String(raw) === defaults.from) return null;
-          return String(raw);
-        },
-        to: (raw) => {
-          const defaults = currentMonthDefaults();
-          if (String(raw) === defaults.to) return null;
-          return String(raw);
-        },
       }),
     [values]
   );
@@ -105,7 +93,7 @@ export default function AttendanceRequestFilterPanel({
       quickSearchId="attendance-request-quick-search"
       activeCount={activeCount}
       defaultOpen={defaultOpen}
-      resetLabel="Reset to this month"
+      resetLabel="Reset"
       onQuickSearch={onQuickSearch}
       onApply={onApply}
       onReset={onReset}

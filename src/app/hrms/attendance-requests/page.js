@@ -20,11 +20,9 @@ import useListTableState from "@/hooks/useListTableState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
-import { currentMonthDefaults } from "@/components/common/hrmsFilterDates";
 import AttendanceRequestFilterPanel from "./components/AttendanceRequestFilterPanel";
 
 const MODULE_KEY = "hrms_attendance_requests";
-const MONTH_DEFAULTS = currentMonthDefaults();
 
 const EMPTY_FILTERS = {
   status: "",
@@ -35,8 +33,8 @@ const EMPTY_FILTERS = {
   employee_id: "",
   level1_status: "",
   level2_status: "",
-  from: MONTH_DEFAULTS.from,
-  to: MONTH_DEFAULTS.to,
+  from: "",
+  to: "",
   created_from: "",
   created_to: "",
 };
@@ -160,13 +158,9 @@ export default function HrmsAttendanceRequestsPage() {
   };
 
   const advancedActiveCount = useMemo(() => {
-    const keys = ADVANCED_KEYS.filter(
-      (k) => k !== "from" && k !== "to" && String(list.filters[k] ?? "").trim() !== ""
-    );
+    const keys = ADVANCED_KEYS.filter((k) => String(list.filters[k] ?? "").trim() !== "");
     let n = keys.length;
     if (list.q) n += 1;
-    if (list.filters.from && list.filters.from !== MONTH_DEFAULTS.from) n += 1;
-    if (list.filters.to && list.filters.to !== MONTH_DEFAULTS.to) n += 1;
     return n;
   }, [list.filters, list.q]);
 
@@ -199,15 +193,6 @@ export default function HrmsAttendanceRequestsPage() {
   const handleRemoveFilter = (key) => {
     if (key === "q") {
       list.setQ("");
-      setTableKey((k) => k + 1);
-      return;
-    }
-    if (key === "from" || key === "to") {
-      list.setFilters({
-        ...list.filters,
-        from: MONTH_DEFAULTS.from,
-        to: MONTH_DEFAULTS.to,
-      });
       setTableKey((k) => k + 1);
       return;
     }

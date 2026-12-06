@@ -27,20 +27,16 @@ import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
-import {
-  currentMonthDefaults,
-  monthSelectOptions,
-  yearSelectOptions,
-} from "@/components/common/hrmsFilterDates";
+import { monthSelectOptions, yearSelectOptions } from "@/components/common/hrmsFilterDates";
 import LeaveFilterPanel from "./components/LeaveFilterPanel";
 
 const MODULE_KEY = "hrms_leaves";
-const MONTH_DEFAULTS = currentMonthDefaults();
+// No default date range: the list, stat cards and sidebar badge all show every pending leave.
 const EMPTY_FILTERS = {
-  year: MONTH_DEFAULTS.year,
-  month: MONTH_DEFAULTS.month,
-  from: MONTH_DEFAULTS.from,
-  to: MONTH_DEFAULTS.to,
+  year: "",
+  month: "",
+  from: "",
+  to: "",
   end_from: "",
   end_to: "",
   created_from: "",
@@ -147,11 +143,8 @@ export default function HrmsLeavesPage() {
     ];
     let n = keys.filter((k) => String(filters[k] ?? "").trim() !== "").length;
     if (q.trim()) n += 1;
-    if (filters.from && filters.from !== MONTH_DEFAULTS.from) n += 1;
-    if (filters.to && filters.to !== MONTH_DEFAULTS.to) n += 1;
-    if (String(filters.year) !== MONTH_DEFAULTS.year || String(filters.month) !== MONTH_DEFAULTS.month) {
-      n += 1;
-    }
+    if (filters.from) n += 1;
+    if (filters.to) n += 1;
     return n;
   }, [filters, q]);
 
@@ -223,8 +216,8 @@ export default function HrmsLeavesPage() {
     setFilters((prev) => ({
       ...prev,
       ...next,
-      year: next.year || prev.year,
-      month: next.month || prev.month,
+      year: next.year || "",
+      month: next.month || "",
     }));
     setTableKey((k) => k + 1);
   };
@@ -244,10 +237,10 @@ export default function HrmsLeavesPage() {
     if (key === "from" || key === "to" || key === "year" || key === "month") {
       setFilters((prev) => ({
         ...prev,
-        year: MONTH_DEFAULTS.year,
-        month: MONTH_DEFAULTS.month,
-        from: MONTH_DEFAULTS.from,
-        to: MONTH_DEFAULTS.to,
+        year: "",
+        month: "",
+        from: "",
+        to: "",
       }));
       setTableKey((k) => k + 1);
       return;

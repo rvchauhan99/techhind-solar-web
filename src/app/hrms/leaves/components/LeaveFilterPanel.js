@@ -101,23 +101,11 @@ export default function LeaveFilterPanel({
       quickSearchId="leave-list-quick-search"
       activeCount={activeCount}
       defaultOpen={defaultOpen}
-      resetLabel="Reset to this month"
+      resetLabel="Reset"
       onQuickSearch={onQuickSearch}
       onApply={onApply}
       onReset={onReset}
       onRemove={onRemove}
-      prepareApply={(draft) => {
-        const year = draft.year || String(new Date().getFullYear());
-        const month = draft.month || String(new Date().getMonth() + 1);
-        let from = draft.from || "";
-        let to = draft.to || "";
-        if (!from || !to) {
-          const bounds = monthDateBounds(year, month);
-          from = from || bounds.from;
-          to = to || bounds.to;
-        }
-        return { ...draft, year: String(year), month: String(month), from, to };
-      }}
     >
       {({ draft, setDraft, setDraftValue }) => {
         const applyYearMonth = (year, month) => {
