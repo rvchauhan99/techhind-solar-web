@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import {
@@ -31,11 +31,10 @@ export default function B2bLeadsPage() {
   usePageHeader({ title: "B2B Leads" });
   const router = useRouter();
   const [view, setView] = useState("kanban");
-  const [kanbanLeads, setKanbanLeads] = useState([]);
   const [kanbanFilters, setKanbanFilters] = useState(EMPTY_VALUES);
+  const [kanbanReloadKey, setKanbanReloadKey] = useState(0);
   const [extraDraft, setExtraDraft] = useState({ company_name: "", city: "" });
   const [exporting, setExporting] = useState(false);
-  const loadingRef = useRef(false);
 
   const buildApiFilters = useCallback((filters = {}) => {
     const result = {};
@@ -54,32 +53,8 @@ export default function B2bLeadsPage() {
     return result;
   }, []);
 
-  const loadKanbanLeads = useCallback(async (filters = {}) => {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    try {
-      const apiFilters = buildApiFilters(filters);
-      const res = await b2bLeadService.getB2bLeads({
-        page: 1,
-        limit: 10000,
-        ...apiFilters,
-      });
-      const payload = res?.result ?? res?.data ?? res;
-      const data = Array.isArray(payload) ? payload : payload?.data ?? [];
-      const list = Array.isArray(data) ? data : [];
-      setKanbanLeads(list);
-    } catch (e) {
-      setKanbanLeads([]);
-    } finally {
-      loadingRef.current = false;
-    }
-  }, [buildApiFilters]);
-
-  useEffect(() => {
-    if (view === "kanban") {
-      loadKanbanLeads(kanbanFilters);
-    }
-  }, [view, loadKanbanLeads, kanbanFilters]);
+  /** Applied Kanban filters in API shape; the board fetches each column (20 at a time) with these. */
+  const kanbanApiFilters = useMemo(() => buildApiFilters(kanbanFilters), [kanbanFilters, buildApiFilters]);
 
   useEffect(() => {
     setExtraDraft({
@@ -202,10 +177,12 @@ export default function B2bLeadsPage() {
                   company_name: extraDraft.company_name || "",
                   city: extraDraft.city || "",
                 });
+                setKanbanReloadKey((k) => k + 1);
               }}
               onClear={() => {
                 setExtraDraft({ company_name: "", city: "" });
                 setKanbanFilters(EMPTY_VALUES);
+                setKanbanReloadKey((k) => k + 1);
               }}
               defaultOpen={false}
               hideFields={["customer_name", "branch_id"]}
@@ -217,10 +194,7 @@ export default function B2bLeadsPage() {
         )}
         <div className="min-h-0 flex-1 overflow-hidden pb-10">
           {view === "kanban" ? (
-            <KanbanBoard
-              leads={kanbanLeads}
-              onRefresh={() => loadKanbanLeads(kanbanFilters)}
-            />
+            <KanbanBoard filters={kanbanApiFilters} reloadKey={kanbanReloadKey} />
           ) : (
             <ListView sharedFilters={kanbanFilters} />
           )}

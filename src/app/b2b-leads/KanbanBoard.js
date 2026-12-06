@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Box,
@@ -42,6 +42,8 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import AddCallDetailsForm from "./components/AddCallDetailsForm";
+import useKanbanColumns, { KANBAN_PAGE_SIZE } from "@/hooks/useKanbanColumns";
+import KanbanColumnFooter from "@/components/common/KanbanColumnFooter";
 import ScheduleFollowUpDialog from "./components/ScheduleFollowUpDialog";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
 import {
@@ -54,30 +56,69 @@ const COLUMN_HEIGHT = "100%";
 
 const CLOSED_FOR_SCHEDULE = [];
 
+/**
+ * `statuses`: lead statuses shown in the column. `null` = catch-all for any status that is
+ * not owned by another column.
+ */
 const STATUS_COLUMNS = [
-  { key: "created", title: "Created", color: "#0ea5e9" },
-  { key: "follow_up", title: "Follow Up", color: "#f97316" },
-  { key: "on_hold", title: "On Hold", color: "#eab308" },
-  { key: "converted", title: "Converted", color: "#16a34a" },
-  { key: "not_interested", title: "Not Interested", color: "#94a3b8" },
+  { key: "created", title: "Created", color: "#0ea5e9", statuses: null },
+  { key: "follow_up", title: "Follow Up", color: "#f97316", statuses: ["follow_up"] },
+  { key: "on_hold", title: "On Hold", color: "#eab308", statuses: ["on_hold"] },
+  { key: "converted", title: "Converted", color: "#16a34a", statuses: ["converted"] },
+  { key: "not_interested", title: "Not Interested", color: "#94a3b8", statuses: ["not_interested"] },
 ];
 
-function buildBoardState(leads = []) {
-  const columns = {};
-  STATUS_COLUMNS.forEach((col) => {
-    columns[col.key] = { ...col, items: [] };
-  });
+const COLUMN_KEYS = STATUS_COLUMNS.map((c) => c.key);
+const OWNED_STATUSES = STATUS_COLUMNS.flatMap((c) => c.statuses || []);
 
-  leads.forEach((lead) => {
-    let statusKey = lead.status || "created";
-    const colKey = columns[statusKey] ? statusKey : "created";
-    columns[colKey].items.push(lead);
-  });
+const splitCsv = (value) =>
+  String(value ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 
-  return { columns, columnOrder: STATUS_COLUMNS.map((c) => c.key) };
+/** Column a lead belongs to (mirrors the per-column query rules). */
+function columnKeyForStatus(status) {
+  const s = String(status || "created");
+  const col = STATUS_COLUMNS.find((c) => c.statuses?.includes(s));
+  return col ? col.key : "created";
 }
 
-export default function KanbanBoard({ leads = [], onRefresh }) {
+/**
+ * Query params for one column page, or `null` when the user's status filter excludes the column.
+ * `apiFilters` are the already-built list filters (comma-joined multi-values).
+ */
+function buildColumnParams(colKey, apiFilters, page) {
+  const col = STATUS_COLUMNS.find((c) => c.key === colKey);
+  if (!col) return null;
+  const params = { ...apiFilters, page, limit: KANBAN_PAGE_SIZE };
+  const userStatuses = splitCsv(apiFilters?.status);
+
+  if (col.statuses) {
+    const statuses = userStatuses.length
+      ? col.statuses.filter((s) => userStatuses.includes(s))
+      : col.statuses;
+    if (!statuses.length) return null;
+    params.status = statuses.join(",");
+    return params;
+  }
+
+  // Catch-all column: everything not owned by another column.
+  if (userStatuses.length) {
+    const statuses = userStatuses.filter((s) => s === "created" || !OWNED_STATUSES.includes(s));
+    if (!statuses.length) return null;
+    params.status = statuses.join(",");
+  }
+  const notStatuses = Array.from(new Set([...splitCsv(apiFilters?.not_status), ...OWNED_STATUSES]));
+  params.not_status = notStatuses.join(",");
+  return params;
+}
+
+/**
+ * B2B Kanban with per-column lazy loading.
+ * `filters`: built list filters (no page/limit). `reloadKey`: bump to reload every column.
+ */
+export default function KanbanBoard({ filters, reloadKey = 0 }) {
   const router = useRouter();
   const { modulePermissions, currentModuleId } = useAuth();
   const currentPerm = modulePermissions?.[currentModuleId] || {
@@ -88,14 +129,29 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
   };
   const canDeleteLead = currentPerm.can_delete;
 
-  const [query, setQuery] = useState("");
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [menuLead, setMenuLead] = useState(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [data, setData] = useState(() => buildBoardState(leads));
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  /** New identity on every filter apply / clear so the hook reloads all columns. */
+  const resetSignal = useMemo(() => ({}), [filters, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchPage = useCallback(async (colKey, page) => {
+    const params = buildColumnParams(colKey, filtersRef.current || {}, page);
+    if (!params) return null;
+    return b2bLeadService.getB2bLeadsPage(params);
+  }, []);
+
+  const { cols, setCols, refreshColumns, handleColumnScroll, bindColumnEl } = useKanbanColumns({
+    columnKeys: COLUMN_KEYS,
+    fetchPage,
+    resetSignal,
+  });
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [pendingLeadId, setPendingLeadId] = useState(null);
   const [pendingLead, setPendingLead] = useState(null);
@@ -159,11 +215,12 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
   const handleActionSaved = useCallback(async () => {
     setUpdatingStatus(true);
     try {
-      await onRefresh?.();
+      // Reopen / schedule can move a lead to another stage: reload every column (cards stay visible).
+      await refreshColumns();
     } finally {
       setUpdatingStatus(false);
     }
-  }, [onRefresh]);
+  }, [refreshColumns]);
 
   const handleDeleteConfirm = useCallback(async () => {
     if (!leadToDelete?.id) return;
@@ -173,41 +230,26 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
       setDeleteDialogOpen(false);
       setLeadToDelete(null);
       toastSuccess("B2B lead deleted");
-      if (typeof onRefresh === "function") onRefresh();
+      refreshColumns([columnKeyForStatus(leadToDelete.status)]);
     } catch (err) {
       toastError(err.response?.data?.message || err.message || "Failed to delete lead");
     } finally {
       setDeleting(false);
     }
-  }, [leadToDelete, onRefresh]);
+  }, [leadToDelete, refreshColumns]);
 
-  useEffect(() => {
-    setData(buildBoardState(leads));
-  }, [leads]);
-
-  const filteredColumns = useMemo(() => {
-    if (!query.trim()) return data.columns;
-    const q = query.toLowerCase();
-    const result = {};
-    Object.entries(data.columns).forEach(([key, col]) => {
-      result[key] = {
-        ...col,
-        items: col.items.filter((lead) =>
-          [
-            lead.lead_number,
-            lead.company_name,
-            lead.contact_person,
-            lead.mobile_number,
-            lead.city,
-            lead.state,
-          ]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(q))
-        ),
-      };
-    });
-    return result;
-  }, [data.columns, query]);
+  /** After a stage change only the source and destination columns need fresh data. */
+  const refreshAfterStageChange = useCallback(
+    async (lead, toStatus) => {
+      setUpdatingStatus(true);
+      try {
+        await refreshColumns([columnKeyForStatus(lead?.status), columnKeyForStatus(toStatus)]);
+      } finally {
+        setUpdatingStatus(false);
+      }
+    },
+    [refreshColumns]
+  );
 
   const openFollowUpDialog = (lead, toStatus) => {
     if (!lead?.id || !toStatus) return;
@@ -255,23 +297,17 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
 
     if (sourceColKey === destColKey) {
       if (source.index === destination.index) return;
-      setData((prev) => {
-        const srcCol = prev.columns[sourceColKey];
+      setCols((prev) => {
+        const srcCol = prev[sourceColKey];
         const srcItems = Array.from(srcCol.items);
         const [moved] = srcItems.splice(source.index, 1);
         srcItems.splice(destination.index, 0, moved);
-        return {
-          ...prev,
-          columns: {
-            ...prev.columns,
-            [sourceColKey]: { ...srcCol, items: srcItems },
-          },
-        };
+        return { ...prev, [sourceColKey]: { ...srcCol, items: srcItems } };
       });
       return;
     }
 
-    const sourceColumn = data.columns[sourceColKey];
+    const sourceColumn = cols[sourceColKey];
     const leadItem = sourceColumn?.items?.[source.index];
     if (!leadItem) return;
 
@@ -320,9 +356,9 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
           }}
         >
           <Grid container spacing={2} wrap="nowrap" sx={{ height: "100%" }}>
-            {data.columnOrder.map((colKey) => {
+            {COLUMN_KEYS.map((colKey) => {
               const colCfg = STATUS_COLUMNS.find((c) => c.key === colKey);
-              const col = filteredColumns[colKey] || { ...(colCfg || {}), items: [] };
+              const col = cols[colKey] || { items: [], total: 0, loading: false };
 
               return (
                 <Grid
@@ -367,7 +403,7 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
                         {colCfg?.title || colKey}
                       </Typography>
                       <Chip
-                        label={col.items.length}
+                        label={col.loading ? "…" : col.total}
                         size="small"
                         sx={{
                           bgcolor: "rgba(255,255,255,0.2)",
@@ -380,8 +416,12 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
                     <Droppable droppableId={colKey}>
                       {(provided, snapshot) => (
                         <Box
-                          ref={provided.innerRef}
+                          ref={(el) => {
+                            provided.innerRef(el);
+                            bindColumnEl(colKey, el);
+                          }}
                           {...provided.droppableProps}
+                          onScroll={(e) => handleColumnScroll(colKey, e)}
                           sx={{
                               flex: 1,
                               overflowY: "scroll",
@@ -551,15 +591,11 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
 
                           {provided.placeholder}
 
-                          {col.items.length === 0 && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ fontStyle: "italic" }}
-                            >
-                              No leads
-                            </Typography>
-                          )}
+                          <KanbanColumnFooter
+                            col={col}
+                            colKey={colKey}
+                            title={colCfg?.title}
+                          />
                         </Box>
                       )}
                     </Droppable>
@@ -751,16 +787,15 @@ export default function KanbanBoard({ leads = [], onRefresh }) {
               allowedOutcomes={pendingToStatus ? getOutcomeRulesForStatus(pendingToStatus).allowedOutcomes : null}
               defaultValues={followUpDefaultValues}
               onSaved={async () => {
+                const movedLead = pendingLead;
+                const toStatus = pendingToStatus;
                 closeFollowUpDialog();
-                setUpdatingStatus(true);
-                await onRefresh?.();
-                setUpdatingStatus(false);
+                await refreshAfterStageChange(movedLead, toStatus);
               }}
               onConverted={async () => {
+                const movedLead = pendingLead;
                 closeFollowUpDialog();
-                setUpdatingStatus(true);
-                await onRefresh?.();
-                setUpdatingStatus(false);
+                await refreshAfterStageChange(movedLead, "converted");
               }}
             />
           </div>

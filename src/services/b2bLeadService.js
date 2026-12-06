@@ -1,7 +1,15 @@
 import apiClient from "./apiClient";
+import { normalizePagedResponse } from "@/utils/pagedResponse";
 
 export const getB2bLeads = (params = {}) =>
   apiClient.get("/b2b-leads", { params }).then((r) => r.data);
+
+/** Paged list helper for Kanban columns: `{ items, total, pages }`. */
+export const getB2bLeadsPage = async (params = {}) => {
+  const res = await getB2bLeads(params);
+  const { items, total, pages } = normalizePagedResponse(res, params.limit);
+  return { items, total, pages };
+};
 
 export const getB2bLeadById = (id) =>
   apiClient.get(`/b2b-leads/${id}`).then((r) => r.data);
@@ -106,6 +114,7 @@ export const downloadB2bLeadsTemplate = () =>
 
 export default {
   getB2bLeads,
+  getB2bLeadsPage,
   getB2bLeadById,
   createB2bLead,
   updateB2bLead,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -49,10 +49,9 @@ export default function MarketingLeadsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [view, setView] = useState(() => (searchParams.get("view") === "list" ? "list" : "kanban"));
-  const [kanbanLeads, setKanbanLeads] = useState([]);
   const [kanbanFilters, setKanbanFilters] = useState(DEFAULT_FILTER_LAST_30_DAYS);
+  const [kanbanReloadKey, setKanbanReloadKey] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const loadingRef = useRef(false);
 
   const buildApiFilters = useCallback((filters = {}) => {
     const result = {};
@@ -71,44 +70,26 @@ export default function MarketingLeadsPage() {
     return result;
   }, []);
 
-  const loadKanbanLeads = useCallback(async (filters = {}) => {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    try {
-      const apiFilters = buildApiFilters(filters);
-      const hasStatusFilter = Array.isArray(filters?.status)
-        ? filters.status.length > 0
-        : filters?.status != null && String(filters.status).trim() !== "";
-      if (!hasStatusFilter && !apiFilters.not_status) {
-        apiFilters.not_status = "junk";
-      }
-      const res = await marketingLeadsService.getMarketingLeads({
-        page: 1,
-        limit: 10000,
-        ...apiFilters,
-      });
-      const payload = res?.result ?? res?.data ?? res;
-      const data = Array.isArray(payload) ? payload : payload?.data ?? [];
-      const list = Array.isArray(data) ? data : [];
-      setKanbanLeads(list);
-    } catch (e) {
-      setKanbanLeads([]);
-    } finally {
-      loadingRef.current = false;
+  /**
+   * Applied Kanban filters in API shape. The board fetches each column (20 at a time)
+   * with these; a new object identity (Apply / Clear) makes it reload every column.
+   */
+  const kanbanApiFilters = useMemo(() => {
+    const apiFilters = buildApiFilters(kanbanFilters);
+    const hasStatusFilter = Array.isArray(kanbanFilters?.status)
+      ? kanbanFilters.status.length > 0
+      : kanbanFilters?.status != null && String(kanbanFilters.status).trim() !== "";
+    if (!hasStatusFilter && !apiFilters.not_status) {
+      apiFilters.not_status = "junk";
     }
-  }, []);
+    return apiFilters;
+  }, [kanbanFilters, buildApiFilters]);
 
   useEffect(() => {
     if (searchParams.get("view") === "list") {
       setView("list");
     }
   }, [searchParams]);
-
-  useEffect(() => {
-    if (view === "kanban") {
-      loadKanbanLeads(kanbanFilters);
-    }
-  }, [view]);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
@@ -222,11 +203,11 @@ export default function MarketingLeadsPage() {
               values={kanbanFilters}
               onApply={(v) => {
                 setKanbanFilters(v);
-                loadKanbanLeads(v);
+                setKanbanReloadKey((k) => k + 1);
               }}
               onClear={() => {
                 setKanbanFilters(EMPTY_VALUES);
-                loadKanbanLeads(EMPTY_VALUES);
+                setKanbanReloadKey((k) => k + 1);
               }}
               defaultOpen={false}
             />
@@ -234,10 +215,7 @@ export default function MarketingLeadsPage() {
         )}
         <div className="min-h-0 flex-1 overflow-hidden pb-10">
           {view === "kanban" ? (
-            <KanbanBoard
-              leads={kanbanLeads}
-              onRefresh={() => loadKanbanLeads(kanbanFilters)}
-            />
+            <KanbanBoard filters={kanbanApiFilters} reloadKey={kanbanReloadKey} />
           ) : (
             <ListView />
           )}

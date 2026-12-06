@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import KanbanBoard from "./KanbanBoard";
@@ -66,7 +66,6 @@ export default function InquiryPage() {
   };
 
   const [view, setView] = useState("kanban");
-  const [inquiries, setInquiries] = useState([]);
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const [showAssignment, setShowAssignment] = useState(false);
   const [showDeadOnly, setShowDeadOnly] = useState(false);
@@ -134,53 +133,17 @@ export default function InquiryPage() {
       setExporting(false);
     }
   }, [showDeadOnly, activeFilters]);
-  const fetchingRef = useRef(null);
 
-  const loadInquiries = useCallback(async () => {
-    const requestId = Symbol();
-    if (fetchingRef.current !== null) return;
-    fetchingRef.current = requestId;
-    try {
-      const res = await inquiryService.getInquiries({
-        is_dead: showDeadOnly,
-        page: 1,
-        limit: 10000,
-        ...activeFilters(),
-      });
-      if (fetchingRef.current === requestId) {
-        const result = res?.result ?? res?.data ?? res;
-        const payload = Array.isArray(result) ? result : (result?.data ?? []);
-        setInquiries(Array.isArray(payload) ? payload : []);
-      }
-    } catch (e) {
-      if (fetchingRef.current === requestId) {
-        console.error("Failed to load inquiries", e);
-        setInquiries([]);
-      }
-    } finally {
-      if (fetchingRef.current === requestId) fetchingRef.current = null;
-    }
-  }, [showDeadOnly, activeFilters]);
+  /** Filters handed to the Kanban board; it fetches each column (20 at a time) with these. */
+  const kanbanFilters = useMemo(
+    () => ({ is_dead: showDeadOnly, ...activeFilters() }),
+    [showDeadOnly, activeFilters]
+  );
 
-  useEffect(() => {
-    loadInquiries();
-  }, [loadInquiries, reloadTrigger]);
-
+  /** Kanban reloads its columns itself; list view refetches through its own table state. */
   const handleRefreshInquiries = useCallback(async () => {
-    try {
-      const res = await inquiryService.getInquiries({
-        is_dead: showDeadOnly,
-        page: 1,
-        limit: 10000,
-        ...activeFilters(),
-      });
-      const result = res?.result ?? res?.data ?? res;
-      const payload = Array.isArray(result) ? result : (result?.data ?? []);
-      setInquiries(Array.isArray(payload) ? payload : []);
-    } catch (e) {
-      console.error("Failed to refresh inquiries", e);
-    }
-  }, [showDeadOnly, activeFilters]);
+    setReloadTrigger((prev) => prev + 1);
+  }, []);
 
   const handleFilterApply = useCallback((values) => {
     setFilterValues(values);
@@ -295,10 +258,7 @@ export default function InquiryPage() {
 
         <div className="min-h-0 flex-1 overflow-hidden pb-10">
           {view === "kanban" ? (
-            <KanbanBoard
-              inquiries={inquiries}
-              onRefresh={handleRefreshInquiries}
-            />
+            <KanbanBoard filters={kanbanFilters} reloadKey={reloadTrigger} />
           ) : (
             <ListView
               onRefresh={handleRefreshInquiries}

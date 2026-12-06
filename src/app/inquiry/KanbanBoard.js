@@ -46,7 +46,9 @@ import SiteVisitDetailsDrawer from "@/components/common/SiteVisitDetailsDrawer";
 const COLUMN_WIDTH = 330;
 const COLUMN_HEIGHT = "100%"; // Let the parent container control the height
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import useKanbanColumns, { KANBAN_PAGE_SIZE } from "@/hooks/useKanbanColumns";
+import KanbanColumnFooter from "@/components/common/KanbanColumnFooter";
 import { useRouter } from "next/navigation";
 
 // ===== Helpers =====
@@ -100,6 +102,38 @@ const getColumnIdFromStatus = (status) => {
   return columnIdMap[status] || "new";
 };
 
+const COLUMN_KEYS = Object.values(STATUS_COLUMNS).map((c) => c.id);
+
+// Column id -> inquiry status (the Converted column is not draggable-to, but it still has a status)
+const COLUMN_STATUS = {
+  new: "New",
+  connected: "Connected",
+  siteVisit: "Site Visit Done",
+  quotation: "Quotation",
+  discussion: "Under Discussion",
+  converted: "Converted",
+};
+
+/**
+ * Query params for one column page, or `null` when the column must stay empty.
+ * `filters` are the active list filters (single-value `status` select, optional `is_dead`).
+ * Default list excludes Converted, so that column only loads when the Stage filter asks for it.
+ */
+const buildColumnParams = (colId, filters, page) => {
+  const columnStatus = COLUMN_STATUS[colId];
+  if (!columnStatus) return null;
+  const userStatus = String(filters?.status ?? "").trim();
+  if (userStatus && userStatus !== "all" && userStatus !== columnStatus) return null;
+  if (!userStatus && columnStatus === "Converted") return null;
+  return {
+    ...filters,
+    status: columnStatus,
+    page,
+    limit: KANBAN_PAGE_SIZE,
+    include_totals: true,
+  };
+};
+
 // Validation rules for status transitions
 const ALLOWED_TRANSITIONS = {
   "New": ["Connected", "Site Visit Done", "Quotation"],
@@ -133,44 +167,24 @@ const isDragAllowed = (sourceStatus, destinationStatus) => {
   return true;
 };
 
-const buildBoardState = (inquiries = []) => {
-  const columns = {};
-  Object.values(STATUS_COLUMNS).forEach((col) => {
-    columns[col.id] = { ...col, items: [] };
-  });
-
-  inquiries.forEach((inq) => {
-    const colConfig = STATUS_COLUMNS[inq.status] || STATUS_COLUMNS["New"];
-    const colId = colConfig.id;
-
-    if (!columns[colId]) {
-      columns[colId] = { ...colConfig, items: [] };
-    }
-
-    columns[colId].items.push({
-      id: String(inq.id),
-      inquiryNumber: inq.inquiry_number,
-      source: inq.inquiry_source,
-      kw: inq.capacity,
-      customerName: inq.customer_name,
-      inquiryBy: inq.inquiry_by,
-      mobile: inq.mobile_number,
-      projectScheme: inq.project_scheme,
-      handledBy: inq.handled_by,
-      dateOfInquiry: inq.date_of_inquiry,
-      assignedOn: inq.assigned_on || inq.date_of_inquiry,
-      nextReminder: inq.next_reminder_date,
-      status: inq.status, // Store original status
-      siteVisitFlag: inq.site_visit_flag || "not_assigned",
-      siteVisitId: inq.site_visit_id || null,
-    });
-  });
-
-  return {
-    columns,
-    columnOrder: Object.values(STATUS_COLUMNS).map((c) => c.id),
-  };
-};
+/** Raw inquiry row -> Kanban card item. */
+const toCardItem = (inq) => ({
+  id: String(inq.id),
+  inquiryNumber: inq.inquiry_number,
+  source: inq.inquiry_source,
+  kw: inq.capacity,
+  customerName: inq.customer_name,
+  inquiryBy: inq.inquiry_by,
+  mobile: inq.mobile_number,
+  projectScheme: inq.project_scheme,
+  handledBy: inq.handled_by,
+  dateOfInquiry: inq.date_of_inquiry,
+  assignedOn: inq.assigned_on || inq.date_of_inquiry,
+  nextReminder: inq.next_reminder_date,
+  status: inq.status, // Store original status
+  siteVisitFlag: inq.site_visit_flag || "not_assigned",
+  siteVisitId: inq.site_visit_id || null,
+});
 
 const modalStyle = {
   position: "absolute",
@@ -201,9 +215,47 @@ const siteVisitModalStyle = {
   overflowY: "auto",
 };
 
-export default function KanbanBoard({ search, inquiries, onRefresh }) {
+/**
+ * Inquiry Kanban with per-column lazy loading (20 per column, scroll for more).
+ * `filters`: active list filters incl. `is_dead` (no page/limit). `reloadKey`: bump to reload all columns.
+ */
+export default function KanbanBoard({ filters, reloadKey = 0 }) {
   const router = useRouter();
-  const [data, setData] = useState(buildBoardState(inquiries));
+
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  /** New identity on every filter apply / clear so the hook reloads all columns. */
+  const resetSignal = useMemo(() => ({}), [filters, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchPage = useCallback(async (colId, page) => {
+    const params = buildColumnParams(colId, filtersRef.current || {}, page);
+    if (!params) return null;
+    const { items, total, pages, meta } = await inquiryService.getInquiriesPage(params);
+    return { items, total, pages, extra: { kw: Number(meta?.total_capacity || 0) } };
+  }, []);
+
+  const { cols, setCols, refreshColumns, handleColumnScroll, bindColumnEl } = useKanbanColumns({
+    columnKeys: COLUMN_KEYS,
+    fetchPage,
+    resetSignal,
+    errorMessage: "Failed to load inquiries",
+  });
+
+  /** Reload the loaded columns (cards stay visible while refreshing). */
+  const onRefresh = useCallback(() => refreshColumns(), [refreshColumns]);
+
+  // Raw rows currently loaded (menu / drag / quotation handlers look the original row up by id).
+  const inquiries = useMemo(() => COLUMN_KEYS.flatMap((k) => cols[k]?.items || []), [cols]);
+
+  // Board model for rendering: raw rows mapped to card items, per column.
+  const data = useMemo(() => {
+    const columns = {};
+    Object.values(STATUS_COLUMNS).forEach((cfg) => {
+      columns[cfg.id] = { ...cfg, items: (cols[cfg.id]?.items || []).map(toCardItem) };
+    });
+    return { columns, columnOrder: COLUMN_KEYS };
+  }, [cols]);
+
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [menuInquiryId, setMenuInquiryId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -228,22 +280,15 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
   const [pendingDragStatus, setPendingDragStatus] = useState(null); // Store destination status for followup modal
   const [siteVisitBadgeMenu, setSiteVisitBadgeMenu] = useState({ anchor: null, item: null });
 
-  useEffect(() => {
-    setData(buildBoardState(inquiries));
-  }, [inquiries]);
-
-  // Totals per column
+  // Totals per column come from the server (whole filtered set), not just the loaded cards.
   const totals = useMemo(() => {
     const out = {};
     for (const key of data.columnOrder) {
-      const items = data.columns[key].items;
-      out[key] = {
-        count: items.length,
-        kw: items.reduce((acc, it) => acc + (Number(it.kw) || 0), 0),
-      };
+      const col = cols[key];
+      out[key] = { count: col?.total ?? 0, kw: col?.extra?.kw ?? 0, loading: !!col?.loading };
     }
     return out;
-  }, [data]);
+  }, [data, cols]);
 
   const handleMenuOpen = (event, item) => {
     setMenuAnchor(event.currentTarget);
@@ -633,18 +678,12 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
     if (sourceColKey === destColKey) {
       if (source.index === destination.index) return;
 
-      setData((prev) => {
-        const srcCol = prev.columns[sourceColKey];
+      setCols((prev) => {
+        const srcCol = prev[sourceColKey];
         const srcItems = Array.from(srcCol.items);
         const [moved] = srcItems.splice(source.index, 1);
         srcItems.splice(destination.index, 0, moved);
-        return {
-          ...prev,
-          columns: {
-            ...prev.columns,
-            [sourceColKey]: { ...srcCol, items: srcItems },
-          },
-        };
+        return { ...prev, [sourceColKey]: { ...srcCol, items: srcItems } };
       });
       return;
     }
@@ -719,40 +758,29 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
         status: destinationStatus,
       });
 
-      // Update local state after successful backend update
-      setData((prev) => {
-        const srcCol = prev.columns[sourceColKey];
-        const dstCol = prev.columns[destColKey];
+      // Update local state after successful backend update, then reload only the two columns involved
+      setCols((prev) => {
+        const srcCol = prev[sourceColKey];
+        const dstCol = prev[destColKey];
 
         const srcItems = Array.from(srcCol.items);
         const [moved] = srcItems.splice(source.index, 1);
-
-        // Update status in moved item
-        moved.status = destinationStatus;
+        if (!moved) return prev;
 
         const dstItems = Array.from(dstCol.items);
-        dstItems.splice(destination.index, 0, moved);
+        dstItems.splice(destination.index, 0, { ...moved, status: destinationStatus });
 
         return {
           ...prev,
-          columns: {
-            ...prev.columns,
-            [sourceColKey]: { ...srcCol, items: srcItems },
-            [destColKey]: { ...dstCol, items: dstItems },
-          },
+          [sourceColKey]: { ...srcCol, items: srcItems },
+          [destColKey]: { ...dstCol, items: dstItems },
         };
       });
 
-      // Refresh inquiries list to get latest data
-      if (onRefresh) {
-        await onRefresh();
-      }
+      await refreshColumns([sourceColKey, destColKey]);
     } catch (err) {
       const errorMessage = err.response?.data?.message || err.message || "Failed to update inquiry status";
       setDragError(errorMessage);
-
-      // Revert local state changes by rebuilding from inquiries prop
-      setData(buildBoardState(inquiries));
     } finally {
       setUpdatingStatus(false);
     }
@@ -851,8 +879,12 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
 
                         return (
                           <Box
-                            ref={provided.innerRef}
+                            ref={(el) => {
+                              provided.innerRef(el);
+                              bindColumnEl(col.id, el);
+                            }}
                             {...provided.droppableProps}
+                            onScroll={(e) => handleColumnScroll(col.id, e)}
                             sx={{
                               flex: 1, // fill the Paper vertically
                               minHeight: 0,
@@ -954,10 +986,10 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
                                 alignItems="center"
                               >
                                 <Typography variant="body2" fontWeight={600}>
-                                  {kwLabel(total.kw)}
+                                  {total.loading ? "…" : kwLabel(total.kw)}
                                 </Typography>
                                 <Typography variant="body2" fontWeight={600}>
-                                  ({total.count})
+                                  ({total.loading ? "…" : total.count})
                                 </Typography>
                               </Stack>
                             </Stack>
@@ -1189,6 +1221,12 @@ export default function KanbanBoard({ search, inquiries, onRefresh }) {
                               </Draggable>
                             ))}
                             {provided.placeholder}
+                            <KanbanColumnFooter
+                              col={cols[col.id] || { items: [], loading: false }}
+                              colKey={col.id}
+                              title={col.title}
+                              emptyLabel="No inquiries"
+                            />
                           </Box>
                         );
                       }}
