@@ -9,6 +9,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer"
 import { Button } from "@/components/ui/button"
 import { toastError, toastSuccess } from "@/utils/toast"
 import fieldTripsService from "@/services/fieldTripsService"
+import { DistanceCheckCard, buildGpsGaps, fmtKm } from "../components/DistanceCheck"
 
 const LocationTrackingMap = dynamic(
   () => import("@/app/location-tracking/components/LocationTrackingMap"),
@@ -141,6 +142,7 @@ export default function FieldTripDetailPage() {
         longitude: Number(p.longitude),
         recorded_at: p.recorded_at,
         accuracy_m: p.accuracy_m,
+        is_mocked: p.is_mocked,
         source: p.source || "trip",
       })
     }
@@ -155,6 +157,8 @@ export default function FieldTripDetailPage() {
     }
     return pts
   }, [trip, pings])
+
+  const mapGaps = useMemo(() => buildGpsGaps(mapPoints), [mapPoints])
 
   const handleApprove = async () => {
     setActing(true)
@@ -197,9 +201,9 @@ export default function FieldTripDetailPage() {
         recordTitle={trip ? `Trip #${trip.id}` : undefined}
         subtitle={
           trip
-            ? `${trip.user_name || "User"} · ${trip.status} · GPS ${
-                trip.total_km_km != null ? `${Number(trip.total_km_km).toFixed(2)} km` : "—"
-              } · Expense ${trip.expense_status || "none"}`
+            ? `${trip.user_name || "User"} · ${trip.status} · User ${fmtKm(
+                trip.odometer_km
+              )} · Estimated ${fmtKm(trip.estimated_km)} · Expense ${trip.expense_status || "none"}`
             : "Loading…"
         }
         backHref="/field-trips"
@@ -240,6 +244,8 @@ export default function FieldTripDetailPage() {
             </Button>
           ) : null}
         </div>
+
+        <DistanceCheckCard trip={trip} />
 
         {(trip?.expense_status && trip.expense_status !== "none") ||
         trip?.expense_receipt_path ? (
@@ -299,7 +305,7 @@ export default function FieldTripDetailPage() {
           {loading ? (
             <div className="h-full animate-pulse bg-muted/30" />
           ) : (
-            <LocationTrackingMap trail={mapPoints} />
+            <LocationTrackingMap trail={mapPoints} gaps={mapGaps} />
           )}
         </div>
       </ListingPageContainer>

@@ -11,6 +11,12 @@ import { Button } from "@/components/ui/button"
 import useModulePermission from "@/hooks/useModulePermission"
 import { toastError, toastSuccess } from "@/utils/toast"
 import fieldTripsService from "@/services/fieldTripsService"
+import {
+  DISTANCE_STATUS_OPTIONS,
+  DistanceStatusBadge,
+  fmtDiff,
+  fmtKm,
+} from "./components/DistanceCheck"
 
 const MODULE_KEY = "field_trips"
 
@@ -80,7 +86,7 @@ function expenseBadge(status) {
 export default function FieldTripsPage() {
   const router = useRouter()
   useModulePermission(MODULE_KEY)
-  const [filters, setFilters] = useState({ status: "", expense_status: "" })
+  const [filters, setFilters] = useState({ status: "", expense_status: "", distance_status: "" })
   const [tableKey, setTableKey] = useState(0)
   const [running, setRunning] = useState([])
   const [exporting, setExporting] = useState(false)
@@ -109,6 +115,7 @@ export default function FieldTripsPage() {
           limit,
           status: filters.status || undefined,
           expense_status: filters.expense_status || undefined,
+          distance_status: filters.distance_status || undefined,
           search: q || undefined,
         })
         const rows = payload?.data || []
@@ -164,6 +171,7 @@ export default function FieldTripsPage() {
       const blob = await fieldTripsService.exportTrips({
         status: filters.status || undefined,
         expense_status: filters.expense_status || undefined,
+        distance_status: filters.distance_status || undefined,
       })
       const url = window.URL.createObjectURL(new Blob([blob]))
       const a = document.createElement("a")
@@ -202,6 +210,14 @@ export default function FieldTripsPage() {
         render: (row) => statusBadge(row.status),
       },
       {
+        field: "distance_status",
+        label: "Distance check",
+        sortable: false,
+        minWidth: 130,
+        render: (row) =>
+          row.status === "running" ? "—" : <DistanceStatusBadge status={row.distance_status} />,
+      },
+      {
         field: "expense_status",
         label: "Expense",
         sortable: false,
@@ -233,11 +249,23 @@ export default function FieldTripsPage() {
         render: (row) => row.vehicle_mode || "—",
       },
       {
-        field: "total_km_km",
-        label: "GPS km",
+        field: "odometer_km",
+        label: "User km",
         sortable: false,
-        render: (row) =>
-          row.total_km_km != null ? Number(row.total_km_km).toFixed(2) : "—",
+        render: (row) => fmtKm(row.odometer_km),
+      },
+      {
+        field: "estimated_km",
+        label: "Estimated km",
+        sortable: false,
+        render: (row) => fmtKm(row.estimated_km),
+      },
+      {
+        field: "distance_diff_km",
+        label: "Difference",
+        sortable: false,
+        minWidth: 130,
+        render: (row) => fmtDiff(row),
       },
       {
         field: "actions",
@@ -292,6 +320,12 @@ export default function FieldTripsPage() {
             type: "select",
             options: EXPENSE_OPTIONS,
           },
+          {
+            key: "distance_status",
+            label: "Distance check",
+            type: "select",
+            options: DISTANCE_STATUS_OPTIONS,
+          },
         ]}
         filterValues={filters}
         showFilterLabels
@@ -300,7 +334,7 @@ export default function FieldTripsPage() {
           setTableKey((k) => k + 1)
         }}
         onClearFilters={() => {
-          setFilters({ status: "", expense_status: "" })
+          setFilters({ status: "", expense_status: "", distance_status: "" })
           setTableKey((k) => k + 1)
         }}
       >
