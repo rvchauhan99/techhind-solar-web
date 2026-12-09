@@ -22,6 +22,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import DeleteIcon from "@mui/icons-material/Delete";
 import marketingLeadsService from "@/services/marketingLeadsService";
+import LeadPipelineStatus from "@/components/marketing-leads/LeadPipelineStatus";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { RBAC_CONFIG_KEYS } from "@/lib/platformRoleAccess";
@@ -500,6 +501,12 @@ export default function KanbanBoard({ filters, reloadKey = 0 }) {
                                     <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
                                       {lead.customer_name || "-"}
                                     </Typography>
+
+                                    {lead.pipeline_status ? (
+                                      <Box sx={{ mb: 0.5 }}>
+                                        <LeadPipelineStatus lead={lead} />
+                                      </Box>
+                                    ) : null}
 
                                     {String(lead.address || "").trim() ? (
                                       <Tooltip

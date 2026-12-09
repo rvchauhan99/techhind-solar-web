@@ -41,6 +41,8 @@ const LIST_EXPORT_FILTER_KEYS = [
   "assigned_to",
   "product_interest",
   "lead_segment",
+  "pipeline_phase",
+  "pipeline_status",
 ];
 
 export default function MarketingLeadsPage() {
@@ -210,6 +212,7 @@ export default function MarketingLeadsPage() {
                 setKanbanReloadKey((k) => k + 1);
               }}
               defaultOpen={false}
+              showPipelineFilters
             />
           </div>
         )}

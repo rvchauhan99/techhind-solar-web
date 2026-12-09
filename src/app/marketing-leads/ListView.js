@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconPhone, IconBrandFacebook } from "@tabler/icons-react";
 import { isFacebookMarketingLead } from "@/components/marketing-leads/FacebookLeadDetailsSection";
+import LeadPipelineStatus from "@/components/marketing-leads/LeadPipelineStatus";
 import { Badge } from "@/components/ui/badge";
 import moment from "moment";
 import PaginatedTable from "@/components/common/PaginatedTable";
@@ -56,6 +57,8 @@ const LEAD_LIST_FILTER_KEYS = [
   "assigned_to",
   "product_interest",
   "lead_segment",
+  "pipeline_phase",
+  "pipeline_status",
 ];
 
 const DRILLDOWN_FILTER_KEYS = [
@@ -328,6 +331,12 @@ export default function ListView() {
         },
       },
       {
+        field: "pipeline_status",
+        label: "Progress",
+        sortable: false,
+        render: (row) => <LeadPipelineStatus lead={row} />,
+      },
+      {
         field: "priority",
         label: "Priority",
         render: (row) => {
@@ -420,6 +429,7 @@ export default function ListView() {
         onApply={(v) => setFilters(v)}
         onClear={clearFilters}
         defaultOpen={false}
+        showPipelineFilters
       />
       <div className="flex-1 min-h-0 flex flex-col">
         <PaginatedTable

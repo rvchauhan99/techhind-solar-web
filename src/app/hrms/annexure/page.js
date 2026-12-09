@@ -9,13 +9,23 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
+import CsvImportDialog from "@/components/common/CsvImportDialog";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
+import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import { listBranches } from "@/services/companyService";
 import AnnexureFilterPanel from "./components/AnnexureFilterPanel";
 
 const MODULE_KEY = "hrms_annexure";
+
+const IMPORT_GUIDELINES = [
+  "Download the sample CSV. It lists every active employee with their current monthly amounts.",
+  "Edit the monthly amounts. Keep emp_code and the header row as they are; employee_name is only for reference.",
+  "basic_salary_per_month is required. Blank amounts count as 0, and a blank net_take_home is calculated for you.",
+  "Per-annum values and totals are calculated automatically when the file is saved.",
+  "Upload the file. If some rows fail, download the Error CSV, fix those rows and upload it again.",
+];
 
 const EMPTY_FILTERS = {
   status: "active",
@@ -56,6 +66,7 @@ export default function HrmsAnnexureLandingPage() {
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
   const [q, setQ] = useState("");
   const [branchOptions, setBranchOptions] = useState([]);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     listBranches()
@@ -124,6 +135,23 @@ export default function HrmsAnnexureLandingPage() {
   };
 
   const openAnnexure = (id) => router.push(`/hrms/employees/${id}/annexure`);
+
+  const handleSampleCsvClick = useCallback(async () => {
+    try {
+      const blob = await hrmsService.downloadAnnexureSampleCsv();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "annexure-import-sample.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toastSuccess("Sample CSV downloaded");
+    } catch (err) {
+      toastErrorFromApi(err, "Failed to download sample CSV");
+    }
+  }, []);
 
   const fetcher = useCallback(
     async ({ page, limit }) => {
@@ -206,6 +234,10 @@ export default function HrmsAnnexureLandingPage() {
       <ListingPageContainer
         title="Annexure"
         subtitle="Select an employee to view or edit salary CTC breakup and increments"
+        sampleCsvButtonLabel={perm.can_update ? "Sample CSV" : undefined}
+        onSampleCsvClick={perm.can_update ? handleSampleCsvClick : undefined}
+        importButtonLabel={perm.can_update ? "Import" : undefined}
+        onImportClick={perm.can_update ? () => setImportOpen(true) : undefined}
       >
         <AnnexureFilterPanel
           values={filterPanelValues}
@@ -252,6 +284,19 @@ export default function HrmsAnnexureLandingPage() {
           />
         </div>
       </ListingPageContainer>
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import annexure (all employees)"
+        guidelines={IMPORT_GUIDELINES}
+        sampleFileName="annexure-import-sample.csv"
+        onDownloadSample={() => hrmsService.downloadAnnexureSampleCsv()}
+        onUpload={async (file) => unwrap(await hrmsService.importAnnexureCsv(file))}
+        errorCsvFileName="annexure-import-errors.csv"
+        resultCsvFileName="annexure-import-result.csv"
+        onImportSuccess={() => setTableKey((k) => k + 1)}
+      />
     </ProtectedRoute>
   );
 }

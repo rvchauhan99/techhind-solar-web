@@ -266,6 +266,21 @@ export const getEmployeeAnnexure = (employeeId, params) =>
 export const upsertEmployeeAnnexure = (employeeId, payload) =>
   apiClient.put(`/hrms/employees/${employeeId}/annexure`, payload).then((r) => r.data);
 
+export const downloadAnnexureSampleCsv = () =>
+  apiClient
+    .get("/hrms/employees/annexure/import/sample", { responseType: "blob" })
+    .then((r) => r.data);
+
+export const importAnnexureCsv = (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiClient
+    .post("/hrms/employees/annexure/import", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
+    .then((r) => r.data);
+};
+
 export const listEmployeeSalaryIncrements = (employeeId) =>
   apiClient
     .get(`/hrms/employees/${employeeId}/annexure/increments`)
@@ -824,6 +839,8 @@ const hrmsService = {
   exportLeaveBalanceReport,
   getEmployeeAnnexure,
   upsertEmployeeAnnexure,
+  downloadAnnexureSampleCsv,
+  importAnnexureCsv,
   listEmployeeSalaryIncrements,
   createEmployeeSalaryIncrement,
   listEmployeeDocuments,
