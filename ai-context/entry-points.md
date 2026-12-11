@@ -19,3 +19,5 @@
 
 ## Notes
 - Use this file as the first navigation map before opening deeper module files.
+
+Expenses -> `src/app/expenses` (claims, approvals, settings)

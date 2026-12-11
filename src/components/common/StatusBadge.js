@@ -20,6 +20,11 @@ const MAP = {
   reverted: ["navy", "Reverted"],
   skipped: ["secondary", "Skipped"],
   submitted: ["accent", "Submitted"],
+  // Expense claims
+  draft: ["secondary", "Draft"],
+  returned: ["accent", "Sent back"],
+  partially_paid: ["navy", "Partly paid"],
+  paid: ["success", "Paid"],
   // Plan 07 — penalty + compensatory
   issued: ["navy", "Issued"],
   waived: ["secondary", "Waived"],

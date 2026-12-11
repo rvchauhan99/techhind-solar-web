@@ -43,6 +43,7 @@ export { default as FormSectionNav } from "./FormSectionNav";
 export { default as Input } from "./Input";
 export { default as ListingPageContainer } from "./ListingPageContainer";
 export { default as Loader } from "./Loader";
+export { default as MultiFileField } from "./MultiFileField";
 export { default as PaginatedList } from "./PaginatedList";
 export { default as PaginatedTable } from "./PaginatedTable";
 export { default as PaginationControls } from "./PaginationControls";
