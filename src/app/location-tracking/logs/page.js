@@ -346,7 +346,7 @@ function LogsContent() {
     let cancelled = false
     ;(async () => {
       try {
-        const data = await locationTrackingService.getLiveLocations()
+        const data = await locationTrackingService.getUserOptions("logs")
         if (cancelled) return
         setUserOptions((prev) => {
           const fromLive = (Array.isArray(data?.users) ? data.users : []).map((u) => ({

@@ -373,7 +373,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
                 <MenuItem value="other">Other</MenuItem>
               </Select>
             </FormField>
-            <FormField><DateField label="Date of Birth" name="brith_date" value={form.brith_date} onChange={(e) => setField("brith_date", e.target.value)} /></FormField>
+            <FormField><DateField label="Date of Birth" name="brith_date" maxDate="today" value={form.brith_date} onChange={(e) => setField("brith_date", e.target.value)} /></FormField>
             <FormField><Input label="Blood Group" name="blood_group" value={form.blood_group} onChange={(e) => setField("blood_group", e.target.value)} /></FormField>
             <FormField><Input label="Personal Email" name="personal_email" type="email" value={form.personal_email} onChange={(e) => setField("personal_email", e.target.value)} /></FormField>
             <FormField><Input label="Personal Mobile" name="personal_mobile" value={form.personal_mobile} onChange={(e) => setField("personal_mobile", e.target.value)} /></FormField>

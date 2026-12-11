@@ -90,6 +90,8 @@ const DateField = forwardRef(function DateField(
     required = false,
     minDate = null,
     maxDate = null,
+    fromYear,
+    toYear,
     className,
     ...otherProps
   },
@@ -99,8 +101,16 @@ const DateField = forwardRef(function DateField(
   const [editStr, setEditStr] = useState(() => toDDMMYYYY(value));
 
   const selectedDate = toDateOnly(value);
-  const min = minDate ? toDateOnly(minDate) : undefined;
-  const max = maxDate ? toDateOnly(maxDate) : undefined;
+  // "today" = the user's local date (e.g. maxDate="today" for date of birth).
+  const resolveLimit = (v) => (v === "today" ? formatDateToYYYYMMDD(new Date()) : v);
+  const minStr = minDate ? toYYYYMMDD(resolveLimit(minDate)) : "";
+  const maxStr = maxDate ? toYYYYMMDD(resolveLimit(maxDate)) : "";
+  const min = minStr ? toDateOnly(minStr) : undefined;
+  const max = maxStr ? toDateOnly(maxStr) : undefined;
+
+  /** Typed dates must respect the same limits as the calendar. */
+  const isWithinRange = (yyyyMmDd) =>
+    (!minStr || yyyyMmDd >= minStr) && (!maxStr || yyyyMmDd <= maxStr);
 
   useEffect(() => {
     setEditStr(toDDMMYYYY(value));
@@ -112,7 +122,7 @@ const DateField = forwardRef(function DateField(
     setEditStr(masked);
     setOpen(false); // close calendar when typing
     const parsed = parseDDMMYYYY(masked);
-    if (parsed && masked.length === 10) {
+    if (parsed && masked.length === 10 && isWithinRange(formatDateToYYYYMMDD(parsed))) {
       if (onChange) {
         onChange({ target: { name, value: formatDateToYYYYMMDD(parsed) } });
       }
@@ -123,7 +133,7 @@ const DateField = forwardRef(function DateField(
 
   const handleBlur = () => {
     const parsed = parseDDMMYYYY(editStr);
-    if (parsed) {
+    if (parsed && isWithinRange(formatDateToYYYYMMDD(parsed))) {
       const yyyyMmDd = formatDateToYYYYMMDD(parsed);
       if (onChange) {
         onChange({ target: { name, value: yyyyMmDd } });
@@ -181,6 +191,8 @@ const DateField = forwardRef(function DateField(
             defaultMonth={selectedDate || undefined}
             fromDate={min}
             toDate={max}
+            fromYear={fromYear}
+            toYear={toYear}
           />
         </PopoverContent>
       </Popover>

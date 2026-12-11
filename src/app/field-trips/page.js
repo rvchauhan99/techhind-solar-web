@@ -224,8 +224,25 @@ export default function FieldTripsPage() {
         render: (row) => expenseBadge(row.expense_status),
       },
       {
+        field: "allowance_amount",
+        label: "Allowance",
+        sortable: false,
+        render: (row) =>
+          row.allowance_amount != null ? (
+            <span
+              title={`${fmtKm(row.allowance_km)} × ₹${Number(row.allowance_rate_per_km).toFixed(2)}/km`}
+            >
+              ₹{Number(row.allowance_amount).toFixed(2)}
+            </span>
+          ) : row.allowance_note === "no_rate" ? (
+            <span className="text-xs text-muted-foreground">No rate</span>
+          ) : (
+            "—"
+          ),
+      },
+      {
         field: "expense_amount",
-        label: "Amount",
+        label: "Claimed",
         sortable: false,
         render: (row) =>
           row.expense_amount != null ? Number(row.expense_amount).toFixed(2) : "—",

@@ -35,6 +35,19 @@ function fmtDt(v) {
   }
 }
 
+const KM_BASIS_LABELS = {
+  odometer: "Odometer km",
+  gps: "GPS road km",
+  lower: "Lower of odometer and GPS road km",
+}
+
+function allowanceBasisLabel(basis, note) {
+  const base = KM_BASIS_LABELS[basis] || "km"
+  if (note === "gps_missing_used_odometer") return `${base} (GPS estimate missing, used odometer)`
+  if (note === "odometer_missing_used_gps") return `${base} (odometer missing, used GPS)`
+  return base
+}
+
 function expenseBadge(status) {
   const s = status || "none"
   const cls =
@@ -216,8 +229,16 @@ export default function FieldTripDetailPage() {
           <span className="inline-flex items-center gap-1">
             Expense: {expenseBadge(trip?.expense_status)}
           </span>
+          {trip?.allowance_amount != null ? (
+            <span title={allowanceBasisLabel(trip.allowance_km_basis, trip.allowance_note)}>
+              Allowance: {fmtKm(trip.allowance_km)} × ₹{Number(trip.allowance_rate_per_km).toFixed(2)}/km
+              = <b className="text-foreground">₹{Number(trip.allowance_amount).toFixed(2)}</b>
+            </span>
+          ) : trip?.allowance_note === "no_rate" ? (
+            <span>Allowance: no rate set for {trip.vehicle_mode || "this travel mode"}</span>
+          ) : null}
           {trip?.expense_amount != null ? (
-            <span>Amount: ₹{Number(trip.expense_amount).toFixed(2)}</span>
+            <span>Claimed: ₹{Number(trip.expense_amount).toFixed(2)}</span>
           ) : null}
           {trip?.description ? <span>Purpose: {trip.description}</span> : null}
           {trip?.can_approve_expense ? (

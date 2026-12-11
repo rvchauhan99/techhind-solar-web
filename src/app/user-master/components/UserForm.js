@@ -341,6 +341,7 @@ const UserForm = forwardRef(function UserForm({
           <DateField
             name="brith_date"
             label="Date of Birth"
+            maxDate="today"
             value={formData.brith_date || ""}
             onChange={handleChange}
             disabled={viewMode}
