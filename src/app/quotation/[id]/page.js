@@ -9,6 +9,8 @@ import {
     CircularProgress,
     IconButton,
     Tooltip,
+    MenuItem,
+    TextField,
 } from "@mui/material";
 import PrintIcon from "@mui/icons-material/Print";
 import VisibilityIcon from "@mui/icons-material/Visibility";
@@ -20,6 +22,7 @@ import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import quotationService from "@/services/quotationService";
+import quotationTemplateService from "@/services/quotationTemplateService";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import apiClient from "@/services/apiClient";
 import moment from "moment";
@@ -116,6 +119,10 @@ export default function QuotationDetail() {
     const [rejectionReasonOptions, setRejectionReasonOptions] = useState([]);
     const [rejectionReasonsLoading, setRejectionReasonsLoading] = useState(false);
     const [actionId, setActionId] = useState(null);
+    // PDF template choice (active Template Master rows). null = the quotation's own template.
+    const [pdfTemplates, setPdfTemplates] = useState([]);
+    const [pdfTemplateOverrideId, setPdfTemplateOverrideId] = useState(null);
+    const pdfTemplateOverrideRef = useRef(null);
     const pdfAbortRef = useRef(null);
     const pdfPollTimerRef = useRef(null);
     const pdfRequestedRef = useRef(false);
@@ -151,6 +158,22 @@ export default function QuotationDetail() {
             }
         };
     }, [pdfUrl]);
+
+    useEffect(() => {
+        let mounted = true;
+        quotationTemplateService
+            .listTemplates()
+            .then((res) => {
+                const data = res?.result ?? res?.data ?? res;
+                if (mounted) setPdfTemplates(Array.isArray(data) ? data : []);
+            })
+            .catch(() => {
+                if (mounted) setPdfTemplates([]);
+            });
+        return () => {
+            mounted = false;
+        };
+    }, []);
 
     useEffect(() => {
         let mounted = true;
@@ -264,7 +287,8 @@ export default function QuotationDetail() {
         setPdfQueueHint("");
         setIframeReady(false);
         try {
-            const createRes = await quotationService.createPdfJob(id);
+            const templateOverrideId = pdfTemplateOverrideRef.current;
+            const createRes = await quotationService.createPdfJob(id, { template_id: templateOverrideId });
             const payload = createRes?.result || createRes?.data || createRes;
             const jobId = payload?.job_id;
             setPdfJobId(jobId || null);
@@ -281,7 +305,7 @@ export default function QuotationDetail() {
             }
             const blob = jobId
                 ? await quotationService.downloadPdfJob(jobId)
-                : await quotationService.pdfGenerate(id);
+                : await quotationService.pdfGenerate(id, templateOverrideId ? { template_id: templateOverrideId } : {});
             if (controller.signal.aborted) return;
             if (!(blob instanceof Blob)) throw new Error("Expected blob");
             const blobUrl = URL.createObjectURL(blob);
@@ -306,9 +330,48 @@ export default function QuotationDetail() {
         }
     }, [id, waitForPdfJobCompletion]);
 
+    // The quotation's own template: its saved template, else the branch's, else the default (same order as the API).
+    const ownTemplateId =
+        quotation?.quotation_template_id ||
+        quotation?.branch?.quotation_template_id ||
+        pdfTemplates.find((t) => t.is_default)?.id ||
+        null;
+    const selectedPdfTemplateId = pdfTemplateOverrideId || ownTemplateId || "";
+    const selectedPdfTemplate = pdfTemplates.find((t) => t.id === selectedPdfTemplateId) || null;
+    const pdfFileSuffix = pdfTemplateOverrideId && selectedPdfTemplate ? `-${selectedPdfTemplate.template_key}` : "";
+
+    const handlePdfTemplateChange = (event) => {
+        const value = Number(event.target.value) || null;
+        const override = value && value !== ownTemplateId ? value : null;
+        if (override === pdfTemplateOverrideRef.current) return;
+        pdfTemplateOverrideRef.current = override;
+        setPdfTemplateOverrideId(override);
+        // Cancel the current preview job and render again in the chosen template.
+        if (pdfAbortRef.current) {
+            try {
+                pdfAbortRef.current.abort();
+            } catch {
+                // ignore
+            }
+        }
+        if (pdfPollTimerRef.current) {
+            clearTimeout(pdfPollTimerRef.current);
+            pdfPollTimerRef.current = null;
+        }
+        pdfFetchInFlight.delete(id);
+        setPdfJobId(null);
+        // Keep the current preview until the new PDF arrives: clearing pdfUrl here would run the
+        // pdfUrl effect cleanup, which aborts the request just started. generatePdf replaces it.
+        generatePdf();
+    };
+
     const handlePrint = () => {
         if (quotation?.approval_status !== "Approved") {
             toast.error("Manager approval required before PDF actions");
+            return;
+        }
+        if (pdfLoading) {
+            toast.info("PDF is still generating for the selected template");
             return;
         }
         if (pdfUrl) {
@@ -324,6 +387,10 @@ export default function QuotationDetail() {
     const handleOpenInNewTab = () => {
         if (quotation?.approval_status !== "Approved") {
             toast.error("Manager approval required before PDF actions");
+            return;
+        }
+        if (pdfLoading) {
+            toast.info("PDF is still generating for the selected template");
             return;
         }
         if (pdfUrl) {
@@ -355,9 +422,12 @@ export default function QuotationDetail() {
         try {
             const blob = pdfJobId
                 ? await quotationService.downloadPdfJob(pdfJobId, { variant: "short" })
-                : await quotationService.pdfGenerate(id, { variant: "short" });
+                : await quotationService.pdfGenerate(id, {
+                    variant: "short",
+                    ...(pdfTemplateOverrideId ? { template_id: pdfTemplateOverrideId } : {}),
+                });
             if (!(blob instanceof Blob)) throw new Error("Expected blob");
-            savePdfBlob(blob, `quotation-${quotation?.quotation_number || id}-short.pdf`);
+            savePdfBlob(blob, `quotation-${quotation?.quotation_number || id}${pdfFileSuffix}-short.pdf`);
         } catch (err) {
             console.error("Failed to download short PDF:", err);
             toast.error(err?.response?.data?.message || err?.message || "Failed to download short PDF");
@@ -372,10 +442,14 @@ export default function QuotationDetail() {
             return;
         }
         if (!pdfUrl) return;
+        if (pdfLoading) {
+            toast.info("PDF is still generating for the selected template");
+            return;
+        }
         if (pdfUrl.startsWith("blob:")) {
             const link = document.createElement("a");
             link.href = pdfUrl;
-            link.download = `quotation-${quotation?.quotation_number || id}.pdf`;
+            link.download = `quotation-${quotation?.quotation_number || id}${pdfFileSuffix}.pdf`;
             link.click();
             return;
         }
@@ -384,7 +458,7 @@ export default function QuotationDetail() {
             const blobUrl = window.URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = blobUrl;
-            link.download = `quotation-${quotation?.quotation_number || id}.pdf`;
+            link.download = `quotation-${quotation?.quotation_number || id}${pdfFileSuffix}.pdf`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -568,6 +642,24 @@ export default function QuotationDetail() {
 
                     {/* Action Buttons */}
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        {pdfTemplates.length > 1 && quotation?.approval_status === "Approved" && (
+                            <TextField
+                                select
+                                size="small"
+                                label="Template"
+                                value={selectedPdfTemplateId}
+                                onChange={handlePdfTemplateChange}
+                                disabled={pdfLoading || shortPdfLoading}
+                                sx={{ minWidth: 220 }}
+                            >
+                                {pdfTemplates.map((t) => (
+                                    <MenuItem key={t.id} value={t.id}>
+                                        {t.name}
+                                        {t.id === ownTemplateId ? " (this quotation)" : ""}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        )}
                         <IconButton
                             onClick={handlePrint}
                             size="small"
