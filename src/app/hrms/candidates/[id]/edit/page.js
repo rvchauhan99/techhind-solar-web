@@ -612,6 +612,7 @@ export default function HrmsCandidateEditPage() {
                   <DateField
                     label="Date of birth"
                     name="date_of_birth"
+                    maxDate="today"
                     value={form.date_of_birth}
                     onChange={(e) => setField("date_of_birth", e.target.value)}
                   />

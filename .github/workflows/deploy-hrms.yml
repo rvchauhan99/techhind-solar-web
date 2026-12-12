@@ -1,8 +1,8 @@
-name: Deploy Web (HRMS → VPS)
+name: Deploy Web (trip → VPS)
 
 on:
   push:
-    branches: [HRMS]
+    branches: [trip]
     paths:
       - "src/**"
       - "public/**"

@@ -9,6 +9,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer"
 import { Button } from "@/components/ui/button"
 import { toastError, toastSuccess } from "@/utils/toast"
 import fieldTripsService from "@/services/fieldTripsService"
+import { DistanceCheckCard, buildGpsGaps, fmtKm } from "../components/DistanceCheck"
 
 const LocationTrackingMap = dynamic(
   () => import("@/app/location-tracking/components/LocationTrackingMap"),
@@ -32,6 +33,19 @@ function fmtDt(v) {
   } catch {
     return String(v)
   }
+}
+
+const KM_BASIS_LABELS = {
+  odometer: "Odometer km",
+  gps: "GPS road km",
+  lower: "Lower of odometer and GPS road km",
+}
+
+function allowanceBasisLabel(basis, note) {
+  const base = KM_BASIS_LABELS[basis] || "km"
+  if (note === "gps_missing_used_odometer") return `${base} (GPS estimate missing, used odometer)`
+  if (note === "odometer_missing_used_gps") return `${base} (odometer missing, used GPS)`
+  return base
 }
 
 function expenseBadge(status) {
@@ -141,6 +155,7 @@ export default function FieldTripDetailPage() {
         longitude: Number(p.longitude),
         recorded_at: p.recorded_at,
         accuracy_m: p.accuracy_m,
+        is_mocked: p.is_mocked,
         source: p.source || "trip",
       })
     }
@@ -155,6 +170,8 @@ export default function FieldTripDetailPage() {
     }
     return pts
   }, [trip, pings])
+
+  const mapGaps = useMemo(() => buildGpsGaps(mapPoints), [mapPoints])
 
   const handleApprove = async () => {
     setActing(true)
@@ -197,9 +214,9 @@ export default function FieldTripDetailPage() {
         recordTitle={trip ? `Trip #${trip.id}` : undefined}
         subtitle={
           trip
-            ? `${trip.user_name || "User"} · ${trip.status} · GPS ${
-                trip.total_km_km != null ? `${Number(trip.total_km_km).toFixed(2)} km` : "—"
-              } · Expense ${trip.expense_status || "none"}`
+            ? `${trip.user_name || "User"} · ${trip.status} · User ${fmtKm(
+                trip.odometer_km
+              )} · Estimated ${fmtKm(trip.estimated_km)} · Expense ${trip.expense_status || "none"}`
             : "Loading…"
         }
         backHref="/field-trips"
@@ -212,8 +229,16 @@ export default function FieldTripDetailPage() {
           <span className="inline-flex items-center gap-1">
             Expense: {expenseBadge(trip?.expense_status)}
           </span>
+          {trip?.allowance_amount != null ? (
+            <span title={allowanceBasisLabel(trip.allowance_km_basis, trip.allowance_note)}>
+              Allowance: {fmtKm(trip.allowance_km)} × ₹{Number(trip.allowance_rate_per_km).toFixed(2)}/km
+              = <b className="text-foreground">₹{Number(trip.allowance_amount).toFixed(2)}</b>
+            </span>
+          ) : trip?.allowance_note === "no_rate" ? (
+            <span>Allowance: no rate set for {trip.vehicle_mode || "this travel mode"}</span>
+          ) : null}
           {trip?.expense_amount != null ? (
-            <span>Amount: ₹{Number(trip.expense_amount).toFixed(2)}</span>
+            <span>Claimed: ₹{Number(trip.expense_amount).toFixed(2)}</span>
           ) : null}
           {trip?.description ? <span>Purpose: {trip.description}</span> : null}
           {trip?.can_approve_expense ? (
@@ -240,6 +265,8 @@ export default function FieldTripDetailPage() {
             </Button>
           ) : null}
         </div>
+
+        <DistanceCheckCard trip={trip} />
 
         {(trip?.expense_status && trip.expense_status !== "none") ||
         trip?.expense_receipt_path ? (
@@ -299,7 +326,7 @@ export default function FieldTripDetailPage() {
           {loading ? (
             <div className="h-full animate-pulse bg-muted/30" />
           ) : (
-            <LocationTrackingMap trail={mapPoints} />
+            <LocationTrackingMap trail={mapPoints} gaps={mapGaps} />
           )}
         </div>
       </ListingPageContainer>
