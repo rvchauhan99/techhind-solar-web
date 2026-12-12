@@ -54,8 +54,11 @@ export const getQuotationCountByInquiry = (inquiry_id) =>
 export const pdfGenerate = (id, params = {}) =>
     apiClient.get(`/quotation/${id}/pdf`, { params, responseType: "blob" }).then((r) => r.data);
 
-export const createPdfJob = (id) =>
-    apiClient.post(`/quotation/${id}/pdf/jobs`).then((r) => r.data);
+/** @param {{ template_id?: number|null }} [opts] - optional Template Master id (null = quotation's own template) */
+export const createPdfJob = (id, opts = {}) =>
+    apiClient
+        .post(`/quotation/${id}/pdf/jobs`, opts && opts.template_id ? { template_id: opts.template_id } : undefined)
+        .then((r) => r.data);
 
 export const getPdfJobStatus = (jobId) =>
     apiClient.get(`/quotation/pdf/jobs/${jobId}`).then((r) => r.data);
