@@ -220,7 +220,7 @@ export default function ConvertLeadPanel({
                   label="Manager"
                   referenceModel="user.model"
                   asyncLoadOptions={(q) =>
-                    getReferenceOptionsSearch("user.model", { q, limit: 20 })
+                    getReferenceOptionsSearch("user.model", { q, limit: 20, status: "active" })
                   }
                   getOptionLabel={(o) => o?.name ?? o?.label ?? ""}
                   value={
