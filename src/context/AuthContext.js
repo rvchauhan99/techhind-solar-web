@@ -26,6 +26,8 @@ export default function AuthProvider({ children }) {
   const pathname = usePathname();
   /** Ensures modules/RBAC refresh once per session after cache hydrate (so migrations appear without re-login). */
   const profileRefreshedRef = useRef(false);
+  const userIdRef = useRef(null);
+  userIdRef.current = user?.id ?? null;
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -100,8 +102,13 @@ export default function AuthProvider({ children }) {
         const accessToken = getAccessToken();
         const storedProfile = getStoredProfile();
         if (accessToken && storedProfile) {
-          setUser(storedProfile);
-          setRbacConfigs(mergeRbacConfigs(storedProfile.rbac_configs));
+          // This runs on every navigation. Once refreshed, keep the same user object (unless another
+          // tab signed in as someone else) so user-dependent effects do not re-run on each page.
+          const keepCurrent = profileRefreshedRef.current && userIdRef.current === storedProfile.id;
+          if (!keepCurrent) {
+            setUser(storedProfile);
+            setRbacConfigs(mergeRbacConfigs(storedProfile.rbac_configs));
+          }
           setLoading(false);
           if (profileRefreshedRef.current) return;
         }
