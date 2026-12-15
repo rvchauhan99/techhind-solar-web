@@ -493,7 +493,9 @@ export default function B2bLeadForm({
               <AutocompleteField
                 label="Assigned To *"
                 referenceModel="user.model"
-                asyncLoadOptions={(q) => getReferenceOptionsSearch("user.model", { q, limit: 20 })}
+                asyncLoadOptions={(q) =>
+                  getReferenceOptionsSearch("user.model", { q, limit: 20, status: "active" })
+                }
                 getOptionLabel={(o) => o?.name ?? o?.label ?? ""}
                 value={
                   formData.assigned_to
