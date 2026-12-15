@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { useBranch } from "@/context/BranchContext";
 import { getSupportStatus } from "@/services/supportTicketsService";
 import { normalizePath } from "@/lib/permissionUtils";
 import { buildNavModel, findActiveItem } from "./navModel";
@@ -22,6 +23,8 @@ const dialogOpen = () =>
 
 export function NavProvider({ children, onNavigate }) {
   const { user } = useAuth();
+  const { selectedBranchId } = useBranch();
+  const userId = user?.id ?? null;
   const router = useRouter();
   const pathname = usePathname();
   const [supportEnabled, setSupportEnabled] = useState(false);
@@ -29,14 +32,14 @@ export function NavProvider({ children, onNavigate }) {
   const [pageHeader, setPageHeader] = useState(null); // { title, crumb, subtitle, backHref, backLabel } from the open page
 
   useEffect(() => {
-    if (!user) {
+    if (userId == null) {
       setSupportEnabled(false);
       return;
     }
     getSupportStatus()
       .then((st) => setSupportEnabled(Boolean(st?.enabled)))
       .catch(() => setSupportEnabled(false));
-  }, [user]);
+  }, [userId]);
 
   const { domains, items, panelItems } = useMemo(
     () =>
@@ -53,7 +56,7 @@ export function NavProvider({ children, onNavigate }) {
   );
 
   const prefs = useNavPrefs(user?.id);
-  const counts = useNavCounts(user?.modules, !!user);
+  const counts = useNavCounts({ userId, modules: user?.modules, branchId: selectedBranchId });
   const [selectedKey, setSelectedKey] = useState(null);
   const selectedRef = useRef(selectedKey);
   selectedRef.current = selectedKey;
