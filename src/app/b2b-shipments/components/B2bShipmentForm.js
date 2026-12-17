@@ -227,7 +227,7 @@ export default function B2bShipmentForm({
                 setOrdersLoading(true);
                 setInitialLoading(false);
 
-                const whRes = await companyService.getManagedWarehouses();
+                const whRes = await companyService.getManagedWarehouses("b2b_ship");
                 const whList = whRes?.result ?? whRes?.data ?? whRes ?? [];
                 const warehouses = Array.isArray(whList) ? whList : [];
                 setManagedWarehouses(warehouses);

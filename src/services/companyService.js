@@ -65,6 +65,12 @@ export const getBranchManagers = (branchId) =>
 export const setBranchManagers = (branchId, userIds) =>
   apiClient.put(`/company/branches/${branchId}/managers`, { user_ids: userIds }).then((r) => r.data);
 
+export const getBranchInstallationManagers = (branchId) =>
+  apiClient.get(`/company/branches/${branchId}/installation-managers`).then((r) => r.data);
+
+export const setBranchInstallationManagers = (branchId, managers) =>
+  apiClient.put(`/company/branches/${branchId}/installation-managers`, { managers }).then((r) => r.data);
+
 /**
  * Warehouses. Follows the top-bar selected branch; options.allBranches lists every warehouse
  * (admin screens, stock transfer "to"). options.mine limits to the user's assigned branches.
@@ -92,8 +98,10 @@ export const listWarehousesForPicker = (
   return listMyWarehouses(companyId);
 };
 
-export const getManagedWarehouses = () =>
-  apiClient.get("/company/warehouses/managed").then((r) => r.data);
+export const getManagedWarehouses = (capability) =>
+  apiClient
+    .get("/company/warehouses/managed", { params: capability ? { capability } : undefined })
+    .then((r) => r.data);
 
 export const createWarehouse = (payload) =>
   apiClient.post("/company/warehouses", payload).then((r) => r.data);
@@ -107,8 +115,8 @@ export const deleteWarehouse = (id) =>
 export const getWarehouseManagers = (warehouseId) =>
   apiClient.get(`/company/warehouses/${warehouseId}/managers`).then((r) => r.data);
 
-export const setWarehouseManagers = (warehouseId, userIds) =>
-  apiClient.put(`/company/warehouses/${warehouseId}/managers`, { user_ids: userIds }).then((r) => r.data);
+export const setWarehouseManagers = (warehouseId, managers) =>
+  apiClient.put(`/company/warehouses/${warehouseId}/managers`, { managers }).then((r) => r.data);
 
 export const uploadCompanyImage = (imageType, file) => {
   const formData = new FormData();
@@ -149,6 +157,8 @@ export default {
   deleteBranch,
   getBranchManagers,
   setBranchManagers,
+  getBranchInstallationManagers,
+  setBranchInstallationManagers,
   listWarehouses,
   listMyWarehouses,
   listWarehousesForPicker,
