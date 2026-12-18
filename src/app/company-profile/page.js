@@ -28,6 +28,21 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog";
 import { DIALOG_FORM_SMALL, DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
+import {
+    defaultWarehouseManagerCapabilities,
+    pickWarehouseManagerCapabilities,
+    defaultInstallationManagerCapabilities,
+    pickInstallationManagerCapabilities,
+} from "@/utils/warehouseManagerCapabilities";
+import ManagerCapabilitiesDialog from "./components/ManagerCapabilitiesDialog";
+
+const toSelectedUser = (u) => ({ id: Number(u.id), name: u.name, email: u.email });
+
+const toggleSelectedUser = (selected, user, checked) => {
+    const id = Number(user.id);
+    if (!checked) return selected.filter((u) => u.id !== id);
+    return selected.some((u) => u.id === id) ? selected : [...selected, toSelectedUser(user)];
+};
 // import AppLayout from "@/components/layout/AppLayout";
 import companyService from "@/services/companyService";
 import userMasterService from "@/services/userMasterService";
@@ -71,8 +86,14 @@ export default function CompanyProfilePage() {
     const [branchManagersDialogBranch, setBranchManagersDialogBranch] = useState(null);
     const [branchManagersLoading, setBranchManagersLoading] = useState(false);
     const [allUsers, setAllUsers] = useState([]);
-    const [managersSelectedIds, setManagersSelectedIds] = useState([]);
+    const [managersSelectedUsers, setManagersSelectedUsers] = useState([]);
+    const [managersCapabilities, setManagersCapabilities] = useState({});
     const [branchManagersSelectedIds, setBranchManagersSelectedIds] = useState([]);
+    const [installationManagersDialogOpen, setInstallationManagersDialogOpen] = useState(false);
+    const [installationManagersBranch, setInstallationManagersBranch] = useState(null);
+    const [installationManagersLoading, setInstallationManagersLoading] = useState(false);
+    const [installationManagersSelectedUsers, setInstallationManagersSelectedUsers] = useState([]);
+    const [installationManagersCapabilities, setInstallationManagersCapabilities] = useState({});
     const [activeTab, setActiveTab] = useState("0");
     const [quotationTemplateOptions, setQuotationTemplateOptions] = useState([]);
     const [imageUrls, setImageUrls] = useState({
@@ -1071,20 +1092,21 @@ export default function CompanyProfilePage() {
     const handleOpenManagersDialog = async (warehouse) => {
         setManagersDialogWarehouse(warehouse);
         setManagersDialogOpen(true);
-        setManagersSelectedIds([]);
+        setManagersSelectedUsers([]);
+        setManagersCapabilities({});
         setWarehouseManagersLoading(true);
         setError("");
         try {
-            const [managersRes, usersRes] = await Promise.all([
-                companyService.getWarehouseManagers(warehouse.id),
-                userMasterService.listUserMasters({ limit: 1000 }),
-            ]);
+            const managersRes = await companyService.getWarehouseManagers(warehouse.id);
             const managers = managersRes?.result ?? managersRes?.data ?? managersRes;
             const managersList = Array.isArray(managers) ? managers : [];
-            setManagersSelectedIds(managersList.map((m) => Number(m.id)));
-            const usersPayload = usersRes?.result ?? usersRes?.data ?? usersRes;
-            const usersList = Array.isArray(usersPayload) ? usersPayload : usersPayload?.data ?? [];
-            setAllUsers(Array.isArray(usersList) ? usersList : []);
+            setManagersSelectedUsers(managersList.map(toSelectedUser));
+            setManagersCapabilities(
+                managersList.reduce((acc, m) => {
+                    acc[Number(m.id)] = pickWarehouseManagerCapabilities(m);
+                    return acc;
+                }, {})
+            );
         } catch (err) {
             console.error("Error loading warehouse managers:", err);
             const msg = err.response?.data?.message || "Failed to load managers";
@@ -1098,15 +1120,26 @@ export default function CompanyProfilePage() {
     const handleCloseManagersDialog = () => {
         setManagersDialogOpen(false);
         setManagersDialogWarehouse(null);
-        setManagersSelectedIds([]);
-        setAllUsers([]);
+        setManagersSelectedUsers([]);
+        setManagersCapabilities({});
     };
 
-    const handleManagerToggle = (userId, checked) => {
+    const handleManagerToggle = (user, checked) => {
+        setManagersSelectedUsers((prev) => toggleSelectedUser(prev, user, checked));
+        if (checked) {
+            const id = Number(user.id);
+            setManagersCapabilities((prev) =>
+                prev[id] ? prev : { ...prev, [id]: defaultWarehouseManagerCapabilities() }
+            );
+        }
+    };
+
+    const handleManagerCapabilityToggle = (userId, key, checked) => {
         const id = Number(userId);
-        setManagersSelectedIds((prev) =>
-            checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)
-        );
+        setManagersCapabilities((prev) => ({
+            ...prev,
+            [id]: { ...(prev[id] || defaultWarehouseManagerCapabilities()), [key]: checked },
+        }));
     };
 
     const handleSaveWarehouseManagers = async () => {
@@ -1114,7 +1147,11 @@ export default function CompanyProfilePage() {
         try {
             setSaving(true);
             setError("");
-            const res = await companyService.setWarehouseManagers(managersDialogWarehouse.id, managersSelectedIds);
+            const managersPayload = managersSelectedUsers.map(({ id }) => ({
+                user_id: id,
+                ...(managersCapabilities[id] || defaultWarehouseManagerCapabilities()),
+            }));
+            const res = await companyService.setWarehouseManagers(managersDialogWarehouse.id, managersPayload);
             const msg = res?.data?.message || res?.result?.message || "Warehouse managers updated";
             setSuccess(msg);
             toastSuccess(msg);
@@ -1190,6 +1227,87 @@ export default function CompanyProfilePage() {
         } catch (err) {
             console.error("Error saving branch managers:", err);
             const msg = err.response?.data?.message || "Failed to save branch managers";
+            setError(msg);
+            toastError(msg);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleOpenInstallationManagersDialog = async (branch) => {
+        setInstallationManagersBranch(branch);
+        setInstallationManagersDialogOpen(true);
+        setInstallationManagersSelectedUsers([]);
+        setInstallationManagersCapabilities({});
+        setInstallationManagersLoading(true);
+        setError("");
+        try {
+            const managersRes = await companyService.getBranchInstallationManagers(branch.id);
+            const managers = managersRes?.result ?? managersRes?.data ?? managersRes;
+            const managersList = Array.isArray(managers) ? managers : [];
+            setInstallationManagersSelectedUsers(managersList.map(toSelectedUser));
+            setInstallationManagersCapabilities(
+                managersList.reduce((acc, m) => {
+                    acc[Number(m.id)] = pickInstallationManagerCapabilities(m);
+                    return acc;
+                }, {})
+            );
+        } catch (err) {
+            console.error("Error loading installation managers:", err);
+            const msg = err.response?.data?.message || "Failed to load installation managers";
+            setError(msg);
+            toastError(msg);
+        } finally {
+            setInstallationManagersLoading(false);
+        }
+    };
+
+    const handleCloseInstallationManagersDialog = () => {
+        setInstallationManagersDialogOpen(false);
+        setInstallationManagersBranch(null);
+        setInstallationManagersSelectedUsers([]);
+        setInstallationManagersCapabilities({});
+    };
+
+    const handleInstallationManagerToggle = (user, checked) => {
+        setInstallationManagersSelectedUsers((prev) => toggleSelectedUser(prev, user, checked));
+        if (checked) {
+            const id = Number(user.id);
+            setInstallationManagersCapabilities((prev) =>
+                prev[id] ? prev : { ...prev, [id]: defaultInstallationManagerCapabilities() }
+            );
+        }
+    };
+
+    const handleInstallationManagerCapabilityToggle = (userId, key, checked) => {
+        const id = Number(userId);
+        setInstallationManagersCapabilities((prev) => ({
+            ...prev,
+            [id]: { ...(prev[id] || defaultInstallationManagerCapabilities()), [key]: checked },
+        }));
+    };
+
+    const handleSaveInstallationManagers = async () => {
+        if (!installationManagersBranch) return;
+        try {
+            setSaving(true);
+            setError("");
+            const managersPayload = installationManagersSelectedUsers.map(({ id }) => ({
+                user_id: id,
+                ...(installationManagersCapabilities[id] || defaultInstallationManagerCapabilities()),
+            }));
+            const res = await companyService.setBranchInstallationManagers(
+                installationManagersBranch.id,
+                managersPayload
+            );
+            const msg = res?.data?.message || res?.result?.message || "Installation managers updated";
+            setSuccess(msg);
+            toastSuccess(msg);
+            setTimeout(() => setSuccess(""), 3000);
+            handleCloseInstallationManagersDialog();
+        } catch (err) {
+            console.error("Error saving installation managers:", err);
+            const msg = err.response?.data?.message || "Failed to save installation managers";
             setError(msg);
             toastError(msg);
         } finally {
@@ -1734,6 +1852,7 @@ export default function CompanyProfilePage() {
                                                                 <td className="px-4 py-3 text-right">
                                                                     <div className="flex justify-end gap-2">
                                                                         <Button size="xs" variant="outline" onClick={() => handleOpenBranchManagersDialog(branch)}>Managers</Button>
+                                                                        <Button size="xs" variant="outline" onClick={() => handleOpenInstallationManagersDialog(branch)}>Installation Managers</Button>
                                                                         <Button size="xs" variant="outline" onClick={() => handleEditBranch(branch)}>Edit</Button>
                                                                         <Button size="xs" variant="destructive-outline" onClick={() => handleDeleteBranch(branch.id)}>Delete</Button>
                                                                     </div>
@@ -2269,76 +2388,36 @@ export default function CompanyProfilePage() {
                     </DialogContent>
                 </Dialog>
 
-                {/* Warehouse Managers Dialog (theme) */}
-                <Dialog
+                <ManagerCapabilitiesDialog
                     open={managersDialogOpen}
-                    onOpenChange={(open) => {
-                        if (!open) handleCloseManagersDialog();
-                    }}
-                >
-                    <DialogContent className={DIALOG_FORM_SMALL} showCloseButton={true}>
-                        <DialogHeader>
-                            <DialogTitle>
-                                Warehouse managers – {managersDialogWarehouse?.name ?? ""}
-                            </DialogTitle>
-                        </DialogHeader>
-                        <div className="pt-2">
-                            {warehouseManagersLoading ? (
-                                <div className="flex justify-center py-6">
-                                    <Loader />
-                                </div>
-                            ) : (
-                                <div className="space-y-2">
-                                    <label className="text-sm font-medium">Managers</label>
-                                    <div className="max-h-56 overflow-y-auto rounded-md border border-input p-2 space-y-1.5">
-                                        {allUsers.length === 0 ? (
-                                            <p className="text-sm text-muted-foreground py-2">No users available</p>
-                                        ) : (
-                                            allUsers.map((user) => (
-                                                <Checkbox
-                                                    key={user.id}
-                                                    name={`manager-${user.id}`}
-                                                    label={
-                                                        <>
-                                                            {user.name}
-                                                            {user.email ? (
-                                                                <span className="text-muted-foreground font-normal">
-                                                                    {" "}
-                                                                    ({user.email})
-                                                                </span>
-                                                            ) : null}
-                                                        </>
-                                                    }
-                                                    checked={managersSelectedIds.includes(Number(user.id))}
-                                                    onChange={(e) =>
-                                                        handleManagerToggle(user.id, !!e.target.checked)
-                                                    }
-                                                />
-                                            ))
-                                        )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        Multiple users can be linked as managers for this warehouse.
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                        <DialogFooter className="mt-4">
-                            <Button type="button" variant="outline" size="sm" onClick={handleCloseManagersDialog}>
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                loading={saving}
-                                disabled={warehouseManagersLoading}
-                                onClick={handleSaveWarehouseManagers}
-                            >
-                                Save
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                    onClose={handleCloseManagersDialog}
+                    title={`Warehouse managers – ${managersDialogWarehouse?.name ?? ""}`}
+                    loading={warehouseManagersLoading}
+                    saving={saving}
+                    selectedUsers={managersSelectedUsers}
+                    capabilities={managersCapabilities}
+                    defaultCapabilities={defaultWarehouseManagerCapabilities}
+                    onToggleUser={handleManagerToggle}
+                    onToggleCapability={handleManagerCapabilityToggle}
+                    onSave={handleSaveWarehouseManagers}
+                    helperText="Multiple users can be linked as managers. New managers get every access by default; uncheck to restrict what each manager can do in this warehouse."
+                />
+
+                <ManagerCapabilitiesDialog
+                    open={installationManagersDialogOpen}
+                    onClose={handleCloseInstallationManagersDialog}
+                    title={`Installation managers – ${installationManagersBranch?.name ?? ""}`}
+                    loading={installationManagersLoading}
+                    saving={saving}
+                    selectedUsers={installationManagersSelectedUsers}
+                    capabilities={installationManagersCapabilities}
+                    defaultCapabilities={defaultInstallationManagerCapabilities}
+                    onToggleUser={handleInstallationManagerToggle}
+                    onToggleCapability={handleInstallationManagerCapabilityToggle}
+                    onSave={handleSaveInstallationManagers}
+                    namePrefix="installation-manager"
+                    helperText="Tick only the access this installation manager needs for this branch. New installation managers start with no access; it applies to this branch's orders and warehouses."
+                />
 
                 {/* Edit Company Details Dialog */}
                 <Dialog

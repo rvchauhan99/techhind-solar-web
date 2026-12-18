@@ -12,6 +12,10 @@ export const createOrder = (payload) =>
 export const getOrderById = (id, options = {}) =>
     apiClient.get(`/order/${id}`, { signal: options.signal }).then((r) => r.data);
 
+/** Current user's warehouse-manager / installation-manager capabilities on the order. */
+export const getMyOrderCapabilities = (id) =>
+    apiClient.get(`/order/${id}/my-capabilities`).then((r) => r.data);
+
 export const previewWorkCommission = (id, params = {}) =>
     apiClient
         .get(`/order/${id}/work-commission-preview`, { params })
@@ -129,6 +133,7 @@ export const getOrderAmendments = (id) =>
     apiClient.get(`/order/${id}/amendments`).then((r) => r.data);
 
 export default {
+    getMyOrderCapabilities,
     getOrders,
     exportOrders,
     createOrder,

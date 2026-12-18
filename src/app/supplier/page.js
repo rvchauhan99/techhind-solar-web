@@ -28,6 +28,7 @@ import PaginatedTable from "@/components/common/PaginatedTable";
 import PaginationControls from "@/components/common/PaginationControls";
 import DetailsSidebar from "@/components/common/DetailsSidebar";
 import SupplierForm from "./components/SupplierForm";
+import { formatCreditPeriod } from "@/constants/supplierVendorCategories";
 import { useAuth } from "@/hooks/useAuth";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 
@@ -223,6 +224,18 @@ export default function SupplierPage() {
         label: "Currency",
         sortable: false,
         render: (row) => row.currency_code || "INR",
+      },
+      {
+        field: "vendor_category",
+        label: "Vendor Category",
+        sortable: false,
+        render: (row) => row.vendor_category || "-",
+      },
+      {
+        field: "credit_period_days",
+        label: "Credit Period",
+        sortable: false,
+        render: (row) => formatCreditPeriod(row.credit_period_days),
       },
       {
         field: "gstin",
@@ -423,8 +436,17 @@ export default function SupplierPage() {
         {s.contact_person && (
           <>
             <p className="text-xs font-semibold text-muted-foreground">Contact</p>
-            <p className="text-sm">{s.contact_person}</p>
+            <p className="text-sm">
+              {s.contact_person}
+              {s.contact_designation ? ` (${s.contact_designation})` : ""}
+            </p>
           </>
+        )}
+        {s.vendor_category && (
+          <p className="text-sm">Vendor Category: {s.vendor_category}</p>
+        )}
+        {s.credit_period_days != null && (
+          <p className="text-sm">Credit Period: {formatCreditPeriod(s.credit_period_days)}</p>
         )}
         {s.phone && (
           <p className="text-sm">Phone: {s.phone}</p>

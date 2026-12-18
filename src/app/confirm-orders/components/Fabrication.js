@@ -15,7 +15,6 @@ import BucketImage from "@/components/common/BucketImage";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import orderService from "@/services/orderService";
 import orderDocumentsService from "@/services/orderDocumentsService";
-import companyService from "@/services/companyService";
 import { useAuth } from "@/hooks/useAuth";
 import { toastSuccess, toastError } from "@/utils/toast";
 import moment from "moment";
@@ -167,14 +166,13 @@ export default function Fabrication({ orderId, orderData, onSuccess, splitLayout
 
         let cancelled = false;
         setPermissionCheckLoading(true);
-        companyService
-            .getWarehouseManagers(plannedWarehouseId)
+        orderService
+            .getMyOrderCapabilities(orderData.id)
             .then((res) => {
                 if (cancelled) return;
-                const data = res?.result ?? res ?? {};
-                const managers = Array.isArray(data) ? data : (data?.data && Array.isArray(data.data) ? data.data : []);
-                const isManager = managers.some((m) => Number(m.id) === Number(user.id));
-                setCanPerform(!!isManager || !!isAssignedFabricator);
+                const caps = res?.result ?? res ?? {};
+                const isManager = !!caps.is_warehouse_manager || !!caps.is_installation_manager;
+                setCanPerform(isManager || !!isAssignedFabricator);
             })
             .catch(() => {
                 if (cancelled) return;

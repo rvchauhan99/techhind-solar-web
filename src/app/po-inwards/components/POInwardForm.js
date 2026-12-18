@@ -621,7 +621,7 @@ export default function POInwardForm({
         const loadManaged = async () => {
             try {
                 setManagedWarehousesLoading(true);
-                const res = await companyService.getManagedWarehouses();
+                const res = await companyService.getManagedWarehouses("po_inward");
                 const list = res?.result ?? res?.data ?? res ?? [];
                 setManagedWarehouses(Array.isArray(list) ? list : []);
             } catch (err) {
