@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import FormContainer, { FormActions } from "@/components/common/FormContainer";
 import Input from "@/components/common/Input";
 import Checkbox from "@/components/common/Checkbox";
+import Select, { MenuItem } from "@/components/common/Select";
+import { SUPPLIER_VENDOR_CATEGORIES } from "@/constants/supplierVendorCategories";
 import mastersService, { getDefaultState } from "@/services/mastersService";
 import { getNextSupplierCode } from "@/services/supplierService";
 import {
@@ -48,6 +50,9 @@ export default function SupplierForm({
     currency_code: DEFAULT_CURRENCY,
     gstin: "",
     pan_number: "",
+    contact_designation: "",
+    credit_period_days: "",
+    vendor_category: "",
     is_active: true,
   });
   const [errors, setErrors] = useState({});
@@ -70,6 +75,12 @@ export default function SupplierForm({
         currency_code: defaultValues.currency_code || DEFAULT_CURRENCY,
         gstin: defaultValues.gstin || "",
         pan_number: defaultValues.pan_number || "",
+        contact_designation: defaultValues.contact_designation || "",
+        credit_period_days:
+          defaultValues.credit_period_days === null || defaultValues.credit_period_days === undefined
+            ? ""
+            : String(defaultValues.credit_period_days),
+        vendor_category: defaultValues.vendor_category || "",
         is_active: defaultValues.is_active !== undefined ? defaultValues.is_active : true,
       });
     }
@@ -156,6 +167,11 @@ export default function SupplierForm({
         if (value && value.trim() !== "") {
           const panValidation = validatePAN(value);
           if (!panValidation.isValid) error = panValidation.message;
+        }
+        break;
+      case "credit_period_days":
+        if (value !== "" && value != null && !/^\d+$/.test(String(value).trim())) {
+          error = "Enter whole days (0 or more)";
         }
         break;
       case "pincode":
@@ -252,6 +268,10 @@ export default function SupplierForm({
       const pincodeValidation = validatePostalCode(formData.pincode, formData.country);
       if (!pincodeValidation.isValid) validationErrors.pincode = pincodeValidation.message;
     }
+    const creditRaw = String(formData.credit_period_days ?? "").trim();
+    if (creditRaw !== "" && !/^\d+$/.test(creditRaw)) {
+      validationErrors.credit_period_days = "Enter whole days (0 or more)";
+    }
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -273,6 +293,9 @@ export default function SupplierForm({
       currency_code: formData.currency_code || DEFAULT_CURRENCY,
       gstin: india ? formData.gstin?.trim().toUpperCase() || "" : formData.gstin?.trim() || "",
       pan_number: india ? formData.pan_number?.trim().toUpperCase() || "" : formData.pan_number?.trim() || "",
+      contact_designation: formData.contact_designation?.trim() || null,
+      credit_period_days: creditRaw === "" ? null : parseInt(creditRaw, 10),
+      vendor_category: formData.vendor_category || null,
     };
     setErrors({});
     onSubmit(submitData);
@@ -351,6 +374,15 @@ export default function SupplierForm({
             />
             <Input
               fullWidth
+              name="contact_designation"
+              label="Designation"
+              value={formData.contact_designation}
+              onChange={handleChange}
+              inputProps={{ maxLength: 100 }}
+              placeholder="Owner, Sales Person, BD..."
+            />
+            <Input
+              fullWidth
               name="phone"
               label="Phone"
               value={formData.phone}
@@ -396,6 +428,33 @@ export default function SupplierForm({
               label="Currency"
               value={formData.currency_code}
               onChange={handleChange}
+            />
+            <Select
+              fullWidth
+              name="vendor_category"
+              label="Vendor Category"
+              value={formData.vendor_category}
+              onChange={handleChange}
+              placeholder="Select category"
+            >
+              {SUPPLIER_VENDOR_CATEGORIES.map((c) => (
+                <MenuItem key={c} value={c}>
+                  {c}
+                </MenuItem>
+              ))}
+            </Select>
+            <Input
+              fullWidth
+              name="credit_period_days"
+              label="Credit Period (Days)"
+              type="number"
+              value={formData.credit_period_days}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              error={!!errors.credit_period_days}
+              helperText={errors.credit_period_days}
+              inputProps={{ min: 0, step: 1 }}
+              placeholder="e.g. 30 (0 = Advance)"
             />
             <Input
               fullWidth

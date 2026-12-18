@@ -110,7 +110,12 @@ const Select = forwardRef(function Select(
       )}
       <ShadcnSelect
         value={stringValue === "" ? "__empty__" : stringValue}
-        onValueChange={(v) => handleValueChange(v === "__empty__" ? "" : v)}
+        onValueChange={(v) => {
+          // Radix emits "" from its hidden native select when a controlled value arrives before
+          // options register (e.g. edit forms filled in an effect); user clears arrive as "__empty__".
+          if (v === "") return;
+          handleValueChange(v === "__empty__" ? "" : v);
+        }}
         disabled={disabled}
         {...otherProps}
       >
