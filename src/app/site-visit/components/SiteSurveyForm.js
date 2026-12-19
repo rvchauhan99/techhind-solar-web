@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
     Box,
     Button,
@@ -35,10 +35,9 @@ import LoadingButton from "@/components/common/LoadingButton";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import DeleteIcon from "@mui/icons-material/Delete";
 import siteVisitService from "@/services/siteVisitService";
-import userService from "@/services/userMasterService";
 import billOfMaterialService from "@/services/billOfMaterialService";
 import productService from "@/services/productService";
-import mastersService from "@/services/mastersService";
+import mastersService, { getReferenceOptionsSearch } from "@/services/mastersService";
 import { useAuth } from "@/hooks/useAuth";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 
@@ -75,8 +74,6 @@ export default function SiteSurveyForm({
 
     const [roofTypes, setRoofTypes] = useState([]);
     const [loadingRoofTypes, setLoadingRoofTypes] = useState(false);
-    const [users, setUsers] = useState([]);
-    const [loadingUsers, setLoadingUsers] = useState(false);
     const [errors, setErrors] = useState({});
 
     // Snackbar state
@@ -116,7 +113,6 @@ export default function SiteSurveyForm({
             setFormData((prev) => ({ ...prev, surveyor_id: user.id }));
         }
         fetchRoofTypes();
-        fetchUsers();
         fetchBoms();
         fetchProductTypes();
         fetchProducts();
@@ -137,19 +133,14 @@ export default function SiteSurveyForm({
         }
     };
 
-    const fetchUsers = async () => {
-        setLoadingUsers(true);
-        try {
-            const response = await userService.listUserMasters();
-            const data = response?.data || response?.result?.data || response?.rows || [];
-            setUsers(Array.isArray(data) ? data : []);
-        } catch (error) {
-            console.error("Error fetching users:", error);
-            setUsers([]);
-        } finally {
-            setLoadingUsers(false);
-        }
-    };
+    const loadUserOptions = useCallback(async (inputValue) => {
+        const list = await getReferenceOptionsSearch("user.model", {
+            q: inputValue || "",
+            limit: 20,
+            status: "active",
+        });
+        return Array.isArray(list) ? list : [];
+    }, []);
 
     const fetchBoms = async () => {
         setLoadingBoms(true);
@@ -418,14 +409,22 @@ export default function SiteSurveyForm({
                     <AutocompleteField
                         label="Surveyor Name *"
                         placeholder="Type to search..."
-                        options={users}
-                        getOptionLabel={(u) => (u ? `${u.name ?? ""} (${u.email ?? ""})`.trim() || String(u?.id ?? "") : "")}
-                        value={users.find((u) => u.id === parseInt(formData.surveyor_id)) || (formData.surveyor_id ? { id: formData.surveyor_id } : null)}
-                        onChange={(e, newValue) => handleChange({ target: { name: "surveyor_id", value: newValue?.id ?? "" } })}
+                        asyncLoadOptions={loadUserOptions}
+                        referenceModel="user.model"
+                        getOptionLabel={(u) => {
+                            if (!u) return "";
+                            const name = u.name ?? "";
+                            const email = u.email ?? "";
+                            const combined = `${name}${email ? ` (${email})` : ""}`.trim();
+                            return combined || u.label || (u.id ? `User #${u.id}` : "");
+                        }}
+                        value={formData.surveyor_id ? { id: formData.surveyor_id } : null}
+                        onChange={(e, newValue) =>
+                            handleChange({ target: { name: "surveyor_id", value: newValue?.id ?? "" } })
+                        }
                         required
                         error={!!errors.surveyor_id}
                         helperText={errors.surveyor_id}
-                        loading={loadingUsers}
                     />
                 </Grid>
 
