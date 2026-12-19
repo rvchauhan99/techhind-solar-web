@@ -1006,12 +1006,20 @@ export default function CompanyProfilePage() {
             // Clear errors if validation passes
             setWarehouseErrors({});
 
+            const { location_input: locationInput, ...warehouseFields } = warehouseFormData;
             const warehousePayload = {
-                ...warehouseFormData,
+                ...warehouseFields,
                 country: warehouseFormData.country || DEFAULT_COUNTRY,
                 state_id: warehouseFormData.state_id || null,
                 state_text: warehouseFormData.state_text || "",
             };
+            // Route start point: a Google Maps link or "lat, lng"; emptied on edit = remove it.
+            if (String(locationInput || "").trim()) {
+                warehousePayload.location_input = String(locationInput).trim();
+            } else if (editingWarehouse) {
+                warehousePayload.latitude = null;
+                warehousePayload.longitude = null;
+            }
 
             let msg;
             if (editingWarehouse) {
@@ -1067,6 +1075,10 @@ export default function CompanyProfilePage() {
             branch_id: warehouse.branch_id ?? warehouse.branch?.id ?? null,
             is_active: warehouse.is_active !== undefined ? warehouse.is_active : true,
             is_default: warehouse.is_default === true,
+            location_input:
+                warehouse.latitude != null && warehouse.longitude != null
+                    ? `${Number(warehouse.latitude)}, ${Number(warehouse.longitude)}`
+                    : "",
         });
         setWarehouseErrors({});
         setWarehouseDialogOpen(true);
@@ -3029,6 +3041,15 @@ export default function CompanyProfilePage() {
                                             required
                                             error={!!warehouseErrors.address}
                                             helperText={warehouseErrors.address || ""}
+                                        />
+                                        <Input
+                                            name="location_input"
+                                            label="Location on map (delivery route start)"
+                                            placeholder="Google Maps link or 23.0225, 72.5714"
+                                            value={warehouseFormData.location_input || ""}
+                                            onChange={handleWarehouseInputChange}
+                                            fullWidth
+                                            helperText="Paste the warehouse's Google Maps link or its latitude, longitude. Delivery routes start here."
                                         />
                                         <AutocompleteField
                                             name="branch_id"

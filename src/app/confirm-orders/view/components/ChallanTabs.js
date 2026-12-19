@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Box, Tabs, Tab } from "@mui/material";
 import { usePathname } from "next/navigation";
 import DeliveryStatusCards from "./DeliveryStatusCards";
+import DeliveryLocationCard from "@/components/delivery/DeliveryLocationCard";
 
 function TabPanel({ children, value, index }) {
     return (
@@ -25,6 +26,9 @@ export default function ChallanTabs({ orderId, orderData, NewChallanComponent, P
 
     return (
         <Box>
+            {/* Delivery site location (route planning) */}
+            <DeliveryLocationCard orderId={orderId} readOnly={isReadOnly} />
+
             {/* Delivery Status Cards */}
             <DeliveryStatusCards orderId={orderId} key={refreshKey} />
 
