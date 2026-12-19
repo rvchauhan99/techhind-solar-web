@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   FormControl,
@@ -23,7 +23,7 @@ import MyLocationIcon from "@mui/icons-material/MyLocation";
 import { Button as ActionButton } from "@/components/ui/button";
 import LoadingButton from "@/components/common/LoadingButton";
 import siteVisitService from "@/services/siteVisitService";
-import userService from "@/services/userMasterService";
+import { getReferenceOptionsSearch } from "@/services/mastersService";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import {
   GEOLOCATION_ERROR_MESSAGE,
@@ -100,8 +100,6 @@ export default function SiteVisitForm({
   const [selectedInquiry, setSelectedInquiry] = useState(null);
   const [roofTypes, setRoofTypes] = useState([]);
   const [loadingRoofTypes, setLoadingRoofTypes] = useState(false);
-  const [users, setUsers] = useState([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
   const [errors, setErrors] = useState({});
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
@@ -151,7 +149,6 @@ export default function SiteVisitForm({
       setFormData(sanitizedValues);
     }
     fetchRoofTypes();
-    fetchUsers();
   }, [defaultValues]);
 
   // Preload selected inquiry for edit / from-inquiry so Autocomplete shows rich label
@@ -228,19 +225,14 @@ export default function SiteVisitForm({
     }
   };
 
-  const fetchUsers = async () => {
-    setLoadingUsers(true);
-    try {
-      const response = await userService.listUserMasters();
-      const data = response?.data || response?.result?.data || response?.rows || [];
-      setUsers(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error("Error fetching users:", error);
-      setUsers([]);
-    } finally {
-      setLoadingUsers(false);
-    }
-  };
+  const loadUserOptions = useCallback(async (inputValue) => {
+    const list = await getReferenceOptionsSearch("user.model", {
+      q: inputValue || "",
+      limit: 20,
+      status: "active",
+    });
+    return Array.isArray(list) ? list : [];
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -604,14 +596,18 @@ export default function SiteVisitForm({
               <AutocompleteField
                 label="Visit Assign To *"
                 placeholder="Type to search..."
-                options={users}
-                getOptionLabel={(u) => u?.name || u?.email || (u?.id ? `User #${u.id}` : "")}
-                value={users.find((u) => u.id === parseInt(formData.visit_assign_to)) || (formData.visit_assign_to ? { id: formData.visit_assign_to } : null)}
-                onChange={(e, newValue) => handleChange({ target: { name: "visit_assign_to", value: newValue?.id ?? "" } })}
+                asyncLoadOptions={loadUserOptions}
+                referenceModel="user.model"
+                getOptionLabel={(u) =>
+                  u?.name || u?.email || u?.label || (u?.id ? `User #${u.id}` : "")
+                }
+                value={formData.visit_assign_to ? { id: formData.visit_assign_to } : null}
+                onChange={(e, newValue) =>
+                  handleChange({ target: { name: "visit_assign_to", value: newValue?.id ?? "" } })
+                }
                 required
                 error={!!errors.visit_assign_to}
                 helperText={errors.visit_assign_to}
-                loading={loadingUsers}
               />
             </Grid>
 
