@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Loader from "@/components/common/Loader";
 import { normalizeEmail } from "@/utils/validators";
-import { getTenantKeyFromSubdomain, getEffectiveTenantKey } from "@/utils/tenantKey";
+import { getTenantKeyFromSubdomain, getEffectiveTenantKey, getWebHost } from "@/utils/tenantKey";
 import {
   IconMail,
   IconLock,
@@ -80,6 +80,10 @@ export default function LoginPage() {
         getEffectiveTenantKey() || (tenantKey || "").trim();
       if (effectiveTenantKey) {
         loginBody.tenant_key = effectiveTenantKey;
+      }
+      const webHost = getWebHost();
+      if (webHost) {
+        loginBody.tenant_host = webHost;
       }
       const loginRes = await apiClient.post("/auth/login", loginBody);
 
