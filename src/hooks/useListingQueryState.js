@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { buildListReturnTo } from "@/utils/listNavigation";
+import { saveListingQuery } from "@/utils/listingMemory";
 
 /**
  * Parse a string as integer; return defaultVal if invalid or missing.
@@ -20,13 +21,46 @@ function parseIntSafe(str, defaultVal) {
  * @param {Object} options
  * @param {number} [options.defaultLimit=10]
  * @param {string[]} [options.filterKeys=[]] - e.g. ['status', 'date_from', 'date_to', 'supplier_id']
+ * @param {boolean} [options.remember=false] - keep the query for this tab; use inside <ListingMemory>.
+ *   Setters called one after another then build on each other instead of on the old URL.
+ * @param {string[]} [options.keepOnClear=[]] - params that clearFilters leaves alone, e.g. ['view']
  * Default sort order is "desc" (newest / highest id first) so listing pages show last records first.
  * @returns {Object} { page, limit, q, sortBy, sortOrder, filters, setPage, setLimit, setQ, setFilters, setSort, listReturnTo }
  */
-export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}) {
+export function useListingQueryState({
+  defaultLimit = 10,
+  filterKeys = [],
+  remember = false,
+  keepOnClear = [],
+} = {}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+
+  /** Newest query, including a router.replace that has not reached searchParams yet. */
+  const latestRef = useRef({ source: null, query: "" });
+  if (latestRef.current.source !== searchParams) {
+    latestRef.current = { source: searchParams, query: searchParams?.toString() ?? "" };
+  }
+  const currentParams = useCallback(
+    () => new URLSearchParams(remember ? latestRef.current.query : searchParams?.toString() ?? ""),
+    [remember, searchParams]
+  );
+
+  /** Put the query in the URL. Returns false when nothing changed. */
+  const commit = useCallback(
+    (next) => {
+      const query = next.toString();
+      const changed = query !== currentParams().toString();
+      if (remember) {
+        latestRef.current.query = query;
+        saveListingQuery(pathname, query);
+      }
+      router.replace(`${pathname}${query ? `?${query}` : ""}`);
+      return changed;
+    },
+    [currentParams, pathname, remember, router]
+  );
 
   const page = parseIntSafe(searchParams.get("page"), 1);
   const limit = parseIntSafe(searchParams.get("limit"), defaultLimit);
@@ -50,7 +84,7 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
 
   const buildSearchParams = useCallback(
     (updates) => {
-      const next = new URLSearchParams(searchParams?.toString() ?? "");
+      const next = currentParams();
       Object.entries(updates).forEach(([key, value]) => {
         if (value === "" || value == null) {
           next.delete(key);
@@ -60,15 +94,15 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
       });
       return next;
     },
-    [searchParams]
+    [currentParams]
   );
 
   const setPage = useCallback(
     (p) => {
       const next = buildSearchParams({ page: p <= 1 ? undefined : String(p) });
-      router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ""}`);
+      return commit(next);
     },
-    [pathname, router, buildSearchParams]
+    [commit, buildSearchParams]
   );
 
   const setLimit = useCallback(
@@ -76,17 +110,17 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
       const nextLimit = Number(l);
       if (nextLimit === limit) return;
       const next = buildSearchParams({ limit: String(l), page: undefined });
-      router.replace(`${pathname}?${next.toString()}`);
+      return commit(next);
     },
-    [pathname, router, buildSearchParams, limit]
+    [commit, buildSearchParams, limit]
   );
 
   const setQ = useCallback(
     (value) => {
       const next = buildSearchParams({ q: value || undefined, page: undefined });
-      router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ""}`);
+      return commit(next);
     },
-    [pathname, router, buildSearchParams]
+    [commit, buildSearchParams]
   );
 
   const setSort = useCallback(
@@ -96,16 +130,17 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
         sortOrder: order || undefined,
         page: undefined,
       });
-      router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ""}`);
+      return commit(next);
     },
-    [pathname, router, buildSearchParams]
+    [commit, buildSearchParams]
   );
 
   const setFilters = useCallback(
     (newFilters, resetPage = true) => {
-      const next = new URLSearchParams(searchParams?.toString() ?? "");
+      const next = currentParams();
       if (resetPage) next.delete("page");
-      Object.entries(newFilters).forEach(([key, value]) => {
+      Object.entries(newFilters).forEach(([key, raw]) => {
+        const value = Array.isArray(raw) ? raw.join(",") : raw;
         if (value === "" || value == null) next.delete(key);
         else next.set(key, String(value));
       });
@@ -115,9 +150,9 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
       if (next.get("q") == null && !hasQInUpdates && q != null && q !== "") next.set("q", q);
       if (next.get("sortBy") == null && sortBy) next.set("sortBy", sortBy);
       if (next.get("sortOrder") == null && sortOrder) next.set("sortOrder", sortOrder);
-      router.replace(`${pathname}${next.toString() ? `?${next.toString()}` : ""}`);
+      return commit(next);
     },
-    [pathname, router, searchParams, limit, q, sortBy, sortOrder]
+    [commit, currentParams, limit, q, sortBy, sortOrder]
   );
 
   const setFilter = useCallback(
@@ -138,9 +173,14 @@ export function useListingQueryState({ defaultLimit = 10, filterKeys = [] } = {}
       if (keepQuickSearch && q) next.set("q", q);
       if (sortBy) next.set("sortBy", sortBy);
       if (sortOrder) next.set("sortOrder", sortOrder);
-      router.replace(`${pathname}?${next.toString()}`);
+      const current = currentParams();
+      keepOnClear.forEach((key) => {
+        if (current.get(key)) next.set(key, current.get(key));
+      });
+      return commit(next);
     },
-    [pathname, router, limit, q, sortBy, sortOrder]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [commit, currentParams, limit, q, sortBy, sortOrder, keepOnClear.join(",")]
   );
 
   return {

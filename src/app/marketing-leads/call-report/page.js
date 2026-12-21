@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import ListingMemory from "@/components/common/ListingMemory";
+import { useListingQueryState } from "@/hooks/useListingQueryState";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { IconFilter, IconPhoneCall } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
@@ -16,14 +18,32 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
-export default function MarketingLeadsCallReportPage() {
+const FILTER_KEYS = ["from", "to", "user_id", "outcome"];
+/** URL value for a date the user emptied; a missing date means today. */
+const NO_DATE = "any";
+
+function MarketingLeadsCallReportPageInner() {
   const today = moment().format("YYYY-MM-DD");
-  const [filters, setFilters] = useState({
-    from: today,
-    to: today,
-    user_id: "",
-    outcome: "",
-  });
+  const {
+    page,
+    limit,
+    q,
+    sortBy,
+    sortOrder,
+    filters: urlFilters,
+    setPage,
+    setLimit,
+    setQ,
+    setSort,
+    setFilters,
+  } = useListingQueryState({ defaultLimit: 10, filterKeys: FILTER_KEYS, remember: true });
+  const filters = useMemo(() => {
+    const readDate = (value) => (value === NO_DATE ? "" : value || today);
+    return { ...urlFilters, from: readDate(urlFilters.from), to: readDate(urlFilters.to) };
+  }, [urlFilters, today]);
+  // Today is not written, so the page opens on the current day tomorrow as well.
+  const setDate = (key, value) =>
+    setFilters({ [key]: value === today ? "" : value || NO_DATE });
   const [summary, setSummary] = useState([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [userOptions, setUserOptions] = useState([]);
@@ -107,7 +127,7 @@ export default function MarketingLeadsCallReportPage() {
       user_id: "",
       outcome: "",
     };
-    setFilters(next);
+    setFilters({ from: "", to: "", user_id: "", outcome: "" });
     loadSummary(next);
   };
 
@@ -225,7 +245,7 @@ export default function MarketingLeadsCallReportPage() {
                       name="from"
                       value={filters.from}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, from: e.target.value }))
+                        setDate("from", e.target.value)
                       }
                     />
                     <DateField
@@ -233,7 +253,7 @@ export default function MarketingLeadsCallReportPage() {
                       name="to"
                       value={filters.to}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, to: e.target.value }))
+                        setDate("to", e.target.value)
                       }
                     />
                     <Select
@@ -241,7 +261,7 @@ export default function MarketingLeadsCallReportPage() {
                       label="Call By"
                       value={filters.user_id}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, user_id: e.target.value }))
+                        setFilters({ user_id: e.target.value })
                       }
                     >
                       <MenuItem value="">All Users</MenuItem>
@@ -256,7 +276,7 @@ export default function MarketingLeadsCallReportPage() {
                       label="Status"
                       value={filters.outcome}
                       onChange={(e) =>
-                        setFilters((prev) => ({ ...prev, outcome: e.target.value }))
+                        setFilters({ outcome: e.target.value })
                       }
                     >
                       <MenuItem value="">All Statuses</MenuItem>
@@ -307,6 +327,15 @@ export default function MarketingLeadsCallReportPage() {
               columns={columns}
               fetcher={fetcher}
               filterParams={filterParams}
+              page={page}
+              limit={limit}
+              q={q}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              onPageChange={(zeroBased) => setPage(zeroBased + 1)}
+              onRowsPerPageChange={setLimit}
+              onQChange={setQ}
+              onSortChange={setSort}
               height="100%"
             />
           </div>
@@ -316,3 +345,10 @@ export default function MarketingLeadsCallReportPage() {
   );
 }
 
+export default function MarketingLeadsCallReportPage() {
+  return (
+    <ListingMemory path="/marketing-leads/call-report">
+      <MarketingLeadsCallReportPageInner />
+    </ListingMemory>
+  );
+}

@@ -12,6 +12,7 @@ import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
+import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import { toastError, toastSuccess } from "@/utils/toast";
 import moment from "moment";
@@ -59,7 +60,7 @@ const getStatusBadgeVariant = (status) => {
   }
 };
 
-export default function MarketingLeadsAssignPage() {
+function MarketingLeadsAssignPageInner() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "Assign Marketing Leads" });
   const {
@@ -73,6 +74,7 @@ export default function MarketingLeadsAssignPage() {
   } = useListingQueryState({
     defaultLimit: 25,
     filterKeys: LEAD_LIST_FILTER_KEYS,
+    remember: true,
   });
 
   const [selectedIds, setSelectedIds] = useState([]);
@@ -298,7 +300,7 @@ export default function MarketingLeadsAssignPage() {
               clearSelection();
             }}
             onClear={() => {
-              clearFilters();
+              clearFilters({ keepQuickSearch: false });
               clearSelection();
             }}
             defaultOpen={false}
@@ -382,5 +384,13 @@ export default function MarketingLeadsAssignPage() {
         </Container>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function MarketingLeadsAssignPage() {
+  return (
+    <ListingMemory path="/marketing-leads/assign">
+      <MarketingLeadsAssignPageInner />
+    </ListingMemory>
   );
 }

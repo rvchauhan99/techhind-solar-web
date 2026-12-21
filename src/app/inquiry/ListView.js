@@ -138,6 +138,7 @@ export default function ListView({
   const listingState = useListingQueryState({
     defaultLimit: 20,
     filterKeys: COLUMN_FILTER_KEYS,
+    remember: true,
   });
   const { page, limit, q, sortBy, sortOrder, filters, setPage, setLimit, setQ, setFilter, setSort , listReturnTo} = listingState;
 

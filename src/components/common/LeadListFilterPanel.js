@@ -58,7 +58,8 @@ function normalizeLocalValues(values = {}) {
     if (Array.isArray(raw)) {
       normalized[key] = raw;
     } else if (raw != null && raw !== "") {
-      normalized[key] = [String(raw)];
+      // The URL holds multi-select values as "a,b".
+      normalized[key] = String(raw).split(",").filter(Boolean);
     } else {
       normalized[key] = [];
     }
@@ -171,9 +172,15 @@ export default function LeadListFilterPanel({
     setLocalValues((prev) => ({ ...prev, [key]: value ?? "" }));
   }, []);
 
-  const [quickSearch, setQuickSearch] = useState("");
+  const [quickSearch, setQuickSearch] = useState(values?.q || "");
   const [isSearching, setIsSearching] = useState(false);
   const debounceTimerRef = useRef(null);
+
+  // Show the applied search (after coming back, Clear). Not while the user is typing.
+  const appliedSearch = values?.q || "";
+  useEffect(() => {
+    if (!debounceTimerRef.current) setQuickSearch(appliedSearch);
+  }, [appliedSearch]);
 
   const handleQuickSearchChange = (val) => {
     setQuickSearch(val);
@@ -184,6 +191,7 @@ export default function LeadListFilterPanel({
     }
 
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       const nextValues = { ...localValues };
 
       // Clear previous specific quick search fields
@@ -224,6 +232,7 @@ export default function LeadListFilterPanel({
 
   const getAppliedFiltersSummary = () => {
     const labels = {
+      q: "Search",
       customer_name: "Name",
       mobile_number: "Mobile",
       campaign_id: "Campaign",

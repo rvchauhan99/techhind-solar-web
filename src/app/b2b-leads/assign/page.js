@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Checkbox from "@/components/common/Checkbox";
 import Select, { MenuItem } from "@/components/common/Select";
-import LeadListFilterPanel, { EMPTY_VALUES } from "@/components/common/LeadListFilterPanel";
+import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import b2bLeadService from "@/services/b2bLeadService";
 import mastersService from "@/services/mastersService";
@@ -20,9 +20,14 @@ import Input from "@/components/common/Input";
 import {
   B2B_STATUS_OPTIONS,
   B2B_PRIORITY_OPTIONS,
+  B2B_LEAD_FILTER_KEYS,
 } from "../b2bLeadFilterOptions";
+import ListingMemory from "@/components/common/ListingMemory";
+import { useListingQueryState } from "@/hooks/useListingQueryState";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
+const PAGE_QUERY_KEYS = ["q", ...B2B_LEAD_FILTER_KEYS];
+
 const getStatusBadgeVariant = (status) => {
   switch (status) {
     case "created":
@@ -52,10 +57,22 @@ const getPriorityBadgeVariant = (priority) => {
   }
 };
 
-export default function B2bLeadsAssignPage() {
+function B2bLeadsAssignPageInner() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "Assign B2B Leads" });
-  const [filters, setFilters] = useState({});
+  const { page, limit, filters, setPage, setLimit, setFilters, clearFilters } =
+    useListingQueryState({
+      defaultLimit: 10,
+      filterKeys: PAGE_QUERY_KEYS,
+      remember: true,
+    });
+  const [extraDraft, setExtraDraft] = useState({ company_name: "", city: "" });
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    setExtraDraft({ company_name: filters.company_name, city: filters.city });
+  }, [filters.company_name, filters.city]);
+
   const [selectedIds, setSelectedIds] = useState([]);
   const [selectAllPage, setSelectAllPage] = useState(false);
   const [assignTo, setAssignTo] = useState("");
@@ -165,7 +182,7 @@ export default function B2bLeadsAssignPage() {
       // Reset selections
       setSelectedIds([]);
       setSelectAllPage(false);
-      setFilters({ ...filters }); // Trigger reload
+      setReloadKey((k) => k + 1);
     } catch (err) {
       const msg =
         err?.response?.data?.message || err?.message || "Failed to assign leads";
@@ -250,15 +267,15 @@ export default function B2bLeadsAssignPage() {
         name="company_name"
         label="Company Name"
         placeholder="Company name"
-        value={filters.company_name || ""}
-        onChange={(e) => setFilters((prev) => ({ ...prev, company_name: e.target.value }))}
+        value={extraDraft.company_name}
+        onChange={(e) => setExtraDraft((prev) => ({ ...prev, company_name: e.target.value }))}
       />
       <Input
         name="city"
         label="City"
         placeholder="City"
-        value={filters.city || ""}
-        onChange={(e) => setFilters((prev) => ({ ...prev, city: e.target.value }))}
+        value={extraDraft.city}
+        onChange={(e) => setExtraDraft((prev) => ({ ...prev, city: e.target.value }))}
       />
     </>
   );
@@ -272,12 +289,13 @@ export default function B2bLeadsAssignPage() {
           <LeadListFilterPanel
             values={filters}
             onApply={(v) => {
-              setFilters(v);
+              setFilters({ ...v, ...extraDraft });
               setSelectedIds([]);
               setSelectAllPage(false);
             }}
             onClear={() => {
-              setFilters(EMPTY_VALUES);
+              setExtraDraft({ company_name: "", city: "" });
+              clearFilters({ keepQuickSearch: false });
               setSelectedIds([]);
               setSelectAllPage(false);
             }}
@@ -344,9 +362,14 @@ export default function B2bLeadsAssignPage() {
 
           <div className="flex-1 min-h-[400px] border border-border shadow-sm rounded-md overflow-hidden flex flex-col bg-card relative z-0">
             <PaginatedTable
+              key={reloadKey}
               columns={columns}
               fetcher={fetcher}
               filterParams={apiFilters}
+              page={page}
+              limit={limit}
+              onPageChange={(zeroBased) => setPage(zeroBased + 1)}
+              onRowsPerPageChange={setLimit}
               height="100%"
               showSearch={false}
               persistScrollbars
@@ -356,5 +379,13 @@ export default function B2bLeadsAssignPage() {
         </Container>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function B2bLeadsAssignPage() {
+  return (
+    <ListingMemory path="/b2b-leads/assign">
+      <B2bLeadsAssignPageInner />
+    </ListingMemory>
   );
 }

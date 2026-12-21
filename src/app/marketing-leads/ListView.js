@@ -1,15 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { IconPhone, IconBrandFacebook } from "@tabler/icons-react";
 import { isFacebookMarketingLead } from "@/components/marketing-leads/FacebookLeadDetailsSection";
 import LeadPipelineStatus from "@/components/marketing-leads/LeadPipelineStatus";
 import { Badge } from "@/components/ui/badge";
 import moment from "moment";
 import PaginatedTable from "@/components/common/PaginatedTable";
-import LeadListFilterPanel, {
-  DEFAULT_FILTER_LAST_30_DAYS,
-} from "@/components/common/LeadListFilterPanel";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import { cn } from "@/lib/utils";
@@ -39,44 +36,6 @@ const openMarketingLeadInNewTab = (id, page = "view") => {
   if (!id) return;
   window.open(`/marketing-leads/${page}?id=${id}`, "_blank", "noopener,noreferrer");
 };
-
-const LEAD_LIST_FILTER_KEYS = [
-  "customer_name",
-  "mobile_number",
-  "branch_id",
-  "inquiry_source_id",
-  "status",
-  "priority",
-  "campaign_name",
-  "campaign_id",
-  "created_from",
-  "created_to",
-  "next_follow_up_from",
-  "next_follow_up_to",
-  "not_status",
-  "assigned_to",
-  "product_interest",
-  "lead_segment",
-  "pipeline_phase",
-  "pipeline_status",
-];
-
-const DRILLDOWN_FILTER_KEYS = [
-  "status",
-  "not_status",
-  "priority",
-  "assigned_to",
-  "branch_id",
-  "inquiry_source_id",
-  "campaign_id",
-  "campaign_name",
-  "next_follow_up_from",
-  "next_follow_up_to",
-  "product_interest",
-  "lead_segment",
-  "customer_name",
-  "mobile_number",
-];
 
 const getStatusBadgeVariant = (status) => {
   switch (status) {
@@ -110,12 +69,13 @@ const getPriorityBadgeVariant = (priority) => {
   }
 };
 
-export default function ListView() {
+/** `filterParams`: built filters from the page. `reloadKey`: bump to refetch. */
+export default function ListView({ filterParams, reloadKey = 0 }) {
   const { user } = useAuth();
   const canDeleteMarketingLead = useRoleAccess(RBAC_CONFIG_KEYS.MARKETING_LEADS_DELETE);
   const listingState = useListingQueryState({
     defaultLimit: 25,
-    filterKeys: LEAD_LIST_FILTER_KEYS,
+    remember: true,
   });
   const {
     page,
@@ -123,14 +83,10 @@ export default function ListView() {
     q,
     sortBy,
     sortOrder,
-    filters,
     setPage,
     setLimit,
     setQ,
-    setFilters,
     setSort,
-    clearFilters,
-    listReturnTo,
   } = listingState;
 
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -183,34 +139,6 @@ export default function ListView() {
       setDeleting(false);
     }
   }, [leadToDelete]);
-
-  const defaultDatesAppliedRef = useRef(false);
-
-  useEffect(() => {
-    if (defaultDatesAppliedRef.current) return;
-    if (filters.created_from || filters.created_to) {
-      defaultDatesAppliedRef.current = true;
-      return;
-    }
-    const hasDrilldownFilter = DRILLDOWN_FILTER_KEYS.some((key) => {
-      const value = filters[key];
-      if (Array.isArray(value)) return value.length > 0;
-      return value != null && String(value).trim() !== "";
-    });
-    if (hasDrilldownFilter) {
-      defaultDatesAppliedRef.current = true;
-      return;
-    }
-    defaultDatesAppliedRef.current = true;
-    setFilters(
-      {
-        ...filters,
-        created_from: DEFAULT_FILTER_LAST_30_DAYS.created_from,
-        created_to: DEFAULT_FILTER_LAST_30_DAYS.created_to,
-      },
-      false
-    );
-  }, [filters, setFilters]);
 
   const fetchLeads = useCallback(async (params) => {
     const res = await marketingLeadsService.getMarketingLeads(params);
@@ -398,42 +326,11 @@ export default function ListView() {
     [handleMenuOpen]
   );
 
-  const filterParams = useMemo(() => {
-    const entries = [];
-    Object.entries(filters || {}).forEach(([key, value]) => {
-      if (Array.isArray(value)) {
-        const cleaned = value
-          .map((v) => String(v).trim())
-          .filter((v) => v !== "");
-        if (cleaned.length) {
-          entries.push([key, cleaned.join(",")]);
-        }
-      } else if (value != null && String(value).trim() !== "") {
-        entries.push([key, value]);
-      }
-    });
-    const obj = Object.fromEntries(entries);
-    const hasStatusFilter = Array.isArray(filters?.status)
-      ? filters.status.length > 0
-      : filters?.status != null && String(filters.status).trim() !== "";
-    if (!hasStatusFilter && !obj.not_status) {
-      obj.not_status = "junk";
-    }
-    return obj;
-  }, [filters]);
-
   return (
     <div className="w-full h-full flex flex-col min-h-0">
-      <LeadListFilterPanel
-        values={filters}
-        onApply={(v) => setFilters(v)}
-        onClear={clearFilters}
-        defaultOpen={false}
-        showPipelineFilters
-      />
       <div className="flex-1 min-h-0 flex flex-col">
         <PaginatedTable
-          key={`${reloadTrigger}-${JSON.stringify(filterParams)}`}
+          key={`${reloadTrigger}-${reloadKey}-${JSON.stringify(filterParams)}`}
           columns={columns}
           fetcher={fetchLeads}
           showSearch={false}

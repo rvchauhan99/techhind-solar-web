@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import KanbanBoard from "./KanbanBoard";
 import ListView from "./ListView";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import CsvImportDialog from "@/components/common/CsvImportDialog";
-import { useRouter, useSearchParams } from "next/navigation";
+import ListingMemory from "@/components/common/ListingMemory";
+import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { useRouter } from "next/navigation";
 import inquiryService from "@/services/inquiryService";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -21,7 +23,7 @@ import {
   IconChartPie,
 } from "@tabler/icons-react";
 import Container from "@/components/container";
-import InquiryFilterPanel from "@/components/common/InquiryFilterPanel";
+import InquiryFilterPanel, { INQUIRY_FILTER_KEYS } from "@/components/common/InquiryFilterPanel";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INQUIRY_IMPORT_GUIDELINES = [
@@ -30,31 +32,17 @@ const INQUIRY_IMPORT_GUIDELINES = [
   "If any rows fail: download Error CSV, fix only those rows, then upload that file again (do not re-upload already created rows).",
 ];
 
-const ANALYSIS_FILTER_KEYS = [
-  "status",
-  "handled_by",
-  "inquiry_source",
-  "branch_name",
-  "project_scheme",
-  "date_of_inquiry_from",
-  "date_of_inquiry_to",
+/** Everything of this page that is kept in the URL; `q` is handled by the hook itself. */
+const PAGE_QUERY_KEYS = [
+  "view",
+  "is_dead",
+  ...INQUIRY_FILTER_KEYS.filter((k) => k !== "q"),
+  // Set by the Analysis page links.
   "next_reminder_date_from",
   "next_reminder_date_to",
-  "created_at_from",
-  "created_at_to",
-  "is_dead",
 ];
 
-function filtersFromSearchParams(searchParams) {
-  const values = {};
-  ANALYSIS_FILTER_KEYS.forEach((key) => {
-    const v = searchParams.get(key);
-    if (v != null && String(v).trim() !== "") values[key] = v;
-  });
-  return values;
-}
-
-export default function InquiryPage() {
+function InquiryPageInner() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "Inquiry" });
   const { modulePermissions, currentModuleId } = useAuth();
@@ -65,41 +53,33 @@ export default function InquiryPage() {
     can_delete: false,
   };
 
-  const [view, setView] = useState("kanban");
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const [showAssignment, setShowAssignment] = useState(false);
-  const [showDeadOnly, setShowDeadOnly] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const hydratedFromUrlRef = useRef(false);
 
   // --- Advanced Filter Panel state ---
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const [filterValues, setFilterValues] = useState({});
 
-  // Hydrate filters from analysis drill-down query params (once)
-  useEffect(() => {
-    if (hydratedFromUrlRef.current) return;
-    const fromUrl = filtersFromSearchParams(searchParams);
-    if (Object.keys(fromUrl).length === 0) {
-      hydratedFromUrlRef.current = true;
-      return;
-    }
-    hydratedFromUrlRef.current = true;
-    const next = { ...fromUrl };
-    if (next.is_dead === "true") {
-      setShowDeadOnly(true);
-      setView("list");
-      delete next.is_dead;
-    }
-    if (next.status === "Converted" || next.status === "all") {
-      setView("list");
-    }
-    setFilterValues(next);
-    setReloadTrigger((prev) => prev + 1);
-  }, [searchParams]);
+  // View, Dead Inquiry and filters live in the URL, shared by Kanban and List.
+  const { q, filters, setFilters, clearFilters } = useListingQueryState({
+    defaultLimit: 20,
+    filterKeys: PAGE_QUERY_KEYS,
+    remember: true,
+    keepOnClear: ["view", "is_dead"],
+  });
+  const showDeadOnly = filters.is_dead === "true";
+  // Kanban has no Dead or Converted column, so links with those open the list.
+  const view =
+    filters.view ||
+    (showDeadOnly || ["Converted", "all"].includes(filters.status) ? "list" : "kanban");
+  const filterValues = useMemo(() => {
+    const values = { ...filters, q };
+    delete values.view;
+    delete values.is_dead;
+    return values;
+  }, [filters, q]);
 
   // Build active filter params (strip empty values)
   const activeFilters = useCallback(() => {
@@ -146,15 +126,19 @@ export default function InquiryPage() {
   }, []);
 
   const handleFilterApply = useCallback((values) => {
-    setFilterValues(values);
     setFilterPanelOpen(false);
-    setReloadTrigger((prev) => prev + 1);
-  }, []);
+    // Same filters applied again: reload the data.
+    if (!setFilters({ ...values, view })) setReloadTrigger((prev) => prev + 1);
+  }, [setFilters, view]);
 
   const handleFilterClear = useCallback(() => {
-    setFilterValues({});
-    setReloadTrigger((prev) => prev + 1);
-  }, []);
+    clearFilters({ keepQuickSearch: false });
+  }, [clearFilters]);
+
+  // Pin the view, so changing a filter in the list never jumps to Kanban.
+  useEffect(() => {
+    if (!filters.view && view === "list") setFilters({ view }, false);
+  }, [filters.view, view, setFilters]);
 
   return (
     <ProtectedRoute>
@@ -198,9 +182,8 @@ export default function InquiryPage() {
                   setShowAssignment(false);
                   return;
                 }
-                setView("list");
+                setFilters({ view: "list", is_dead: "" });
                 setShowAssignment(true);
-                setShowDeadOnly(false);
               }}
             >
               <IconChecklist className="mr-2 size-4" />
@@ -210,10 +193,9 @@ export default function InquiryPage() {
               variant={showDeadOnly ? "destructive" : "outline"}
               onClick={() => {
                 if (showDeadOnly) {
-                  setShowDeadOnly(false);
+                  setFilters({ is_dead: "" });
                 } else {
-                  setView("list");
-                  setShowDeadOnly(true);
+                  setFilters({ view: "list", is_dead: "true" });
                   setShowAssignment(false);
                 }
               }}
@@ -224,10 +206,8 @@ export default function InquiryPage() {
             <Button
               variant="outline"
               onClick={() => {
-                const newView = view === "kanban" ? "list" : "kanban";
-                setView(newView);
+                setFilters({ view: view === "kanban" ? "list" : "kanban", is_dead: "" });
                 setShowAssignment(false);
-                setShowDeadOnly(false);
               }}
             >
               {view === "kanban" ? (
@@ -292,5 +272,13 @@ export default function InquiryPage() {
         />
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function InquiryPage() {
+  return (
+    <ListingMemory path="/inquiry">
+      <InquiryPageInner />
+    </ListingMemory>
   );
 }

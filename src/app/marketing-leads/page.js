@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   IconPlus,
   IconUpload,
@@ -16,43 +16,44 @@ import {
 } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
-import { EMPTY_VALUES, DEFAULT_FILTER_LAST_30_DAYS } from "@/components/common/LeadListFilterPanel";
+import { getDefaultFilterLast30Days } from "@/components/common/LeadListFilterPanel";
+import ListingMemory from "@/components/common/ListingMemory";
+import { useListingQueryState } from "@/hooks/useListingQueryState";
 import ListView from "./ListView";
 import KanbanBoard from "./KanbanBoard";
 import marketingLeadsService from "@/services/marketingLeadsService";
+import { MARKETING_LEAD_FILTER_KEYS } from "./marketingLeadFilterKeys";
 import { toast } from "sonner";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
-/** Filter keys persisted in the URL by ListView (useListingQueryState). */
-const LIST_EXPORT_FILTER_KEYS = [
-  "customer_name",
-  "mobile_number",
-  "branch_id",
-  "inquiry_source_id",
-  "status",
-  "priority",
-  "campaign_name",
-  "campaign_id",
-  "created_from",
-  "created_to",
-  "next_follow_up_from",
-  "next_follow_up_to",
-  "not_status",
-  "assigned_to",
-  "product_interest",
-  "lead_segment",
-  "pipeline_phase",
-  "pipeline_status",
-];
+const PAGE_QUERY_KEYS = ["view", "range", ...MARKETING_LEAD_FILTER_KEYS];
+/** `range` value: the dates are the automatic last 30 days, not picked by the user. */
+const LAST_30_DAYS = "last30";
 
-export default function MarketingLeadsPage() {
+function getFirstVisitQuery() {
+  const { created_from, created_to } = getDefaultFilterLast30Days();
+  return new URLSearchParams({ created_from, created_to, range: LAST_30_DAYS }).toString();
+}
+
+function MarketingLeadsPageInner() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "Marketing Leads" });
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [view, setView] = useState(() => (searchParams.get("view") === "list" ? "list" : "kanban"));
-  const [kanbanFilters, setKanbanFilters] = useState(DEFAULT_FILTER_LAST_30_DAYS);
-  const [kanbanReloadKey, setKanbanReloadKey] = useState(0);
+  // View and filters live in the URL, shared by Kanban and List.
+  const { q, filters: urlFilters, setFilters, clearFilters } = useListingQueryState({
+    defaultLimit: 25,
+    filterKeys: PAGE_QUERY_KEYS,
+    remember: true,
+    keepOnClear: ["view"],
+  });
+  const view = urlFilters.view === "list" ? "list" : "kanban";
+  const filters = useMemo(() => {
+    const values = { ...urlFilters, q };
+    delete values.view;
+    delete values.range;
+    return values;
+  }, [urlFilters, q]);
+  const [reloadKey, setReloadKey] = useState(0);
   const [exporting, setExporting] = useState(false);
 
   const buildApiFilters = useCallback((filters = {}) => {
@@ -73,48 +74,44 @@ export default function MarketingLeadsPage() {
   }, []);
 
   /**
-   * Applied Kanban filters in API shape. The board fetches each column (20 at a time)
+   * Applied filters in API shape. The board fetches each column (20 at a time)
    * with these; a new object identity (Apply / Clear) makes it reload every column.
    */
-  const kanbanApiFilters = useMemo(() => {
-    const apiFilters = buildApiFilters(kanbanFilters);
-    const hasStatusFilter = Array.isArray(kanbanFilters?.status)
-      ? kanbanFilters.status.length > 0
-      : kanbanFilters?.status != null && String(kanbanFilters.status).trim() !== "";
+  const listApiFilters = useMemo(() => {
+    const apiFilters = buildApiFilters(filters);
+    const hasStatusFilter = Array.isArray(filters?.status)
+      ? filters.status.length > 0
+      : filters?.status != null && String(filters.status).trim() !== "";
     if (!hasStatusFilter && !apiFilters.not_status) {
       apiFilters.not_status = "junk";
     }
     return apiFilters;
-  }, [kanbanFilters, buildApiFilters]);
+  }, [filters, buildApiFilters]);
 
+  // Remembered from an earlier day: move the automatic range up to today.
   useEffect(() => {
-    if (searchParams.get("view") === "list") {
-      setView("list");
-    }
-  }, [searchParams]);
+    if (urlFilters.range !== LAST_30_DAYS) return;
+    const { created_from, created_to } = getDefaultFilterLast30Days();
+    if (created_to !== urlFilters.created_to) setFilters({ created_from, created_to }, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleApply = useCallback(
+    (values) => {
+      const sameDates =
+        (values.created_from || "") === urlFilters.created_from &&
+        (values.created_to || "") === urlFilters.created_to;
+      const changed = setFilters({ ...values, range: sameDates ? urlFilters.range : "" });
+      // Same filters applied again: reload the data.
+      if (!changed) setReloadKey((k) => k + 1);
+    },
+    [setFilters, urlFilters]
+  );
 
   const handleExport = useCallback(async () => {
     setExporting(true);
     try {
-      // Kanban filters live in state; list filters are URL params (useListingQueryState).
-      const sourceFilters =
-        view === "list"
-          ? Object.fromEntries(
-              LIST_EXPORT_FILTER_KEYS.map((key) => [key, searchParams.get(key) ?? ""])
-            )
-          : kanbanFilters;
-      const filters = buildApiFilters(sourceFilters);
-      if (view === "list") {
-        const quickSearch = searchParams.get("q");
-        if (quickSearch) filters.q = quickSearch;
-      }
-      const hasStatusFilter = Array.isArray(sourceFilters?.status)
-        ? sourceFilters.status.length > 0
-        : sourceFilters?.status != null && String(sourceFilters.status).trim() !== "";
-      if (!hasStatusFilter && !filters.not_status) {
-        filters.not_status = "junk";
-      }
-      const blob = await marketingLeadsService.exportMarketingLeads(filters);
+      const blob = await marketingLeadsService.exportMarketingLeads(listApiFilters);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -129,7 +126,7 @@ export default function MarketingLeadsPage() {
     } finally {
       setExporting(false);
     }
-  }, [view, searchParams, kanbanFilters, buildApiFilters]);
+  }, [listApiFilters]);
 
   return (
     <ProtectedRoute>
@@ -181,9 +178,7 @@ export default function MarketingLeadsPage() {
             </Button>
             <Button
               variant="secondary"
-              onClick={() =>
-                setView((prev) => (prev === "kanban" ? "list" : "kanban"))
-              }
+              onClick={() => setFilters({ view: view === "kanban" ? "list" : "kanban" })}
             >
               {view === "kanban" ? (
                 <>
@@ -199,28 +194,20 @@ export default function MarketingLeadsPage() {
             </Button>
           </div>
         </div>
-        {view === "kanban" && (
-          <div className="shrink-0">
-            <LeadListFilterPanel
-              values={kanbanFilters}
-              onApply={(v) => {
-                setKanbanFilters(v);
-                setKanbanReloadKey((k) => k + 1);
-              }}
-              onClear={() => {
-                setKanbanFilters(EMPTY_VALUES);
-                setKanbanReloadKey((k) => k + 1);
-              }}
-              defaultOpen={false}
-              showPipelineFilters
-            />
-          </div>
-        )}
+        <div className="shrink-0">
+          <LeadListFilterPanel
+            values={filters}
+            onApply={handleApply}
+            onClear={() => clearFilters({ keepQuickSearch: false })}
+            defaultOpen={false}
+            showPipelineFilters
+          />
+        </div>
         <div className="min-h-0 flex-1 overflow-hidden pb-10">
           {view === "kanban" ? (
-            <KanbanBoard filters={kanbanApiFilters} reloadKey={kanbanReloadKey} />
+            <KanbanBoard filters={listApiFilters} reloadKey={reloadKey} />
           ) : (
-            <ListView />
+            <ListView filterParams={listApiFilters} reloadKey={reloadKey} />
           )}
         </div>
       </div>
@@ -228,3 +215,11 @@ export default function MarketingLeadsPage() {
   );
 }
 
+
+export default function MarketingLeadsPage() {
+  return (
+    <ListingMemory path="/marketing-leads" getDefaultQuery={getFirstVisitQuery}>
+      <MarketingLeadsPageInner />
+    </ListingMemory>
+  );
+}
