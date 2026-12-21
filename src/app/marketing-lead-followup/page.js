@@ -34,6 +34,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import { formatDate } from "@/utils/dataTableUtils";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 
 // ── Extra filter keys not present in LeadListFilterPanel ──────────────────
@@ -178,13 +179,14 @@ function deriveActivePreset(filters = {}) {
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────
-export default function MarketingLeadFollowupPage() {
+function MarketingLeadFollowupPageInner() {
   const router = useRouter();
 
   // ── Filter / pagination state (URL-synced) ───────────────────────────
   const listingState = useListingQueryState({
     defaultLimit: 20,
     filterKeys: ALL_FILTER_KEYS.filter((k) => k !== "q"),
+    remember: true,
   });
   const {
     page,
@@ -874,5 +876,13 @@ export default function MarketingLeadFollowupPage() {
         </Dialog>
       </ListingPageContainer>
     </ProtectedRoute>
+  );
+}
+
+export default function MarketingLeadFollowupPage() {
+  return (
+    <ListingMemory path="/marketing-lead-followup">
+      <MarketingLeadFollowupPageInner />
+    </ListingMemory>
   );
 }

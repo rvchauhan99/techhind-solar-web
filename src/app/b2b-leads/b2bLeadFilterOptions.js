@@ -55,3 +55,30 @@ export const B2B_STATUS_COLORS = {
   converted: "#22c55e",
   not_interested: "#ef4444",
 };
+
+/** B2B lead filters kept in the URL, shared by Kanban, List and Export (`q` is separate). */
+export const B2B_LEAD_FILTER_KEYS = [
+  "lead_number",
+  "company_name",
+  "mobile_number",
+  "city",
+  "state",
+  "status",
+  "priority",
+  "assigned_to",
+  "inquiry_source_id",
+  "pipeline_stage",
+  "lost_reason",
+  "created_from",
+  "created_to",
+  "next_follow_up_from",
+  "next_follow_up_to",
+  "not_status",
+  "risk",
+  "stale_days",
+  "high_value_budget",
+  "budget_min",
+  "budget_max",
+  "industry",
+  "business_type",
+];

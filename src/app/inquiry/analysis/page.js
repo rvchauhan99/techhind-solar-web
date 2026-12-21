@@ -660,7 +660,7 @@ export default function InquiryAnalysisPage() {
               sub="Excl. converted"
               trend={{ direction: "neutral", label: "Active" }}
               loading={loading}
-              onClick={() => router.push("/inquiry")}
+              onClick={() => router.push(buildInquiryHref({ view: "kanban" }))}
             />
             <KpiCard
               icon={<IconTarget size={16} className="text-emerald-600" />}

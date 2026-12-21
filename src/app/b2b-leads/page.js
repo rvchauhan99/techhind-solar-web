@@ -14,7 +14,8 @@ import {
 } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
-import { EMPTY_VALUES } from "@/components/common/LeadListFilterPanel";
+import ListingMemory from "@/components/common/ListingMemory";
+import { useListingQueryState } from "@/hooks/useListingQueryState";
 import ListView from "./ListView";
 import KanbanBoard from "./KanbanBoard";
 import b2bLeadService from "@/services/b2bLeadService";
@@ -22,17 +23,31 @@ import Input from "@/components/common/Input";
 import {
   B2B_STATUS_OPTIONS,
   B2B_PRIORITY_OPTIONS,
+  B2B_LEAD_FILTER_KEYS,
 } from "./b2bLeadFilterOptions";
 import { toast } from "sonner";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
-export default function B2bLeadsPage() {
+const PAGE_QUERY_KEYS = ["view", ...B2B_LEAD_FILTER_KEYS];
+
+function B2bLeadsPageInner() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "B2B Leads" });
   const router = useRouter();
-  const [view, setView] = useState("kanban");
-  const [kanbanFilters, setKanbanFilters] = useState(EMPTY_VALUES);
-  const [kanbanReloadKey, setKanbanReloadKey] = useState(0);
+  // View and filters live in the URL, shared by Kanban and List.
+  const { q, filters: urlFilters, setFilters, clearFilters } = useListingQueryState({
+    defaultLimit: 25,
+    filterKeys: PAGE_QUERY_KEYS,
+    remember: true,
+    keepOnClear: ["view"],
+  });
+  const view = urlFilters.view === "list" ? "list" : "kanban";
+  const filters = useMemo(() => {
+    const values = { ...urlFilters, q };
+    delete values.view;
+    return values;
+  }, [urlFilters, q]);
+  const [reloadKey, setReloadKey] = useState(0);
   const [extraDraft, setExtraDraft] = useState({ company_name: "", city: "" });
   const [exporting, setExporting] = useState(false);
 
@@ -53,22 +68,20 @@ export default function B2bLeadsPage() {
     return result;
   }, []);
 
-  /** Applied Kanban filters in API shape; the board fetches each column (20 at a time) with these. */
-  const kanbanApiFilters = useMemo(() => buildApiFilters(kanbanFilters), [kanbanFilters, buildApiFilters]);
+  /** Applied filters in API shape; the board fetches each column (20 at a time) with these. */
+  const listApiFilters = useMemo(() => buildApiFilters(filters), [filters, buildApiFilters]);
 
   useEffect(() => {
     setExtraDraft({
-      company_name: kanbanFilters.company_name || "",
-      city: kanbanFilters.city || "",
+      company_name: filters.company_name || "",
+      city: filters.city || "",
     });
-  }, [kanbanFilters.company_name, kanbanFilters.city]);
+  }, [filters.company_name, filters.city]);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
     try {
-      const filters =
-        view === "kanban" ? buildApiFilters(kanbanFilters) : buildApiFilters(kanbanFilters);
-      const blob = await b2bLeadService.exportB2bLeads(filters);
+      const blob = await b2bLeadService.exportB2bLeads(listApiFilters);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -83,7 +96,7 @@ export default function B2bLeadsPage() {
     } finally {
       setExporting(false);
     }
-  }, [view, kanbanFilters, buildApiFilters]);
+  }, [listApiFilters]);
 
   const extraFields = (
     <>
@@ -149,9 +162,7 @@ export default function B2bLeadsPage() {
             </Button>
             <Button
               variant="secondary"
-              onClick={() =>
-                setView((prev) => (prev === "kanban" ? "list" : "kanban"))
-              }
+              onClick={() => setFilters({ view: view === "kanban" ? "list" : "kanban" })}
             >
               {view === "kanban" ? (
                 <>
@@ -167,39 +178,45 @@ export default function B2bLeadsPage() {
             </Button>
           </div>
         </div>
-        {view === "kanban" && (
-          <div className="shrink-0">
-            <LeadListFilterPanel
-              values={kanbanFilters}
-              onApply={(v) => {
-                setKanbanFilters({
-                  ...v,
-                  company_name: extraDraft.company_name || "",
-                  city: extraDraft.city || "",
-                });
-                setKanbanReloadKey((k) => k + 1);
-              }}
-              onClear={() => {
-                setExtraDraft({ company_name: "", city: "" });
-                setKanbanFilters(EMPTY_VALUES);
-                setKanbanReloadKey((k) => k + 1);
-              }}
-              defaultOpen={false}
-              hideFields={["customer_name", "branch_id"]}
-              statusOptions={B2B_STATUS_OPTIONS}
-              priorityOptions={B2B_PRIORITY_OPTIONS}
-              extraFields={extraFields}
-            />
-          </div>
-        )}
+        <div className="shrink-0">
+          <LeadListFilterPanel
+            values={filters}
+            onApply={(v) => {
+              const changed = setFilters({
+                ...v,
+                company_name: extraDraft.company_name,
+                city: extraDraft.city,
+              });
+              // Same filters applied again: reload the data.
+              if (!changed) setReloadKey((k) => k + 1);
+            }}
+            onClear={() => {
+              setExtraDraft({ company_name: "", city: "" });
+              clearFilters({ keepQuickSearch: false });
+            }}
+            defaultOpen={false}
+            hideFields={["customer_name", "branch_id"]}
+            statusOptions={B2B_STATUS_OPTIONS}
+            priorityOptions={B2B_PRIORITY_OPTIONS}
+            extraFields={extraFields}
+          />
+        </div>
         <div className="min-h-0 flex-1 overflow-hidden pb-10">
           {view === "kanban" ? (
-            <KanbanBoard filters={kanbanApiFilters} reloadKey={kanbanReloadKey} />
+            <KanbanBoard filters={listApiFilters} reloadKey={reloadKey} />
           ) : (
-            <ListView sharedFilters={kanbanFilters} />
+            <ListView filterParams={listApiFilters} reloadKey={reloadKey} />
           )}
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function B2bLeadsPage() {
+  return (
+    <ListingMemory path="/b2b-leads">
+      <B2bLeadsPageInner />
+    </ListingMemory>
   );
 }

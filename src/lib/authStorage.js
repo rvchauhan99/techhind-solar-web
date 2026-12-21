@@ -1,5 +1,7 @@
 // Centralized token storage keys and helpers for auth (localStorage).
 
+import { clearListingQueries } from "@/utils/listingMemory";
+
 export const ACCESS_TOKEN_KEY = "accessToken";
 export const REFRESH_TOKEN_KEY = "refreshToken";
 export const PROFILE_KEY = "userProfile";
@@ -48,6 +50,7 @@ export function clearTokens() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   clearStoredProfile();
+  clearListingQueries();
   // Top-bar branch selection (see selectedBranchStorage.js) resets on logout.
   try {
     Object.keys(localStorage)
