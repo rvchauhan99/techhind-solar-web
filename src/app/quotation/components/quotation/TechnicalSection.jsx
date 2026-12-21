@@ -60,7 +60,8 @@ export default function TechnicalSection({
     };
     const disabled = !!projectPriceDisabled;
     const disabledSx = disabled ? { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } } : undefined;
-    const substitutesMap = formData?.bom_substitutes_by_product_id || {};
+    // With a project selected the choice is made in SubstituteSelector, so the hint is not repeated.
+    const substitutesMap = (!disabled && formData?.bom_substitutes_by_product_id) || {};
 
     const getMakeNameByProductId = (productId) => {
         const id = productId != null && productId !== "" ? Number(productId) : null;
@@ -124,7 +125,7 @@ export default function TechnicalSection({
                                 />
                                 <PossibleSubstitutesHint
                                     substitutes={
-                                        item?.substitute_products?.length
+                                        !disabled && item?.substitute_products?.length
                                             ? item.substitute_products
                                             : getSubstitutesForProductId(substitutesMap, productId)
                                     }

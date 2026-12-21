@@ -118,6 +118,8 @@ export default function CompanyProfilePage() {
         owner_name: "",
         owner_email: "",
         owner_number: "",
+        signatory_name: "",
+        signatory_designation: "",
         address: "",
         city: "",
         state: "",
@@ -222,6 +224,8 @@ export default function CompanyProfilePage() {
                 owner_name: companyData.owner_name || "",
                 owner_email: companyData.owner_email || "",
                 owner_number: companyData.owner_number || "",
+                signatory_name: companyData.signatory_name || "",
+                signatory_designation: companyData.signatory_designation || "",
                 address: companyData.address || "",
                 city: companyData.city || "",
                 state: companyData.state || "",
@@ -1575,6 +1579,12 @@ export default function CompanyProfilePage() {
                                         <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Owner Phone</dt>
                                         <dd className="mt-0.5 font-medium">{formData.owner_number || "—"}</dd>
                                     </div>
+                                    <div>
+                                        <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">HR Letter Signatory</dt>
+                                        <dd className="mt-0.5 font-medium">
+                                            {[formData.signatory_name, formData.signatory_designation].filter(Boolean).join(", ") || "—"}
+                                        </dd>
+                                    </div>
                                 </dl>
                             </div>
                         </div>
@@ -2506,6 +2516,20 @@ export default function CompanyProfilePage() {
                                             required
                                             error={!!errors.owner_number}
                                             helperText={errors.owner_number || ""}
+                                        />
+                                        <Input
+                                            name="signatory_name"
+                                            label="HR Letter Signatory Name"
+                                            value={formData.signatory_name}
+                                            onChange={handleInputChange}
+                                            fullWidth
+                                        />
+                                        <Input
+                                            name="signatory_designation"
+                                            label="HR Letter Signatory Designation"
+                                            value={formData.signatory_designation}
+                                            onChange={handleInputChange}
+                                            fullWidth
                                         />
                                     </FormGrid>
                                 </FormSection>

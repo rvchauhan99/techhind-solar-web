@@ -509,7 +509,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
             <FormGrid cols={4}>
               <FormField><Input label="College Name" name="college_name" value={form.college_name} onChange={(e) => setField("college_name", e.target.value)} /></FormField>
               <FormField><Input label="College Course" name="college_course" value={form.college_course} onChange={(e) => setField("college_course", e.target.value)} /></FormField>
-              <FormField><Input label="Duration" name="intern_duration" value={form.intern_duration} onChange={(e) => setField("intern_duration", e.target.value)} /></FormField>
+              <FormField><Input label="Duration (months)" name="intern_duration" value={form.intern_duration} onChange={(e) => setField("intern_duration", e.target.value)} /></FormField>
               <FormField><Input label="Stipend" name="stipend" type="number" value={form.stipend} onChange={(e) => setField("stipend", e.target.value)} /></FormField>
             </FormGrid>
           </FormSection>
