@@ -1,7 +1,14 @@
 import apiClient from "./apiClient";
+import { normalizePagedResponse } from "@/utils/pagedResponse";
 
 export const getInquiries = (params = {}) =>
   apiClient.get("/inquiry", { params }).then((r) => r.data);
+
+/** Paged list helper for Kanban columns: `{ items, total, pages, meta }` (meta may carry `total_capacity`). */
+export const getInquiriesPage = async (params = {}) => {
+  const res = await getInquiries(params);
+  return normalizePagedResponse(res, params.limit);
+};
 
 export const exportInquiries = (params = {}) =>
   apiClient.get("/inquiry/export", { params, responseType: "blob" }).then((r) => r.data);
@@ -36,6 +43,7 @@ export const getInquirySummary = (params = {}) =>
 
 export default {
   getInquiries,
+  getInquiriesPage,
   exportInquiries,
   createInquiry,
   getInquiryById,
