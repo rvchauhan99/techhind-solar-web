@@ -1,7 +1,18 @@
 import apiClient from "./apiClient";
+import { normalizePagedResponse } from "@/utils/pagedResponse";
 
 export const getMarketingLeads = (params = {}) =>
   apiClient.get("/marketing-leads", { params }).then((r) => r.data);
+
+/**
+ * Paged list helper for Kanban columns.
+ * Normalizes the API envelope into `{ items, total, pages }`.
+ */
+export const getMarketingLeadsPage = async (params = {}) => {
+  const res = await getMarketingLeads(params);
+  const { items, total, pages } = normalizePagedResponse(res, params.limit);
+  return { items, total, pages };
+};
 
 export const exportMarketingLeads = (params = {}) =>
   apiClient
@@ -80,6 +91,7 @@ export const assignMarketingLeads = (payload) =>
 
 export default {
   getMarketingLeads,
+  getMarketingLeadsPage,
   exportMarketingLeads,
   getMarketingLeadById,
   createMarketingLead,
