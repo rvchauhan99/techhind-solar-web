@@ -10,7 +10,9 @@
 1. User creates or updates inquiry and lead details.
 2. Follow-up and qualification details are managed.
 3. User opens quotation module and creates quotation from inquiry context.
-4. Quotation moves through edit/review/approval states.
+4. BOM lines with substitutes show "Select Item" (`src/app/quotation/components/quotation/SubstituteSelector.jsx`, `bomSubstituteSelection.js`). The screen previews the price; the API recalculates it from the BOM.
+5. Quotation moves through edit/review/approval states.
+6. Quotation PDF calls use a 120 s timeout (`quotationService.js`); the shared client default is 30 s.
 
 ## Order Execution Flow
 1. Approved quotation moves into order module.

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPriceEffect } from "@/app/quotation/components/quotation/bomSubstituteUtils";
 import { useState, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
@@ -357,7 +358,9 @@ export default function BillOfMaterialPage() {
           <div className="space-y-2">
             {details.map((line, index) => {
               const substitutes = Array.isArray(line.substitute_products)
-                ? line.substitute_products.map((p) => p.product_name).filter(Boolean)
+                ? line.substitute_products
+                    .filter((p) => p.product_name)
+                    .map((p) => `${p.product_name} (${formatPriceEffect(line.substitute_price_effects?.[p.id])})`)
                 : [];
               return (
                 <div key={`${line.product_id}-${index}`} className="rounded border border-border p-2 text-sm">

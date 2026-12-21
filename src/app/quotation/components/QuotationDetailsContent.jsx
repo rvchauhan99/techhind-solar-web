@@ -7,7 +7,7 @@ import { formatDate } from "@/utils/dataTableUtils";
 import { getBomLineProduct } from "@/utils/bomUtils";
 import { calculateTotals } from "./quotation/quotationCalculations";
 import PossibleSubstitutesHint from "./quotation/PossibleSubstitutesHint";
-import { normalizeSubstituteList } from "./quotation/bomSubstituteUtils";
+import { formatPriceEffect, normalizeSubstituteList } from "./quotation/bomSubstituteUtils";
 
 const formatCurrency = (v) =>
   v != null && !Number.isNaN(Number(v)) ? `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "-";
@@ -91,12 +91,21 @@ export default function QuotationDetailsContent({ quotation, loading }) {
         <tbody>
           {lines.map((line, idx) => {
             const p = getBomLineProduct(line) || {};
-            const substitutes = normalizeSubstituteList(line.substitute_products);
+            const isSwapped =
+              line.original_product_id != null && Number(line.original_product_id) !== Number(line.product_id);
+            const substitutes = normalizeSubstituteList(line.substitute_products).filter(
+              (s) => Number(s.id) !== Number(line.product_id)
+            );
             return (
               <tr key={idx} className="border-t border-border">
                 <td className="px-2 py-1.5 align-top">{idx + 1}</td>
                 <td className="px-2 py-1.5 align-top">
                   <div>{p.product_name ?? "-"}</div>
+                  {isSwapped && (
+                    <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+                      Substitute for {line.original_product_name || "standard item"} · {formatPriceEffect(line.price_effect)}
+                    </div>
+                  )}
                   <PossibleSubstitutesHint substitutes={substitutes} />
                 </td>
                 <td className="px-2 py-1.5 align-top">{p.product_type_name ?? "-"}</td>
