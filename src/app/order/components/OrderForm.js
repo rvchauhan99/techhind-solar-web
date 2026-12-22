@@ -15,7 +15,8 @@ import orderDocumentsService from "@/services/orderDocumentsService";
 import { resolveDocumentUrl } from "@/services/apiClient";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { useBasePriceEnabled } from "@/hooks/useBasePriceEnabled";
-import AddressFields, { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import LocationHierarchyFields, { validateLocationHierarchy } from "@/components/common/LocationHierarchyFields";
 import { validatePostalCode } from "@/utils/validators";
 import {
     LEGACY_ORDER_FORM_DOCUMENTS,
@@ -108,6 +109,9 @@ export default function OrderForm({
         city_id: "",
         landmark_area: "",
         district: "",
+        district_id: "",
+        taluka: "",
+        taluka_id: "",
         country: DEFAULT_COUNTRY,
 
         // Assignment
@@ -180,7 +184,8 @@ export default function OrderForm({
                     orderService.getSolarPanels(),
                     orderService.getInverters(),
                     mastersService.getReferenceOptions("state.model"),
-                    mastersService.getReferenceOptions("city.model"),
+                    // Villages (~200k) are searched per taluka in LocationHierarchyFields, never loaded whole.
+                    Promise.resolve({ result: [] }),
                 ]);
                 setDropdowns({
                     solarPanels: Array.isArray(solarPanelsRes?.result) ? solarPanelsRes.result : [],
@@ -404,7 +409,14 @@ export default function OrderForm({
         if (!formData.customer_id) newErrors.customer_id = "Customer is required";
         if (!formData.discom_id) newErrors.discom_id = "Discom is required";
         if (!formData.consumer_no) newErrors.consumer_no = "Consumer number is required";
-        if (!formData.pin_code) {
+        if (isIndiaCountry(formData.country)) {
+            // District, Taluka, Pincode required on new orders; existing ones only when the address is changed.
+            Object.assign(
+                newErrors,
+                validateLocationHierarchy(formData, { isNew: !defaultValues?.id, initialValues: defaultValues })
+            );
+            if (!formData.pin_code) newErrors.pin_code = "Pincode is required";
+        } else if (!formData.pin_code) {
             newErrors.pin_code = "Postal code is required";
         } else {
             const postal = validatePostalCode(formData.pin_code, formData.country);
@@ -732,41 +744,12 @@ export default function OrderForm({
                             value={formData.email ?? ""}
                             onChange={handleChangeEvent}
                         />
-                        <AddressFields
+                        <LocationHierarchyFields
                             values={formData}
                             onChange={handleChangeEvent}
                             errors={errors}
-                            fieldNames={{
-                                country: "country",
-                                state_id: "state_id",
-                                state: "state_text",
-                                pincode: "pin_code",
-                            }}
-                            requiredState
-                            requiredPostal
-                        />
-                        <AutocompleteField
-                            name="city_id"
-                            label="City"
-                            options={locationOptions.cities.filter((c) => {
-                                if (!formData.state_id) return false;
-                                const cityStateId = typeof c.state_id === "string" ? parseInt(c.state_id, 10) : c.state_id;
-                                const selectedStateId = typeof formData.state_id === "string" ? parseInt(formData.state_id, 10) : formData.state_id;
-                                return cityStateId === selectedStateId;
-                            })}
-                            getOptionLabel={(c) => c?.name ?? c?.label ?? ""}
-                            value={(() => {
-                                const filtered = locationOptions.cities.filter((c) => {
-                                    if (!formData.state_id) return false;
-                                    const cityStateId = typeof c.state_id === "string" ? parseInt(c.state_id, 10) : c.state_id;
-                                    const selectedStateId = typeof formData.state_id === "string" ? parseInt(formData.state_id, 10) : formData.state_id;
-                                    return cityStateId === selectedStateId;
-                                });
-                                return filtered.find((c) => c.id == formData.city_id) || (formData.city_id ? { id: formData.city_id } : null);
-                            })()}
-                            onChange={(e, newValue) => handleChange("city_id", newValue?.id ?? "")}
-                            placeholder="Type to search..."
-                            disabled={!formData.state_id}
+                            requiredDistrict={!defaultValues?.id}
+                            requiredTaluka={!defaultValues?.id}
                         />
                         <Input
                             name="address"
@@ -783,12 +766,6 @@ export default function OrderForm({
                             name="landmark_area"
                             label="Landmark / Area"
                             value={formData.landmark_area ?? ""}
-                            onChange={handleChangeEvent}
-                        />
-                        <Input
-                            name="district"
-                            label="District"
-                            value={formData.district ?? ""}
                             onChange={handleChangeEvent}
                         />
                 </FormGrid>

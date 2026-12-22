@@ -210,10 +210,10 @@ function LeadInfoCard({ lead }) {
             Address
           </div>
           <InfoTile label="Address" value={lead.address} />
-          {(lead.city_name || lead.state_name || lead.pin_code || lead.country) && (
+          {(lead.city_name || lead.taluka || lead.district || lead.state_name || lead.pin_code || lead.country) && (
             <InfoTile
-              label="City / State / PIN"
-              value={[lead.city_name, lead.state_name, lead.pin_code, lead.country]
+              label="Village / Taluka / District / State / PIN"
+              value={[lead.city_name, lead.taluka, lead.district, lead.state_name, lead.pin_code, lead.country]
                 .filter(Boolean)
                 .join(", ")}
             />

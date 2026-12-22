@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
-import mastersService from "@/services/mastersService";
+import mastersService, { uploadLocationHierarchy, downloadLocationHierarchySample } from "@/services/mastersService";
+
+// Masters that belong to the State → District → Taluka → Village → Pincode chain.
+const LOCATION_MODELS = new Set(["state.model", "district.model", "taluka.model", "city.model", "pincode.model"]);
+// Where a location row came from. Old values are kept (inactive) so old records still show them.
+const LOCATION_SOURCE_LABELS = { lgd: "Government", legacy: "Old value", manual: "Added here", merged: "Merged" };
 import PaginatedTable from "@/components/common/PaginatedTable";
 import PaginationControls from "@/components/common/PaginationControls";
 import MasterForm from "./components/MasterForm";
@@ -175,6 +180,8 @@ export default function MastersPage() {
 
     // Upload CSV state
     const [uploading, setUploading] = useState(false);
+    const [importingLocation, setImportingLocation] = useState(false);
+    const locationFileRef = useRef(null);
     const [exporting, setExporting] = useState(false);
     const fileInputRef = useRef(null);
 
@@ -386,12 +393,16 @@ export default function MastersPage() {
                         const col = {
                             field: field.name,
                             label:
+                                field.label ??
                                 MASTER_FIELD_LABEL_OVERRIDES[field.name] ??
                                 field.name.charAt(0).toUpperCase() + field.name.slice(1).replace(/_/g, ' '),
                             sortable: false,
                             render: (row) => {
                                 const value = row[field.name];
                                 if (value === null || value === undefined) return '';
+                                if (field.name === "source" && LOCATION_MODELS.has(master?.model_name)) {
+                                    return LOCATION_SOURCE_LABELS[value] || String(value);
+                                }
                                 if (
                                     field.name === "config_value" &&
                                     master?.model_name === PLATFORM_CONFIG_MODEL &&
@@ -889,6 +900,66 @@ export default function MastersPage() {
                                                 }
                                             }}
                                         />
+                                        {LOCATION_MODELS.has(master.model_name) && currentPerm.can_create ? (
+                                            <>
+                                                <ThemeButton
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={async () => {
+                                                        try {
+                                                            const blob = await downloadLocationHierarchySample();
+                                                            const url = window.URL.createObjectURL(new Blob([blob], { type: 'text/csv' }));
+                                                            const link = document.createElement('a');
+                                                            link.href = url;
+                                                            link.setAttribute('download', 'location-hierarchy-sample.csv');
+                                                            document.body.appendChild(link);
+                                                            link.click();
+                                                            link.remove();
+                                                            window.URL.revokeObjectURL(url);
+                                                        } catch (e) {
+                                                            toastError('Failed to download sample');
+                                                        }
+                                                    }}
+                                                >
+                                                    Location file sample
+                                                </ThemeButton>
+                                                <ThemeButton
+                                                    size="sm"
+                                                    variant="outline"
+                                                    title="Government village file: state, district, taluka, village and pincode with their codes. Loads all levels at once; importing the same file again adds nothing."
+                                                    onClick={() => locationFileRef.current?.click()}
+                                                    disabled={importingLocation}
+                                                    loading={importingLocation}
+                                                >
+                                                    {importingLocation ? 'Importing...' : 'Import location file'}
+                                                </ThemeButton>
+                                                <input
+                                                    ref={locationFileRef}
+                                                    type="file"
+                                                    accept=".csv,.gz"
+                                                    className="hidden"
+                                                    onChange={async (e) => {
+                                                        const file = e.target.files?.[0];
+                                                        if (!file) return;
+                                                        setImportingLocation(true);
+                                                        try {
+                                                            const res = await uploadLocationHierarchy(file);
+                                                            const r = res?.result ?? res ?? {};
+                                                            const n = (k) => r?.[k]?.created ?? 0;
+                                                            toastSuccess(
+                                                                `Location file imported. Rows read: ${r?.rows?.read ?? 0}. New — districts: ${n('districts')}, talukas: ${n('talukas')}, villages: ${n('villages')}, pincodes: ${n('pincodes')}.`
+                                                            );
+                                                            setTableKey((prev) => prev + 1);
+                                                        } catch (err) {
+                                                            toastError(err?.response?.data?.message || err?.message || 'Import failed');
+                                                        } finally {
+                                                            setImportingLocation(false);
+                                                            if (locationFileRef.current) locationFileRef.current.value = '';
+                                                        }
+                                                    }}
+                                                />
+                                            </>
+                                        ) : null}
                                         {currentPerm.can_create ? (
                                             <ThemeButton size="sm" onClick={handleOpenAddModal}>
                                                 + Add {master.name}

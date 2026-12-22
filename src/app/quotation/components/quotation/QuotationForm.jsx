@@ -25,7 +25,8 @@ import LoadingButton from "@/components/common/LoadingButton";
 import Alert from "@mui/material/Alert";
 import { toastError } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
-import AddressFields, { isIndiaCountry } from "@/components/common/AddressFields";
+import { isIndiaCountry } from "@/components/common/AddressFields";
+import LocationHierarchyFields from "@/components/common/LocationHierarchyFields";
 
 import { TECHNICAL_SECTIONS, DEFAULT_EXPANDED_ACCORDIONS, getProjectDrivenResetPatch } from "./quotationConfig";
 import { useQuotationState } from "./useQuotationState";
@@ -602,18 +603,12 @@ export default function QuotationForm({
                                 gap: COMPACT_FORM_SPACING,
                             }}
                         >
-                            <AddressFields
+                            <LocationHierarchyFields
                                 values={formData}
                                 onChange={handleAddressFieldChange}
                                 errors={errors}
-                                fieldNames={{
-                                    country: "country",
-                                    state_id: "state_id",
-                                    state: "state_text",
-                                    pincode: "pin_code",
-                                }}
-                                requiredState
-                                requiredPostal
+                                requiredDistrict={!defaultValues?.id}
+                                requiredTaluka={!defaultValues?.id}
                             />
                         </Box>
                     </Grid>
@@ -621,35 +616,7 @@ export default function QuotationForm({
                         <Input fullWidth label="Address" name="address" value={formData.address} onChange={handleChange} multiline rows={1} />
                     </Grid>
                     <Grid item size={{ xs: 12, md: 3 }}>
-                        <AutocompleteField
-                            name="city_id"
-                            label="City"
-                            asyncLoadOptions={(q) =>
-                                getReferenceOptionsSearch("city.model", {
-                                    q,
-                                    limit: 20,
-                                    ...(formData.state_id ? { state_id: formData.state_id } : {}),
-                                })
-                            }
-                            referenceModel="city.model"
-                            getOptionLabel={getOptionLabel}
-                            value={formData.city_id ? { id: formData.city_id } : null}
-                            onChange={(e, newValue) => handleChange({ target: { name: "city_id", value: newValue?.id ?? "" } })}
-                            placeholder="Type to search..."
-                            disabled={!formData.state_id}
-                            required={isIndiaCountry(formData.country)}
-                            error={!!errors.city_id}
-                            helperText={errors.city_id}
-                        />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
                         <Input fullWidth label="Landmark Area" name="landmark_area" value={formData.landmark_area} onChange={handleChange} />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth label="Taluka" name="taluka" value={formData.taluka} onChange={handleChange} required error={!!errors.taluka} helperText={errors.taluka} />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth label="District" name="district" value={formData.district} onChange={handleChange} />
                     </Grid>
                 </Grid>
 

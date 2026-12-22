@@ -202,10 +202,13 @@ export function useQuotationState({ user, defaultValues = {} }) {
     }, []);
 
     const validate = useCallback(() => {
-        const validationErrors = validateQuotation(formData);
+        const validationErrors = validateQuotation(formData, {
+            isNew: !defaultValues?.id,
+            initialValues: defaultValues,
+        });
         setErrors(validationErrors);
         return validationErrors;
-    }, [formData]);
+    }, [formData, defaultValues]);
 
     const buildPayload = useCallback(() => {
         const technicalRemarks = getInitialTechnicalRemarks(formData.technical_remarks);
