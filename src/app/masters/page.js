@@ -470,7 +470,7 @@ export default function MastersPage() {
                             View
                         </ThemeButton>
                     ) : null}
-                    {!row.deleted_at && canEditMaster ? (
+                    {(!row.deleted_at || LOCATION_MODELS.has(master?.model_name)) && canEditMaster ? (
                         <ThemeButton
                             size="sm"
                             variant="outline"

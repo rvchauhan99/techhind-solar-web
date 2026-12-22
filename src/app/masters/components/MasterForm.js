@@ -628,6 +628,11 @@ export default function MasterForm({
             if (formData[p] !== null && formData[p] !== undefined && formData[p] !== '') parentFilters[p] = formData[p];
           });
           const parentKey = Object.values(parentFilters).join('-');
+          // Strict hierarchy: stays disabled until every parent above it is picked.
+          const missingParent = (field.reference.filterBy || []).find((p) => parentFilters[p] === undefined);
+          const missingLabel = missingParent
+            ? (fields.find((f) => f.name === missingParent)?.label ?? missingParent.replace(/_id$/, '').replace(/^./, (c) => c.toUpperCase()))
+            : null;
           return (
             <AutocompleteField
               key={`${fieldName}-${parentKey}`}
@@ -638,11 +643,11 @@ export default function MasterForm({
               getOptionLabel={getOptionLabel}
               value={fieldValue !== null && fieldValue !== undefined && fieldValue !== '' ? { id: fieldValue } : null}
               onChange={(e, newValue) => handleChange({ target: { name: fieldName, value: newValue?.id ?? newValue?.value ?? '' } })}
-              disabled={fieldDisabled}
+              disabled={fieldDisabled || Boolean(missingParent)}
               required={isRequired && !viewMode && !isUniqueKeyLocked}
               error={hasError}
               helperText={autocompleteHelper}
-              placeholder="Type to search..."
+              placeholder={missingParent ? `Select ${missingLabel} first` : "Type to search..."}
             />
           );
         }

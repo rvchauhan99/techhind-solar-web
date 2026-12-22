@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AddressFields, { isIndiaCountry } from "@/components/common/AddressFields";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import Input from "@/components/common/Input";
-import { getReferenceOptionsSearch, getLocationPincodes, lookupPincode } from "@/services/mastersService";
+import { getReferenceOptionsSearch, getLocationPincodes } from "@/services/mastersService";
 
 /**
  * Address chain picked from masters: Country → State → District → Taluka → Village → Pincode.
@@ -12,9 +12,10 @@ import { getReferenceOptionsSearch, getLocationPincodes, lookupPincode } from "@
  * - "Village" is the existing City master (field city_id), so saved records keep working.
  * - Dropdowns offer only active masters (official government data where it is loaded). An old record's
  *   own values still show, even when they are inactive old values.
- * - Changing a level clears the levels below it. Picking a village fills the levels above it.
- * - Pincode: pick from the village's / taluka's pincodes, or type any 6-digit pincode. Typing a pincode
- *   first fills state / district (and taluka / village when there is only one).
+ * - Strict order: each level stays disabled until the level above it is picked
+ *   (State → District → Taluka → Village; Pincode after Taluka). Changing a level clears every level
+ *   below it, the pincode included.
+ * - Pincode: pick from the village's / taluka's pincodes, or type any 6-digit pincode.
  * - Outside India: District / Taluka are plain text, as before.
  * Emits onChange({ target: { name, value } }) for every field it sets (ids and the matching text).
  */
@@ -92,6 +93,7 @@ export default function LocationHierarchyFields({
           [names.taluka_id]: "",
           [names.taluka]: "",
           [names.village_id]: "",
+          [names.pincode]: "",
         });
       }
     }
@@ -99,82 +101,45 @@ export default function LocationHierarchyFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateId]);
 
-  // A pincode entered earlier is cleared when it does not belong to the newly picked district / taluka.
-  const dropPinIfOutside = async ({ district_id, taluka_id }) => {
-    const pin = String(pincode || "").trim();
-    if (!india || !PIN_RE.test(pin) || (!district_id && !taluka_id)) return;
-    try {
-      const info = await lookupPincode(pin);
-      if (!info?.found) return;
-      const talukaIds = (info.talukas || []).map((t) => String(t.id));
-      const districtIds = new Set((info.talukas || []).map((t) => String(t.district_id)).filter((x) => x !== "undefined"));
-      if (info.district_id) districtIds.add(String(info.district_id));
-      const outside = taluka_id
-        ? talukaIds.length > 0 && !talukaIds.includes(String(taluka_id))
-        : districtIds.size > 0 && !districtIds.has(String(district_id));
-      if (outside) emit(names.pincode, "");
-    } catch {
-      /* convenience only */
-    }
-  };
-
   const onDistrict = (opt) => {
-    if (opt?.id) dropPinIfOutside({ district_id: opt.id });
+    if (String(opt?.id ?? "") === String(districtId)) return;
     emitMany({
       [names.district_id]: opt?.id ?? "",
       [names.district]: opt?.name ?? "",
       [names.taluka_id]: "",
       [names.taluka]: "",
       [names.village_id]: "",
+      [names.pincode]: "",
     });
   };
   const onTaluka = (opt) => {
-    if (opt?.id) dropPinIfOutside({ taluka_id: opt.id });
-    const patch = {
+    if (String(opt?.id ?? "") === String(talukaId)) return;
+    emitMany({
       [names.taluka_id]: opt?.id ?? "",
       [names.taluka]: opt?.name ?? "",
       [names.village_id]: "",
-    };
-    if (opt?.district_id && !districtId) patch[names.district_id] = opt.district_id;
-    emitMany(patch);
+      [names.pincode]: "",
+    });
   };
   const onVillage = (opt) => {
     const patch = { [names.village_id]: opt?.id ?? "" };
-    if (opt?.taluka_id && String(opt.taluka_id) !== String(talukaId)) {
-      patch[names.taluka_id] = opt.taluka_id;
-      patch[names.taluka] = "";
-    }
-    if (opt?.district_id && String(opt.district_id) !== String(districtId)) {
-      patch[names.district_id] = opt.district_id;
-      patch[names.district] = "";
-    }
     const pins = Array.isArray(opt?.pincodes) ? opt.pincodes : [];
     if (pins.length === 1) patch[names.pincode] = pins[0];
     emitMany(patch);
   };
 
-  // ── loaders (children filtered by parent) ──
+  // ── loaders: each level lists only the rows of the level picked above it ──
   const loadDistricts = useMemo(
     () => (q) => (stateId ? getReferenceOptionsSearch("district.model", { q, limit: 50, state_id: stateId }) : Promise.resolve([])),
     [stateId]
   );
   const loadTalukas = useMemo(
-    () => (q) =>
-      districtId
-        ? getReferenceOptionsSearch("taluka.model", { q, limit: 100, district_id: districtId })
-        : stateId
-          ? getReferenceOptionsSearch("taluka.model", { q, limit: 30, state_id: stateId })
-          : Promise.resolve([]),
-    [stateId, districtId]
+    () => (q) => (districtId ? getReferenceOptionsSearch("taluka.model", { q, limit: 100, district_id: districtId }) : Promise.resolve([])),
+    [districtId]
   );
   const loadVillages = useMemo(
-    () => (q) => {
-      if (talukaId) return getReferenceOptionsSearch("city.model", { q, limit: 100, taluka_id: talukaId });
-      if (districtId) return getReferenceOptionsSearch("city.model", { q, limit: 50, district_id: districtId });
-      if (stateId && q) return getReferenceOptionsSearch("city.model", { q, limit: 30, state_id: stateId });
-      return Promise.resolve([]);
-    },
-    [stateId, districtId, talukaId]
+    () => (q) => (talukaId ? getReferenceOptionsSearch("city.model", { q, limit: 100, taluka_id: talukaId }) : Promise.resolve([])),
+    [talukaId]
   );
 
   // ── pincode suggestions for the picked village / taluka ──
@@ -186,7 +151,7 @@ export default function LocationHierarchyFields({
       return undefined;
     }
     getLocationPincodes(villageId ? { city_id: villageId } : { taluka_id: talukaId, limit: 30 })
-      .then((rows) => alive && setPinOptions(rows.map((r) => r.pincode)))
+      .then((rows) => alive && setPinOptions([...new Set(rows.map((r) => r.pincode))]))
       .catch(() => alive && setPinOptions([]));
     return () => {
       alive = false;
@@ -199,42 +164,7 @@ export default function LocationHierarchyFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [villageId, pinOptions]);
 
-  // Pincode typed first → fill the levels above it.
-  const [pinNote, setPinNote] = useState("");
-  const onPincodeBlur = async () => {
-    const pin = String(pincode || "").trim();
-    setPinNote("");
-    if (!india || !PIN_RE.test(pin) || (districtId && talukaId)) return;
-    try {
-      const info = await lookupPincode(pin);
-      if (!info?.found) return;
-      const patch = {};
-      if (!stateId && info.state_id) {
-        patch[names.state_id] = info.state_id;
-        patch[names.state] = info.state_name || "";
-        prevState.current = info.state_id; // filled from the pincode: do not clear the levels below
-      }
-      if (stateId && info.state_id && String(info.state_id) !== String(stateId)) {
-        setPinNote("This pincode belongs to another state");
-        return;
-      }
-      if (!districtId && info.district_id) {
-        patch[names.district_id] = info.district_id;
-        patch[names.district] = info.district_name || "";
-      }
-      if (!talukaId && info.talukas?.length === 1) {
-        patch[names.taluka_id] = info.talukas[0].id;
-        patch[names.taluka] = info.talukas[0].name || "";
-      }
-      if (!villageId && info.villages?.length === 1) patch[names.village_id] = info.villages[0].id;
-      emitMany(patch);
-      if (!patch[names.taluka_id] && !talukaId && info.talukas?.length > 1) {
-        setPinNote(`Pick the taluka: ${info.talukas.map((t) => t.name).join(", ")}`);
-      }
-    } catch {
-      /* lookup is a convenience only */
-    }
-  };
+  const pinLocked = india && !talukaId;
 
   const optLabel = (o) => o?.label ?? o?.name ?? "";
 
@@ -277,7 +207,7 @@ export default function LocationHierarchyFields({
             value={talukaId ? { id: talukaId } : null}
             onChange={(_e, opt) => onTaluka(opt)}
             placeholder={districtId ? "Type to search..." : "Select district first"}
-            disabled={disabled || !stateId}
+            disabled={disabled || !districtId}
             required={requiredTaluka}
             error={!!errors[names.taluka_id]}
             helperText={errors[names.taluka_id] || (!talukaId && values[names.taluka] ? `Saved as: ${values[names.taluka]}` : undefined)}
@@ -292,7 +222,7 @@ export default function LocationHierarchyFields({
             value={villageId ? { id: villageId } : null}
             onChange={(_e, opt) => onVillage(opt)}
             placeholder={talukaId ? "Type to search..." : "Select taluka first"}
-            disabled={disabled || !stateId}
+            disabled={disabled || !talukaId}
             error={!!errors[names.village_id]}
             helperText={errors[names.village_id]}
           />
@@ -310,16 +240,14 @@ export default function LocationHierarchyFields({
           label={india ? "Pincode" : "Postal Code"}
           value={pincode || ""}
           onChange={(e) => emit(names.pincode, india ? String(e.target.value || "").replace(/\D/g, "").slice(0, 6) : e.target.value)}
-          onBlur={onPincodeBlur}
           required={requiredPincode}
-          disabled={disabled}
+          disabled={disabled || pinLocked}
           error={!!errors[names.pincode]}
           helperText={errors[names.pincode] || undefined}
-          placeholder={india ? "6-digit pincode" : ""}
+          placeholder={pinLocked ? "Select taluka first" : india ? "6-digit pincode" : ""}
           inputProps={india ? { inputMode: "numeric", maxLength: 6 } : undefined}
         />
-        {pinNote && !errors[names.pincode] && <p className="mt-1 text-xs text-muted-foreground">{pinNote}</p>}
-        {india && pinOptions.length > 0 && !disabled && (
+        {india && pinOptions.length > 0 && !disabled && !pinLocked && (
           <div className="mt-1 flex flex-wrap gap-1">
             {pinOptions.slice(0, 12).map((p) => (
               <button
