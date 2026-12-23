@@ -13,19 +13,16 @@ import {
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
 import PrintIcon from "@mui/icons-material/Print";
 import moment from "moment";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import ChallanDetailsDrawer from "@/components/common/ChallanDetailsDrawer";
 import challanService from "@/services/challanService";
-import { toastSuccess, toastError } from "@/utils/toast";
 import { printChallanById } from "@/utils/challanPrintUtils";
 
 export default function PreviousChallans({ orderId, onEdit }) {
     const [menuAnchor, setMenuAnchor] = useState(null);
     const [menuChallanId, setMenuChallanId] = useState(null);
-    const [reloadTrigger, setReloadTrigger] = useState(0);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [selectedChallanId, setSelectedChallanId] = useState(null);
     const [printingId, setPrintingId] = useState(null);
@@ -70,20 +67,6 @@ export default function PreviousChallans({ orderId, onEdit }) {
             setPrintingId(null);
             handleMenuClose();
         }
-    };
-
-    const handleDelete = async () => {
-        if (confirm("Are you sure you want to delete this challan?")) {
-            try {
-                await challanService.deleteChallan(menuChallanId);
-                setReloadTrigger(prev => prev + 1);
-                toastSuccess("Challan deleted successfully");
-            } catch (err) {
-                console.error("Failed to delete challan:", err);
-                toastError(err?.response?.data?.message || "Failed to delete challan");
-            }
-        }
-        handleMenuClose();
     };
 
     const fetchChallans = useCallback(async (params) => {
@@ -162,7 +145,6 @@ export default function PreviousChallans({ orderId, onEdit }) {
                 fetcher={fetchChallans}
                 initialPage={1}
                 initialLimit={10}
-                key={reloadTrigger}
                 height="calc(100vh - 340px)"
             />
 
@@ -188,12 +170,6 @@ export default function PreviousChallans({ orderId, onEdit }) {
                         <PrintIcon fontSize="small" />
                     </ListItemIcon>
                     <ListItemText>Print</ListItemText>
-                </MenuItem>
-                <MenuItem onClick={handleDelete}>
-                    <ListItemIcon>
-                        <DeleteIcon fontSize="small" />
-                    </ListItemIcon>
-                    <ListItemText>Delete</ListItemText>
                 </MenuItem>
             </Menu>
 

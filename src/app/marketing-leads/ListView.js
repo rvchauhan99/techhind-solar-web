@@ -313,7 +313,7 @@ export default function ListView({ filterParams, reloadKey = 0 }) {
       },
       {
         field: "city_name",
-        label: "City",
+        label: "Village",
         render: (row) => row.city_name || "-",
       },
       {

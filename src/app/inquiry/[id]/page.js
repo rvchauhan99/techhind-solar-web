@@ -624,7 +624,7 @@ function InquiryDetailsContent() {
                                     Location
                                 </Typography>
                                 <Typography variant="body2">
-                                    {[inquiry.city_name, inquiry.state_name]
+                                    {[inquiry.city_name, inquiry.taluka, inquiry.district, inquiry.state_name, inquiry.pin_code]
                                         .filter(Boolean)
                                         .join(" | ") || "-"}
                                 </Typography>

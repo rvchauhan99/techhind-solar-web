@@ -574,7 +574,7 @@ export default function ListView({
       },
       {
         field: "city_name",
-        label: "City",
+        label: "Village",
         filterType: "text",
         filterKey: "city_name",
         defaultFilterOperator: "contains",

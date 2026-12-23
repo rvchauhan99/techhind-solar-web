@@ -70,4 +70,13 @@ export function getCurrentPosition(options = {}) {
   })
 }
 
+/** Straight-line distance in km between two { lat, lng } points. */
+export function distanceKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+
 export const GEOLOCATION_ERROR_MESSAGE = LOCATION_ERROR_MESSAGE
