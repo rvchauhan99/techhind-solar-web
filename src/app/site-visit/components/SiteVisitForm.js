@@ -19,18 +19,16 @@ import {
 import Input from "@/components/common/Input";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import DateField from "@/components/common/DateField";
-import MyLocationIcon from "@mui/icons-material/MyLocation";
 import { Button as ActionButton } from "@/components/ui/button";
 import LoadingButton from "@/components/common/LoadingButton";
 import siteVisitService from "@/services/siteVisitService";
 import userService from "@/services/userMasterService";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
-import {
-  GEOLOCATION_ERROR_MESSAGE,
-  getCurrentPosition,
-  isValidLatitude,
-  isValidLongitude,
-} from "@/utils/geolocation";
+import SiteLocationField, {
+  EMPTY_SITE_LOCATION,
+  siteLocationPayload,
+  validateSiteLocation,
+} from "@/components/site-visit/SiteLocationField";
 import {
   formatInquiryOptionLabel,
   loadInquiryById,
@@ -68,8 +66,6 @@ export default function SiteVisitForm({
     visit_status: "Visited",
     remarks: "",
     next_reminder_date: "",
-    site_latitude: "0",
-    site_longitude: "0",
     has_shadow_casting_object: null,
     shadow_reduce_suggestion: "",
     height_of_parapet: "",
@@ -103,8 +99,7 @@ export default function SiteVisitForm({
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [errors, setErrors] = useState({});
-  const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState("");
+  const [siteLocation, setSiteLocation] = useState(EMPTY_SITE_LOCATION);
   const [openVisitWarning, setOpenVisitWarning] = useState(null);
   const [checkingOpenVisit, setCheckingOpenVisit] = useState(false);
 
@@ -128,8 +123,6 @@ export default function SiteVisitForm({
         visit_status: visitStatus,
         remarks: defaultValues.remarks ?? "",
         next_reminder_date: defaultValues.next_reminder_date ?? "",
-        site_latitude: defaultValues.site_latitude ?? "0",
-        site_longitude: defaultValues.site_longitude ?? "0",
         has_shadow_casting_object: defaultValues.has_shadow_casting_object,
         shadow_reduce_suggestion: defaultValues.shadow_reduce_suggestion ?? "",
         height_of_parapet: defaultValues.height_of_parapet ?? "",
@@ -259,6 +252,8 @@ export default function SiteVisitForm({
 
   const handleInquiryChange = (e, newValue) => {
     setSelectedInquiry(newValue || null);
+    // A point picked for another customer must not stay; live GPS is where the user is, so it does.
+    setSiteLocation((prev) => (prev.isOnSite ? prev : { ...prev, point: null, unknown: false }));
     handleChange({ target: { name: "inquiry_id", value: newValue?.id ?? "" } });
   };
 
@@ -294,39 +289,9 @@ export default function SiteVisitForm({
     clearFileFieldError("other_images_videos");
   };
 
-  const handleLocateMe = async () => {
-    setLocationError("");
-    setLocating(true);
-    try {
-      const { latitude, longitude } = await getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      });
-
-      if (!isValidLatitude(latitude) || !isValidLongitude(longitude)) {
-        setLocationError(GEOLOCATION_ERROR_MESSAGE);
-        return;
-      }
-
-      const lat = Number(latitude).toFixed(6);
-      const lng = Number(longitude).toFixed(6);
-      setFormData((prev) => ({
-        ...prev,
-        site_latitude: lat,
-        site_longitude: lng,
-      }));
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next.site_latitude;
-        delete next.site_longitude;
-        return next;
-      });
-    } catch (err) {
-      setLocationError(err?.message || GEOLOCATION_ERROR_MESSAGE);
-    } finally {
-      setLocating(false);
-    }
+  const handleSiteLocationChange = (update) => {
+    setSiteLocation(update);
+    clearFileFieldError("site_location");
   };
 
   const handleSubmit = (e) => {
@@ -394,16 +359,8 @@ export default function SiteVisitForm({
         validationErrors.visit_photo = "Visit photo is required";
       }
 
-      const latRaw = formData.site_latitude;
-      const lngRaw = formData.site_longitude;
-      const latProvided = latRaw !== "" && latRaw != null;
-      const lngProvided = lngRaw !== "" && lngRaw != null;
-      if (latProvided && !isValidLatitude(latRaw)) {
-        validationErrors.site_latitude = "Latitude must be between -90 and 90";
-      }
-      if (lngProvided && !isValidLongitude(lngRaw)) {
-        validationErrors.site_longitude = "Longitude must be between -180 and 180";
-      }
+      const locationError = validateSiteLocation(siteLocation);
+      if (locationError) validationErrors.site_location = locationError;
     }
 
     if (Object.keys(validationErrors).length > 0) {
@@ -447,7 +404,7 @@ export default function SiteVisitForm({
       onSubmit(cancelledData, {});
     } else {
       // For Visited status, send all form data
-      onSubmit(formData, files);
+      onSubmit({ ...formData, ...siteLocationPayload(siteLocation) }, files);
     }
   };
 
@@ -754,62 +711,14 @@ export default function SiteVisitForm({
         {/* Regular Fields - Only show when Visited is selected */}
         {formData.visit_status === "Visited" && (
           <>
-            {/* Site Latitude + Locate Me (GPS-only; manual entry disabled) */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Input
-                    fullWidth
-                    name="site_latitude"
-                    label="Site Latitude"
-                    type="number"
-                    value={formData.site_latitude}
-                    disabled
-                    error={!!errors.site_latitude}
-                    helperText={errors.site_latitude}
-                    sx={{ "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } }}
-                  />
-                </Box>
-                <Box sx={{ pt: "22px", flexShrink: 0 }}>
-                  <ActionButton
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    loading={locating}
-                    disabled={locating}
-                    aria-label="Locate Me"
-                    startIcon={!locating ? <MyLocationIcon fontSize="small" /> : undefined}
-                    onClick={handleLocateMe}
-                    className="shrink-0 whitespace-nowrap"
-                  >
-                    {locating ? "Detecting location…" : "Locate Me"}
-                  </ActionButton>
-                </Box>
-              </Box>
-            </Grid>
-
-            {/* Site Longitude (GPS-only; manual entry disabled) */}
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Input
-                fullWidth
-                name="site_longitude"
-                label="Site Longitude"
-                type="number"
-                value={formData.site_longitude}
-                disabled
-                error={!!errors.site_longitude}
-                helperText={errors.site_longitude}
-                sx={{ "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } }}
+            <Grid size={12}>
+              <SiteLocationField
+                inquiryId={formData.inquiry_id}
+                value={siteLocation}
+                onChange={handleSiteLocationChange}
+                error={errors.site_location}
               />
             </Grid>
-
-            {locationError ? (
-              <Grid size={{ xs: 12 }}>
-                <Alert severity="error" onClose={() => setLocationError("")} sx={{ py: 0.5 }}>
-                  {locationError}
-                </Alert>
-              </Grid>
-            ) : null}
 
             {/* Height of Parapet */}
             <Grid size={{ xs: 12, md: 4 }}>

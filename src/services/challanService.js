@@ -12,9 +12,6 @@ export const createChallan = (payload) =>
 export const updateChallan = (id, payload) =>
     apiClient.put(`/challan/${id}`, payload).then((r) => r.data);
 
-export const deleteChallan = (id) =>
-    apiClient.delete(`/challan/${id}`).then((r) => r.data);
-
 export const reverseChallan = (id, payload = {}) =>
     apiClient.post(`/challan/${id}/reverse`, payload).then((r) => r.data);
 
@@ -62,7 +59,6 @@ export default {
     getChallanById,
     createChallan,
     updateChallan,
-    deleteChallan,
     reverseChallan,
     partialReturnChallan,
     getNextChallanNumber,

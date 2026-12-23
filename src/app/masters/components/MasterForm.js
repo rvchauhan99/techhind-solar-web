@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
+import { buildTermsTypeOptions, isMultiRowTermsType } from "@/constants/termsAndConditions";
 import CountrySelect, { DEFAULT_COUNTRY } from "@/components/common/CountrySelect";
 
 const REASON_TYPE_OPTIONS = [
@@ -111,7 +112,8 @@ export default function MasterForm({
   modelName = null,
   onCancel = null,
   viewMode = false, // If true, all inputs are disabled
-  requiredFields = [] // Array of field names that are required
+  requiredFields = [], // Array of field names that are required
+  termsTypeOptions = null, // Terms & Conditions master only: choices for "type"
 }) {
   // Initialize form data based on fields
   const getInitialFormData = () => {
@@ -535,6 +537,43 @@ export default function MasterForm({
           loading={approverUsersLoading}
         />
       );
+    }
+
+    if (modelName === "termsAndConditions.model" && fieldName === "type") {
+      const typeOptions = termsTypeOptions || buildTermsTypeOptions([fieldValue]);
+      return withIdentityLockHint(
+        fieldName,
+        isUniqueKeyLocked,
+        hasError,
+        <AutocompleteField
+          key={fieldName}
+          name={fieldName}
+          label={displayLabel}
+          options={typeOptions}
+          getOptionLabel={(o) => o?.label ?? o?.value ?? ""}
+          value={typeOptions.find((o) => o.value === fieldValue) || null}
+          onChange={(e, newValue) => {
+            const nextType = newValue?.value ?? "";
+            handleChange({ target: { name: fieldName, value: nextType } });
+            if (isMultiRowTermsType(nextType)) {
+              handleChange({ target: { name: "is_default", type: "checkbox", checked: false } });
+            }
+          }}
+          disabled={fieldDisabled}
+          required={isRequired && !viewMode && !isUniqueKeyLocked}
+          error={hasError}
+          helperText={autocompleteHelper}
+          placeholder="Select type..."
+        />
+      );
+    }
+
+    if (
+      modelName === "termsAndConditions.model" &&
+      fieldName === "is_default" &&
+      isMultiRowTermsType(formData.type)
+    ) {
+      return null;
     }
 
     if (isUserIdAllowlistConfig && fieldName === "value_type") {

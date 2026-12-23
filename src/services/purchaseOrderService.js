@@ -41,6 +41,12 @@ export const createPurchaseOrder = (payload, files = []) => {
 export const getPurchaseOrderById = (id) =>
   apiClient.get(`/purchase-orders/${id}`).then((r) => r.data);
 
+/** Terms & Conditions a new or draft PO will print for the chosen Bill To company. */
+export const getPurchaseOrderPdfTerms = (billToId) =>
+  apiClient
+    .get("/purchase-orders/pdf-terms", { params: billToId ? { bill_to_id: billToId } : {} })
+    .then((r) => r.data);
+
 export const getPurchaseOrderPdf = (id) =>
   apiClient
     .get(`/purchase-orders/${id}/pdf`, { responseType: "blob" })
@@ -102,6 +108,7 @@ export default {
   createPurchaseOrder,
   getPurchaseOrderById,
   getPurchaseOrderPdf,
+  getPurchaseOrderPdfTerms,
   updatePurchaseOrder,
   deletePurchaseOrder,
   approvePurchaseOrder,

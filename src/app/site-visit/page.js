@@ -524,6 +524,13 @@ export default function SiteVisitPage() {
     return { q: undefined, ...obj };
   }, [filters, isPendingView]);
 
+  // Stable object: a new one on each render makes the form start over and lose what was typed.
+  const formDefaults = useMemo(() => {
+    if (formModalMode === FORM_MODE_COMPLETE) return mapRowToCompleteDefaults(selectedRow);
+    if (formModalMode === FORM_MODE_EDIT) return mapRowToFormDefaults(selectedRow);
+    return isPendingView ? { visit_status: "Pending" } : null;
+  }, [formModalMode, selectedRow, isPendingView]);
+
   const handleSubmit = async (formData, files) => {
     setLoading(true);
     setServerError(null);
@@ -647,15 +654,7 @@ export default function SiteVisitPage() {
             <div className="flex-1 min-h-0 overflow-y-auto pr-1 pt-2">
               <SiteVisitForm
                 key={`${formModalMode}-${selectedRow?.site_visit_id || "new"}`}
-                defaultValues={
-                  formModalMode === FORM_MODE_COMPLETE
-                    ? mapRowToCompleteDefaults(selectedRow)
-                    : formModalMode === FORM_MODE_EDIT
-                      ? mapRowToFormDefaults(selectedRow)
-                      : isPendingView
-                        ? { visit_status: "Pending" }
-                        : null
-                }
+                defaultValues={formDefaults}
                 allowedVisitStatuses={
                   formModalMode === FORM_MODE_EDIT
                     ? EDIT_VISIT_STATUSES

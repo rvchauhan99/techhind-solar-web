@@ -862,7 +862,7 @@ export default function QuotationDetail() {
                                 ) : null}
                                 {customerCity ? (
                                     <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
-                                        <Box component="span" sx={{ fontWeight: 600 }}>City:</Box>{" "}
+                                        <Box component="span" sx={{ fontWeight: 600 }}>Village:</Box>{" "}
                                         {customerCity}
                                     </Typography>
                                 ) : null}

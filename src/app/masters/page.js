@@ -37,6 +37,7 @@ import { useListingQueryState } from "@/hooks/useListingQueryState";
 import { toastSuccess, toastError } from "@/utils/toast";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
+import { buildTermsTypeOptions, termsTypeLabel } from "@/constants/termsAndConditions";
 const VISIBILITY_OPTIONS = [
     { value: "active", label: "Yes" },
     { value: "inactive", label: "No" },
@@ -164,6 +165,7 @@ export default function MastersPage() {
     const [master, setMaster] = useState({});
     const [fields, setFields] = useState([]);
     const [loadingFields, setLoadingFields] = useState(false);
+    const [termsTypeOptions, setTermsTypeOptions] = useState(() => buildTermsTypeOptions());
     const [showAddModal, setShowAddModal] = useState(false);
     const [showViewModal, setShowViewModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
@@ -297,6 +299,11 @@ export default function MastersPage() {
                             : result.fields;
                     setFields(nextFields);
                 }
+                if (selectedMaster.model_name === TERMS_CONDITIONS_MODEL) {
+                    const all = await mastersService.getList(TERMS_CONDITIONS_MODEL, { page: 1, limit: 500, visibility: "all" });
+                    const rows = (all.result || all).data || [];
+                    setTermsTypeOptions(buildTermsTypeOptions(rows.map((r) => r.type)));
+                }
             } catch (error) {
                 console.error('Error fetching fields:', error);
                 setFields([]);
@@ -400,6 +407,9 @@ export default function MastersPage() {
                             render: (row) => {
                                 const value = row[field.name];
                                 if (value === null || value === undefined) return '';
+                                if (field.name === "type" && master?.model_name === TERMS_CONDITIONS_MODEL) {
+                                    return termsTypeLabel(value);
+                                }
                                 if (field.name === "source" && LOCATION_MODELS.has(master?.model_name)) {
                                     return LOCATION_SOURCE_LABELS[value] || String(value);
                                 }
@@ -427,7 +437,11 @@ export default function MastersPage() {
                                 return String(value);
                             }
                         };
-                        if (type === 'BOOLEAN') {
+                        if (field.name === "type" && master?.model_name === TERMS_CONDITIONS_MODEL) {
+                            col.filterType = 'select';
+                            col.filterKey = field.name;
+                            col.filterOptions = termsTypeOptions;
+                        } else if (type === 'BOOLEAN') {
                             col.filterType = 'select';
                             col.filterKey = field.name;
                             col.filterOptions = BOOLEAN_OPTIONS;
@@ -509,7 +523,7 @@ export default function MastersPage() {
         });
 
         return cols;
-    }, [fields, master, currentPerm, canEditMaster]);
+    }, [fields, master, currentPerm, canEditMaster, termsTypeOptions]);
 
     // Fetcher function for PaginatedTable
     const fetcher = useMemo(() => {
@@ -1034,6 +1048,7 @@ export default function MastersPage() {
                             modelName={master.model_name}
                             onCancel={handleCloseAddModal}
                             requiredFields={requiredFields}
+                            termsTypeOptions={termsTypeOptions}
                         />
                     </div>
                 </DialogContent>
@@ -1063,6 +1078,7 @@ export default function MastersPage() {
                                 onCancel={handleCloseViewModal}
                                 viewMode={true}
                                 requiredFields={requiredFields}
+                                termsTypeOptions={termsTypeOptions}
                             />
                         )}
                     </div>
@@ -1093,6 +1109,7 @@ export default function MastersPage() {
                                 onCancel={handleCloseEditModal}
                                 viewMode={false}
                                 requiredFields={requiredFields}
+                                termsTypeOptions={termsTypeOptions}
                             />
                         )}
                     </div>
