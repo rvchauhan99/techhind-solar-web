@@ -21,10 +21,17 @@ import HtmlTemplateField from "@/components/common/HtmlTemplateField";
 import StatusBadge from "@/components/common/StatusBadge";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
+import { employeeLogin } from "@/utils/employeeLogin";
 import * as hrmsService from "@/services/hrmsService";
 import { listAllBranches } from "@/services/companyService";
 import AttendanceCalendar from "@/app/hrms/attendance/components/AttendanceCalendar";
 import { usePageHeader } from "@/components/layout/nav/NavContext";
+import { monthLabel, rupees } from "@/app/hrms/components/salary/salaryFields";
+import SalaryTab from "./SalaryTab";
+
+/** 2026-08-31 (or a timestamp) as 31/08/2026. */
+const showDate = (value) => (value ? String(value).slice(0, 10).split("-").reverse().join("/") : "");
+const showMoney = (value) => (Number(value) > 0 ? rupees(value) : "");
 
 function initials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
@@ -65,7 +72,7 @@ export default function HrmsEmployeeDetailPage() {
 
   const [emp, setEmp] = useState(null);
   // Employee name as breadcrumb (the profile card below stays as record data).
-  usePageHeader({ crumb: emp ? emp.user?.name || emp.emp_code : undefined, backHref: "/hrms/employees", backLabel: "Employees" });
+  usePageHeader({ crumb: emp ? employeeLogin(emp).name || emp.emp_code : undefined, backHref: "/hrms/employees", backLabel: "Employees" });
   const [loading, setLoading] = useState(true);
   const [branches, setBranches] = useState([]);
   const [quotas, setQuotas] = useState([]);
@@ -356,7 +363,7 @@ export default function HrmsEmployeeDetailPage() {
   }
   if (!emp) return null;
 
-  const u = emp.user || {};
+  const u = employeeLogin(emp);
   const isActive = emp.status === "active";
   const isPending = emp.status === "pending";
 
@@ -398,7 +405,7 @@ export default function HrmsEmployeeDetailPage() {
                       email: u.email || "",
                       mobile_number: u.mobile_number || "",
                       role_id: u.role_id ? String(u.role_id) : "",
-                      branch_ids: [],
+                      branch_ids: u.branch_ids || [],
                     });
                     setActivateOpen(true);
                   }}
@@ -415,11 +422,11 @@ export default function HrmsEmployeeDetailPage() {
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <QuickStat label="Joined" value={emp.joining_date} />
+            <QuickStat label="Joined" value={showDate(emp.joining_date)} />
             <QuickStat label="Department" value={emp.department?.title} />
             <QuickStat label="Designation" value={emp.designation?.title} />
             <QuickStat label="Reports to" value={emp.managerEmployee?.user?.name} />
-            <QuickStat label="Gross / month" value={emp.current_gross_salary} />
+            <QuickStat label="Gross / month" value={showMoney(emp.current_gross_salary)} />
           </div>
         </div>
 
@@ -440,11 +447,13 @@ export default function HrmsEmployeeDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Emp Code" value={emp.emp_code} />
                   <Field label="Type" value={emp.employee_type === 2 ? "Intern" : "Full-time"} />
-                  <Field label="Joining Date" value={emp.joining_date} />
+                  <Field label="Joining Date" value={showDate(emp.joining_date)} />
+                  <Field label="Designation Date" value={showDate(emp.designation_date)} />
                   <Field label="Probation (months)" value={emp.probation_months} />
-                  <Field label="Resignation Date" value={emp.resignation_date} />
-                  <Field label="Gross Salary" value={emp.current_gross_salary} />
-                  <Field label="Salary Effective" value={emp.salary_effective_month} />
+                  <Field label="Probation End Date" value={showDate(emp.probation_end_date)} />
+                  <Field label="Resignation Date" value={showDate(emp.resignation_date)} />
+                  <Field label="Gross Salary" value={showMoney(emp.current_gross_salary)} />
+                  <Field label="Salary Effective" value={monthLabel(emp.salary_effective_month)} />
                   <Field label="Reports To" value={emp.managerEmployee?.user?.name} />
                 </div>
               </Card>
@@ -457,8 +466,8 @@ export default function HrmsEmployeeDetailPage() {
                   <Field label="Personal Mobile" value={emp.personal_mobile} />
                   <Field label="Gender" value={emp.gender} />
                   <Field label="Blood Group" value={u.blood_group} />
-                  <Field label="DOB" value={u.brith_date} />
-                  <Field label="Address" value={u.address} />
+                  <Field label="DOB" value={showDate(u.brith_date)} />
+                  <Field label="Address" value={u.address || emp.address} />
                 </div>
               </Card>
               <Card className="p-4 space-y-3">
@@ -466,11 +475,10 @@ export default function HrmsEmployeeDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="UAN" value={emp.uan_no} />
                   <Field label="PF No" value={emp.pf_no} />
-                  <Field label="ESIC" value={emp.esic} />
-                  <Field label="Employee ESIC" value={emp.employee_esic} />
+                  <Field label="ESIC No" value={emp.employee_esic} />
                   <Field label="Aadhar" value={emp.aadhar_no} />
                   <Field label="PAN" value={emp.pan_no} />
-                  <Field label="SC Applicable" value={emp.sc_applicable ? "Yes" : "No"} />
+                  <Field label="PF applies" value={emp.sc_applicable ? "Yes" : "No"} />
                   <Field label="Rules Exemption" value={emp.rules_exemption ? "Yes" : "No"} />
                 </div>
               </Card>
@@ -551,17 +559,7 @@ export default function HrmsEmployeeDetailPage() {
           </TabsContent>
 
           <TabsContent value="annexure">
-            <Card className="p-4 flex items-center justify-between">
-              <div>
-                <div className="text-sm font-semibold">Salary Annexure (CTC)</div>
-                <div className="text-xs text-muted-foreground">
-                  Current gross: {emp.current_gross_salary || "—"} · Effective {emp.salary_effective_month || "—"}
-                </div>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => router.push(`/hrms/employees/${id}/annexure`)}>
-                <IconExternalLink className="h-4 w-4" /> Open Annexure
-              </Button>
-            </Card>
+            <SalaryTab employee={emp} />
           </TabsContent>
 
           <TabsContent value="attendance">

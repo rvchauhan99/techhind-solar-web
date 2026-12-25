@@ -1108,10 +1108,15 @@ export default function HrmsCandidateEditPage() {
                 </FormField>
                 <FormField>
                   <Input
-                    label="Offer salary"
+                    label="Offered gross salary / month"
+                    type="number"
+                    min="0"
                     value={form.salary}
                     onChange={(e) => setField("salary", e.target.value)}
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Becomes the salary and annexure when the candidate joins
+                  </p>
                 </FormField>
                 <FormField>
                   <Select

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import FormContainer, { FormActions } from "@/components/common/FormContainer";
@@ -33,11 +33,15 @@ import {
   getReferenceOptionById,
 } from "@/services/mastersService";
 import { unwrap } from "@/lib/apiUnwrap";
+import { formatToUpperCase } from "@/utils/validators";
+import EmployeeSalarySection from "./EmployeeSalarySection";
+import { applyChange, internshipEnd, isAuto, IFSC_PATTERN, WARNINGS } from "./employeeFormAuto";
 
 const SECTION_NAV = [
   { id: "emp-identity", label: "Identity & login" },
   { id: "emp-org", label: "Organisation" },
   { id: "emp-employment", label: "Employment" },
+  { id: "emp-salary", label: "Salary" },
   { id: "emp-personal", label: "Personal" },
   { id: "emp-location", label: "Location" },
   { id: "emp-statutory", label: "Statutory" },
@@ -52,12 +56,25 @@ const EMPTY = {
   joining_date: "", designation_date: "", probation_months: "", probation_end_date: "", resignation_date: "",
   current_gross_salary: "", salary_effective_month: "", gender: "", personal_email: "", personal_mobile: "",
   brith_date: "", blood_group: "", address: "", state_id: "", city_id: "", profile_image: "", notes: "", college_name: "", college_course: "",
-  intern_duration: "", stipend: "", uan_no: "", pf_no: "", esic: "", employee_esic: "", sc_applicable: false,
+  intern_duration: "", stipend: "", uan_no: "", pf_no: "", employee_esic: "", sc_applicable: false,
   aadhar_no: "", name_as_per_aadhar: "", pan_no: "", bank_name: "", ac_holder_name: "", ac_number: "",
   ifsc_code: "", branch_name: "", rules_exemption: false, emergency_name: "", emergency_mobile: "", emergency_relation: "",
 };
 
 const toNum = (v) => (v === "" || v == null ? null : Number(v));
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const displayDate = (key) => key.split("-").reverse().join("/");
+
+/** Small line under a field: how it was filled, or a format warning. */
+function Hint({ children, warning = false }) {
+  if (!children) return null;
+  return (
+    <p className={`mt-1 text-xs ${warning ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{children}</p>
+  );
+}
 
 export default function EmployeeForm({ mode = "add", employeeId = null, initial = null, hasUser = false }) {
   const router = useRouter();
@@ -95,19 +112,102 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify((form.branch_ids || []).map(Number).sort())]);
 
-  const setField = (key, value) => {
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((p) => ({ ...p, [key]: undefined }));
+  const isIntern = String(form.employee_type) === "2";
+  const salaryLocked = Boolean(initial?.has_annexure);
+  const [defaults, setDefaults] = useState({ probation_months: null, pf_default_on: false });
+  const [autoManager, setAutoManager] = useState("");
+  const [bankHint, setBankHint] = useState("");
+  const [esiApplies, setEsiApplies] = useState(null);
+  const departmentRequest = useRef(0);
+  const ifscRequest = useRef("");
+
+  const change = useCallback((patch) => {
+    setForm((f) => applyChange(f, patch));
+    setErrors((p) => (Object.keys(patch).some((k) => p[k]) ? { ...p, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])) } : p));
+  }, []);
+  const setField = (key, value) => change({ [key]: value });
+
+  // Standard probation and PF for a new employee, from Salary Rules.
+  useEffect(() => {
+    hrmsService
+      .getEmployeeFormDefaults()
+      .then((res) => {
+        const d = unwrap(res) || {};
+        setDefaults(d);
+        if (mode !== "add") return;
+        setForm((f) =>
+          String(f.employee_type) === "2"
+            ? f
+            : applyChange(f, {
+                probation_months: f.probation_months || (d.probation_months ? String(d.probation_months) : ""),
+                sc_applicable: Boolean(d.pf_default_on),
+              })
+        );
+      })
+      .catch(() => {});
+  }, [mode]);
+
+  const onTypeChange = (type) => {
+    const standard = defaults.probation_months ? String(defaults.probation_months) : "";
+    const patch = { employee_type: type };
+    if (type === "2") {
+      if (form.probation_months === standard) patch.probation_months = "";
+      if (!salaryLocked) patch.sc_applicable = false;
+    } else {
+      if (!form.probation_months) patch.probation_months = standard;
+      if (!salaryLocked) patch.sc_applicable = Boolean(defaults.pf_default_on);
+    }
+    change(patch);
+  };
+
+  /** The department head becomes the manager, unless HR already chose one. */
+  const onDepartmentChange = async (departmentId) => {
+    change({ department_id: departmentId, designation_id: "" });
+    const request = ++departmentRequest.current;
+    if (!departmentId) return;
+    const res = await hrmsService.getEmployeeFormDefaults({ department_id: departmentId }).catch(() => null);
+    if (request !== departmentRequest.current) return;
+    const managerId = String(unwrap(res)?.manager?.id || "");
+    const head = managerId === String(employeeId || "") ? "" : managerId;
+    setForm((f) =>
+      !f.manager_employee_id || f.manager_employee_id === autoManager ? { ...f, manager_employee_id: head } : f
+    );
+    setAutoManager(head);
+  };
+
+  /** A new designation on an existing employee starts today. */
+  const onDesignationChange = (designationId) => {
+    const patch = { designation_id: designationId };
+    if (mode === "edit" && initial?.designation_id && designationId) {
+      patch.designation_date = designationId === initial.designation_id ? initial.designation_date : todayKey();
+    }
+    change(patch);
+  };
+
+  const onIfscChange = async (value) => {
+    const code = formatToUpperCase(value).replace(/\s/g, "");
+    change({ ifsc_code: code });
+    setBankHint("");
+    ifscRequest.current = code;
+    if (!IFSC_PATTERN.test(code)) return;
+    setBankHint("Finding the bank…");
+    const res = await hrmsService.lookupBankIfsc(code).catch(() => null);
+    if (ifscRequest.current !== code) return;
+    const bank = unwrap(res);
+    if (!bank?.found) {
+      setBankHint("Bank not found for this IFSC. Please type the bank name.");
+      return;
+    }
+    change({ bank_name: bank.bank_name || "", branch_name: bank.branch_name || "" });
+    setBankHint("Bank name and branch filled from the IFSC");
   };
 
   const onSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
     const needUser = (mode === "add" && form.status === "active") || (mode === "edit" && hasUser);
-    if (needUser) {
-      if (!form.name.trim()) errs.name = "Name is required";
-      if (!form.email.trim()) errs.email = "Login email is required";
-    }
+    if (!form.name.trim()) errs.name = "Name is required";
+    if (needUser && !form.email.trim()) errs.email = "Login email is required";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -133,7 +233,6 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
       stipend: toNum(form.stipend),
       uan_no: form.uan_no || null,
       pf_no: form.pf_no || null,
-      esic: form.esic || null,
       employee_esic: form.employee_esic || null,
       sc_applicable: !!form.sc_applicable,
       aadhar_no: form.aadhar_no || null,
@@ -221,13 +320,13 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
               </FormField>
             )}
             <FormField>
-              <Select label="Employee Type" name="employee_type" value={form.employee_type} onChange={(e) => setField("employee_type", e.target.value)}>
+              <Select label="Employee Type" name="employee_type" value={form.employee_type} clearable={false} onChange={(e) => onTypeChange(e.target.value || "1")}>
                 <MenuItem value="1">Full-time</MenuItem>
                 <MenuItem value="2">Intern</MenuItem>
               </Select>
             </FormField>
             <FormField>
-              <Input label="Full Name" name="name" value={form.name} onChange={(e) => setField("name", e.target.value)} error={!!errors.name} helperText={errors.name} required={mode === "add" && form.status === "active"} />
+              <Input label="Full Name" name="name" value={form.name} onChange={(e) => setField("name", e.target.value)} error={!!errors.name} helperText={errors.name} required />
             </FormField>
             <FormField>
               <Input label="Login Email" name="email" type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} error={!!errors.email} helperText={errors.email} required={mode === "add" && form.status === "active"} />
@@ -295,10 +394,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
                 resolveOptionById={(did) => hrmsService.resolveHrmsDepartment(did)}
                 getOptionLabel={(o) => o?.label ?? o?.title ?? ""}
                 value={form.department_id || null}
-                onChange={(_e, opt) => {
-                  setField("department_id", opt?.id != null ? String(opt.id) : "");
-                  setField("designation_id", "");
-                }}
+                onChange={(_e, opt) => onDepartmentChange(opt?.id != null ? String(opt.id) : "")}
               />
             </FormField>
             <FormField>
@@ -314,7 +410,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
                 resolveOptionById={(did) => hrmsService.resolveHrmsDesignation(did)}
                 getOptionLabel={(o) => o?.label ?? o?.title ?? ""}
                 value={form.designation_id || null}
-                onChange={(_e, opt) => setField("designation_id", opt?.id != null ? String(opt.id) : "")}
+                onChange={(_e, opt) => onDesignationChange(opt?.id != null ? String(opt.id) : "")}
                 disabled={!form.department_id}
               />
             </FormField>
@@ -331,9 +427,10 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
                 value={form.manager_employee_id || null}
                 onChange={(_e, opt) => setField("manager_employee_id", opt?.id != null ? String(opt.id) : "")}
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                The manager approves this employee&apos;s leave and attendance corrections (L1).
-              </p>
+              <Hint>
+                {autoManager && form.manager_employee_id === autoManager ? "Auto: department head. " : ""}
+                Approves this employee&apos;s leave and attendance corrections (L1).
+              </Hint>
             </FormField>
           </FormGrid>
         </FormSection>
@@ -344,23 +441,66 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
           step={3}
           icon={<IconBriefcase className="size-4" />}
           title="Employment"
-          description="Dates, probation and current salary"
+          description="Joining date fills the probation end, designation date and salary month"
         >
           <FormGrid cols={4}>
             <FormField><DateField label="Joining Date" name="joining_date" value={form.joining_date} onChange={(e) => setField("joining_date", e.target.value)} /></FormField>
-            <FormField><DateField label="Designation Date" name="designation_date" value={form.designation_date} onChange={(e) => setField("designation_date", e.target.value)} /></FormField>
-            <FormField><Input label="Probation (months)" name="probation_months" type="number" value={form.probation_months} onChange={(e) => setField("probation_months", e.target.value)} /></FormField>
-            <FormField><DateField label="Probation End Date" name="probation_end_date" value={form.probation_end_date} onChange={(e) => setField("probation_end_date", e.target.value)} /></FormField>
-            <FormField><DateField label="Resignation Date" name="resignation_date" value={form.resignation_date} onChange={(e) => setField("resignation_date", e.target.value)} /></FormField>
-            <FormField><Input label="Current Gross Salary" name="current_gross_salary" type="number" value={form.current_gross_salary} onChange={(e) => setField("current_gross_salary", e.target.value)} /></FormField>
-            <FormField><Input label="Salary Effective Month (YYYY-MM)" name="salary_effective_month" value={form.salary_effective_month} onChange={(e) => setField("salary_effective_month", e.target.value)} placeholder="2026-04" /></FormField>
+            <FormField>
+              <Input label="Probation (months)" name="probation_months" type="number" min="0" step="1" value={form.probation_months} onChange={(e) => setField("probation_months", e.target.value)} />
+              {isIntern ? <Hint>Not needed for interns</Hint> : null}
+            </FormField>
+            <FormField>
+              <DateField label="Probation End Date" name="probation_end_date" value={form.probation_end_date} onChange={(e) => setField("probation_end_date", e.target.value)} />
+              <Hint>{isAuto(form, "probation_end_date") ? `Auto: joining date + ${form.probation_months} months` : ""}</Hint>
+            </FormField>
+            <FormField>
+              <DateField label="Designation Date" name="designation_date" value={form.designation_date} onChange={(e) => setField("designation_date", e.target.value)} />
+              <Hint>
+                {mode === "edit" && initial?.designation_id && form.designation_id !== initial.designation_id
+                  ? "New designation: from today"
+                  : isAuto(form, "designation_date")
+                    ? "Auto: joining date"
+                    : ""}
+              </Hint>
+            </FormField>
+            {mode === "edit" ? (
+              <FormField><DateField label="Resignation Date" name="resignation_date" value={form.resignation_date} onChange={(e) => setField("resignation_date", e.target.value)} /></FormField>
+            ) : null}
           </FormGrid>
         </FormSection>
+
+        {isIntern && (
+          <FormSection
+            variant="card"
+            icon={<IconSchool className="size-4" />}
+            title="Intern details"
+            description="College, course and duration"
+          >
+            <FormGrid cols={4}>
+              <FormField><Input label="College Name" name="college_name" value={form.college_name} onChange={(e) => setField("college_name", e.target.value)} /></FormField>
+              <FormField><Input label="College Course" name="college_course" value={form.college_course} onChange={(e) => setField("college_course", e.target.value)} /></FormField>
+              <FormField>
+                <Input label="Duration (months)" name="intern_duration" value={form.intern_duration} onChange={(e) => setField("intern_duration", e.target.value)} />
+                <Hint>{internshipEnd(form) ? `Internship ends on ${displayDate(internshipEnd(form))}` : ""}</Hint>
+              </FormField>
+            </FormGrid>
+          </FormSection>
+        )}
+
+        <EmployeeSalarySection
+          step={4}
+          form={form}
+          initial={initial}
+          employeeId={employeeId}
+          locked={salaryLocked}
+          onChange={change}
+          onEsi={setEsiApplies}
+        />
 
         <FormSection
           variant="card"
           id="emp-personal"
-          step={4}
+          step={5}
           icon={<IconUserHeart className="size-4" />}
           title="Personal"
           description="Contact details and personal information"
@@ -383,7 +523,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
         <FormSection
           variant="card"
           id="emp-location"
-          step={5}
+          step={6}
           icon={<IconMapPin className="size-4" />}
           title="Location & address"
           description="State and city come from the masters so reports and payroll group correctly"
@@ -441,49 +581,71 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
         <FormSection
           variant="card"
           id="emp-statutory"
-          step={5}
+          step={7}
           icon={<IconId className="size-4" />}
           title="Statutory & identity"
-          description="PF, ESIC, Aadhaar and PAN — open only when you need to edit them"
+          description="PAN, Aadhaar, UAN, PF and ESIC numbers"
           collapsible
           defaultOpen={false}
         >
           <FormGrid cols={4}>
-            <FormField><Input label="UAN No" name="uan_no" value={form.uan_no} onChange={(e) => setField("uan_no", e.target.value)} /></FormField>
+            <FormField>
+              <Input label="PAN No" name="pan_no" value={form.pan_no} onChange={(e) => setField("pan_no", formatToUpperCase(e.target.value))} />
+              <Hint warning>{WARNINGS.pan_no(form.pan_no)}</Hint>
+            </FormField>
+            <FormField>
+              <Input label="Aadhaar No" name="aadhar_no" value={form.aadhar_no} onChange={(e) => setField("aadhar_no", e.target.value)} />
+              <Hint warning>{WARNINGS.aadhar_no(form.aadhar_no)}</Hint>
+            </FormField>
+            <FormField>
+              <Input label="Name as per Aadhaar" name="name_as_per_aadhar" value={form.name_as_per_aadhar} onChange={(e) => setField("name_as_per_aadhar", e.target.value)} />
+              <Hint>{isAuto(form, "name_as_per_aadhar") ? "Auto: full name" : ""}</Hint>
+            </FormField>
+            <FormField>
+              <Input label="UAN No" name="uan_no" value={form.uan_no} onChange={(e) => setField("uan_no", e.target.value)} />
+              <Hint warning>{WARNINGS.uan_no(form.uan_no)}</Hint>
+            </FormField>
             <FormField><Input label="PF No" name="pf_no" value={form.pf_no} onChange={(e) => setField("pf_no", e.target.value)} /></FormField>
-            <FormField><Input label="ESIC" name="esic" value={form.esic} onChange={(e) => setField("esic", e.target.value)} /></FormField>
-            <FormField><Input label="Employee ESIC" name="employee_esic" value={form.employee_esic} onChange={(e) => setField("employee_esic", e.target.value)} /></FormField>
-            <FormField><Input label="Aadhar No" name="aadhar_no" value={form.aadhar_no} onChange={(e) => setField("aadhar_no", e.target.value)} /></FormField>
-            <FormField><Input label="Name as per Aadhar" name="name_as_per_aadhar" value={form.name_as_per_aadhar} onChange={(e) => setField("name_as_per_aadhar", e.target.value)} /></FormField>
-            <FormField><Input label="PAN No" name="pan_no" value={form.pan_no} onChange={(e) => setField("pan_no", e.target.value)} /></FormField>
-            <FormField><Checkbox name="sc_applicable" label="SC applicable" checked={!!form.sc_applicable} onChange={(e) => setField("sc_applicable", e.target.checked)} /></FormField>
-            <FormField><Checkbox name="rules_exemption" label="Rules exemption (skip deductions)" checked={!!form.rules_exemption} onChange={(e) => setField("rules_exemption", e.target.checked)} /></FormField>
+            {esiApplies !== false || form.employee_esic ? (
+              <FormField>
+                <Input label="ESIC No" name="employee_esic" value={form.employee_esic} onChange={(e) => setField("employee_esic", e.target.value)} />
+                <Hint>{esiApplies ? "ESI applies to this salary" : ""}</Hint>
+              </FormField>
+            ) : null}
+            <FormField className="self-center"><Checkbox name="rules_exemption" label="Rules exemption (skip leave and late deductions)" checked={!!form.rules_exemption} onChange={(e) => setField("rules_exemption", e.target.checked)} /></FormField>
           </FormGrid>
         </FormSection>
 
         <FormSection
           variant="card"
           id="emp-bank"
-          step={6}
+          step={8}
           icon={<IconBuildingBank className="size-4" />}
           title="Bank"
-          description="Salary account details used for payouts"
+          description="Type the IFSC and the bank name is filled for you"
           collapsible
           defaultOpen={false}
         >
           <FormGrid cols={4}>
+            <FormField>
+              <Input label="IFSC Code" name="ifsc_code" value={form.ifsc_code} onChange={(e) => onIfscChange(e.target.value)} />
+              <Hint>{bankHint}</Hint>
+              <Hint warning>{WARNINGS.ifsc_code(form.ifsc_code)}</Hint>
+            </FormField>
             <FormField><Input label="Bank Name" name="bank_name" value={form.bank_name} onChange={(e) => setField("bank_name", e.target.value)} /></FormField>
-            <FormField><Input label="A/C Holder Name" name="ac_holder_name" value={form.ac_holder_name} onChange={(e) => setField("ac_holder_name", e.target.value)} /></FormField>
+            <FormField><Input label="Bank Branch" name="branch_name" value={form.branch_name} onChange={(e) => setField("branch_name", e.target.value)} /></FormField>
             <FormField><Input label="A/C Number" name="ac_number" value={form.ac_number} onChange={(e) => setField("ac_number", e.target.value)} /></FormField>
-            <FormField><Input label="IFSC Code" name="ifsc_code" value={form.ifsc_code} onChange={(e) => setField("ifsc_code", e.target.value)} /></FormField>
-            <FormField><Input label="Branch Name" name="branch_name" value={form.branch_name} onChange={(e) => setField("branch_name", e.target.value)} /></FormField>
+            <FormField>
+              <Input label="A/C Holder Name" name="ac_holder_name" value={form.ac_holder_name} onChange={(e) => setField("ac_holder_name", e.target.value)} />
+              <Hint>{isAuto(form, "ac_holder_name") ? "Auto: full name" : ""}</Hint>
+            </FormField>
           </FormGrid>
         </FormSection>
 
         <FormSection
           variant="card"
           id="emp-emergency"
-          step={7}
+          step={9}
           icon={<IconPhoneCall className="size-4" />}
           title="Emergency contact"
           description="Who to call if there is an emergency at work"
@@ -497,28 +659,10 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
           </FormGrid>
         </FormSection>
 
-        {String(form.employee_type) === "2" && (
-          <FormSection
-            variant="card"
-            icon={<IconSchool className="size-4" />}
-            title="Intern details"
-            description="College, course and stipend"
-            collapsible
-            defaultOpen
-          >
-            <FormGrid cols={4}>
-              <FormField><Input label="College Name" name="college_name" value={form.college_name} onChange={(e) => setField("college_name", e.target.value)} /></FormField>
-              <FormField><Input label="College Course" name="college_course" value={form.college_course} onChange={(e) => setField("college_course", e.target.value)} /></FormField>
-              <FormField><Input label="Duration (months)" name="intern_duration" value={form.intern_duration} onChange={(e) => setField("intern_duration", e.target.value)} /></FormField>
-              <FormField><Input label="Stipend" name="stipend" type="number" value={form.stipend} onChange={(e) => setField("stipend", e.target.value)} /></FormField>
-            </FormGrid>
-          </FormSection>
-        )}
-
         <FormSection
           variant="card"
           id="emp-notes"
-          step={8}
+          step={10}
           icon={<IconNotes className="size-4" />}
           title="Notes"
           description="Anything HR should remember about this person"

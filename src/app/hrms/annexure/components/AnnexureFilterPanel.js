@@ -17,8 +17,14 @@ export const ANNEXURE_STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
 ];
 
+export const ANNEXURE_ISSUE_OPTIONS = [
+  { value: "missing", label: "No annexure" },
+  { value: "incorrect", label: "Needs correction" },
+];
+
 const CHIP_LABELS = {
   q: "Search",
+  issue: "Annexure",
   status: "Status",
   department_id: "Department",
   designation_id: "Designation",
@@ -50,6 +56,7 @@ export default function AnnexureFilterPanel({
           if (String(raw) === "active") return null;
           return optionLabel(ANNEXURE_STATUS_OPTIONS, raw);
         },
+        issue: (raw) => optionLabel(ANNEXURE_ISSUE_OPTIONS, raw),
         branch_id: (raw) =>
           branchOptions.find((o) => String(o.value) === String(raw))?.label || String(raw),
       }),
@@ -74,6 +81,23 @@ export default function AnnexureFilterPanel({
     >
       {({ draft, setDraft, setDraftValue }) => (
         <FormGrid cols={4}>
+          <FormField>
+            <Select
+              name="issue"
+              label="Annexure"
+              value={draft.issue ?? ""}
+              onChange={(e) => setDraftValue("issue", e.target.value)}
+              placeholder="All"
+              size="small"
+              fullWidth
+            >
+              {ANNEXURE_ISSUE_OPTIONS.map((o) => (
+                <MenuItem key={o.value} value={o.value}>
+                  {o.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormField>
           <FormField>
             <Select
               name="status"
