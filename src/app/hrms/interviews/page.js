@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { IconPencil, IconTrash, IconCalendarEvent, IconDownload } from "@tabler/icons-react";
+import { IconTrash, IconCalendarEvent, IconDownload } from "@tabler/icons-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -187,7 +187,13 @@ export default function HrmsInterviewsPage() {
         label: "Candidate",
         sortable: false,
         render: (row) => (
-          <span className="font-medium text-foreground">{row.candidate_name || "—"}</span>
+          <button
+            type="button"
+            className="text-left font-medium text-foreground hover:underline"
+            onClick={() => router.push(`/hrms/candidates/${row.candidate_id}`)}
+          >
+            {row.candidate_name || "—"}
+          </button>
         ),
       },
       {
@@ -241,16 +247,14 @@ export default function HrmsInterviewsPage() {
           <div className="flex items-center justify-end gap-1">
             {perm.can_update ? (
               <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Edit interview"
-                title="Edit"
+                size="sm"
+                variant={row.status === "scheduled" ? "default" : "outline"}
                 onClick={() => router.push(`/hrms/interviews/${row.id}/edit`)}
               >
-                <IconPencil className="h-4 w-4" />
+                {row.status === "scheduled" ? "Save result" : "View"}
               </Button>
             ) : null}
-            {perm.can_delete ? (
+            {perm.can_delete && row.status !== "completed" ? (
               <Button
                 size="icon"
                 variant="ghost"

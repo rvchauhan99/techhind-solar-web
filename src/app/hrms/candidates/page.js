@@ -2,20 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { IconBrandWhatsapp, IconFileText, IconTrash, IconUsers } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  IconPencil,
-  IconTrash,
-  IconUsers,
-  IconSearch,
-  IconMessageCircle,
-  IconCircleCheck,
-  IconUserOff,
-  IconEye,
-  IconFileText,
-  IconBrandWhatsapp,
-} from "@tabler/icons-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,122 +19,51 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import EmptyState from "@/components/common/EmptyState";
-import StatCard from "@/components/common/StatCard";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
+import { cn } from "@/lib/utils";
 import { toastSuccess, toastErrorFromApi, toastInfo } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import CandidateFilterPanel from "./components/CandidateFilterPanel";
+import { LATE_DAYS, STEP_TABS, formatDateTime, fullName, waitingText } from "./candidateView";
+import { openWhatsApp } from "./whatsapp";
 
 const MODULE_KEY = "hrms_candidates";
 
-const ADVANCED_EMPTY = {
-  position_id: "",
-  stage: "",
+/** Groups the recruitment dashboard links to (?pipeline_kpi=). */
+const DASHBOARD_GROUPS = {
+  screening: "In screening",
+  interview: "In interview",
+  selected: "Selected, offered or joined",
+  rejected: "Rejected",
 };
 
-const TABS = [
-  { key: "all", label: "All" },
-  { key: "pending", label: "Pending" },
-  { key: "personal", label: "Personal Info" },
-  { key: "hr", label: "HR Details" },
-  { key: "final", label: "Final" },
-];
+const BAR = { done: "bg-[#00823b]", current: "bg-[#1b365d]", rejected: "bg-red-600", locked: "bg-slate-200" };
 
-const PIPELINE_KPI_VALUES = new Set(["total", "screening", "interview", "selected", "rejected"]);
-
-const KPI_CARDS = [
-  {
-    key: "total",
-    label: "Total Candidates",
-    summaryKey: "total_candidates",
-    icon: IconUsers,
-    accent: "#1b365d",
-  },
-  {
-    key: "screening",
-    label: "In Screening",
-    summaryKey: "in_screening",
-    icon: IconSearch,
-    accent: "#f37021",
-  },
-  {
-    key: "interview",
-    label: "In Interview",
-    summaryKey: "in_interview",
-    icon: IconMessageCircle,
-    accent: "#2563eb",
-  },
-  {
-    key: "selected",
-    label: "Selected",
-    summaryKey: "selected",
-    icon: IconCircleCheck,
-    accent: "#00823b",
-  },
-  {
-    key: "rejected",
-    label: "Rejected",
-    summaryKey: "rejected",
-    icon: IconUserOff,
-    accent: "#dc2626",
-  },
-];
-
-function stageBadgeVariant(stage) {
-  const n = Number(stage);
-  if (n === 0) return "destructive";
-  if (n >= 7) return "success";
-  return "secondary";
-}
-
-function formatInterviewDt(value) {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function candidateDisplayName(row) {
-  return [row?.first_name, row?.last_name].filter(Boolean).join(" ") || "Candidate";
-}
-
-function buildWhatsAppUrl(row, formUrl) {
-  const mobile = String(row?.mobile || "").replace(/\D/g, "");
-  if (!mobile) return null;
-  const phone = mobile.length === 10 ? `91${mobile}` : mobile;
-  const name = candidateDisplayName(row);
-  const position = row?.position_title || row?.position?.title || "the open role";
-  let text;
-  if (row?.is_form_filled) {
-    const when = formatInterviewDt(row.interview_date);
-    text = `Hi ${name}, your interview for ${position} is scheduled${when !== "—" ? ` on ${when}` : ""}. Please confirm.`;
-  } else {
-    const linkPart = formUrl
-      ? ` Please complete the interview form: ${formUrl}`
-      : ` Please complete the interview form when you receive the link.`;
-    text = `Hi ${name}, thank you for applying for ${position}.${linkPart}`;
-  }
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-}
-
-function boardColumnDefs(stageMeta) {
-  const byValue = new Map(
-    (stageMeta || []).map((s) => [Number(s.value), s.label || `Stage ${s.value}`])
+function StepProgress({ row }) {
+  const p = row.pipeline;
+  return (
+    <div className="min-w-[150px]">
+      <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        {p.status === "rejected" ? `Rejected at ${p.step_label}` : p.step_label}
+        {p.status === "on_hold" ? <Badge variant="accent">On hold</Badge> : null}
+      </div>
+      <div className="mt-1 flex gap-0.5" aria-hidden>
+        {p.steps.map((s) => (
+          <span key={s.key} className={cn("h-1.5 flex-1 rounded-full", BAR[s.state])} />
+        ))}
+      </div>
+    </div>
   );
-  const cols = [];
-  for (let v = 1; v <= 10; v += 1) {
-    cols.push({
-      value: v,
-      label: byValue.get(v) || `Stage ${v}`,
-    });
-  }
-  cols.push({
-    value: 0,
-    label: byValue.get(0) || "Rejected",
-  });
-  return cols;
+}
+
+function Waiting({ row }) {
+  const days = row.pipeline.waiting_days;
+  return (
+    <span className={cn("whitespace-nowrap", days >= LATE_DAYS && "font-semibold text-[#a33d00]")}>
+      {days == null ? "Closed" : waitingText(days)}
+    </span>
+  );
 }
 
 function HrmsCandidatesPageContent() {
@@ -153,15 +71,12 @@ function HrmsCandidatesPageContent() {
   const searchParams = useSearchParams();
   const perm = useModulePermission(MODULE_KEY);
   const fileRef = useRef(null);
-  const [meta, setMeta] = useState({ positions: [], stages: [] });
-  const [summary, setSummary] = useState(null);
-  const [summaryLoading, setSummaryLoading] = useState(true);
-  const [advFilters, setAdvFilters] = useState(() => ({ ...ADVANCED_EMPTY }));
+  const [counts, setCounts] = useState(null);
+  const [step, setStep] = useState("open");
+  const [group, setGroup] = useState("");
+  const [ready, setReady] = useState(false);
+  const [positionId, setPositionId] = useState("");
   const [q, setQ] = useState("");
-  const [filters, setFilters] = useState({
-    tab: "all",
-    pipeline_kpi: "total",
-  });
   const [viewMode, setViewMode] = useState("list");
   const [boardRows, setBoardRows] = useState([]);
   const [boardLoading, setBoardLoading] = useState(false);
@@ -169,168 +84,59 @@ function HrmsCandidatesPageContent() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [urlKpiSynced, setUrlKpiSynced] = useState(false);
 
-  const refreshSummary = useCallback(() => {
-    setSummaryLoading(true);
+  const refreshCounts = useCallback(() => {
     hrmsService
       .getCandidatePipelineSummary()
-      .then((res) => setSummary(unwrap(res) || null))
-      .catch(() => setSummary(null))
-      .finally(() => setSummaryLoading(false));
+      .then((res) => setCounts(unwrap(res)?.steps || null))
+      .catch(() => setCounts(null));
   }, []);
 
-  useEffect(() => {
-    hrmsService
-      .getCandidateMeta()
-      .then((res) => {
-        const payload = unwrap(res) || {};
-        setMeta({
-          positions: payload.positions || [],
-          stages: payload.stages || [],
-        });
-      })
-      .catch(() => setMeta({ positions: [], stages: [] }));
-    refreshSummary();
-  }, [refreshSummary]);
+  useEffect(() => refreshCounts(), [refreshCounts]);
 
+  // The address keeps the tab, so Back from a candidate returns to the same list.
   useEffect(() => {
     const kpi = searchParams.get("pipeline_kpi");
-    if (kpi && PIPELINE_KPI_VALUES.has(kpi)) {
-      setFilters((f) => ({ ...f, pipeline_kpi: kpi }));
-      setTableKey((k) => k + 1);
-    }
-    setUrlKpiSynced(true);
+    const tab = searchParams.get("step");
+    setGroup(DASHBOARD_GROUPS[kpi] ? kpi : "");
+    setStep(STEP_TABS.some((t) => t.key === tab) ? tab : "open");
+    setReady(true);
   }, [searchParams]);
 
-  const syncPipelineKpiUrl = useCallback(
-    (key) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (!key || key === "total") {
-        params.delete("pipeline_kpi");
-      } else {
-        params.set("pipeline_kpi", key);
-      }
-      const qs = params.toString();
-      router.replace(qs ? `/hrms/candidates?${qs}` : "/hrms/candidates", { scroll: false });
-    },
-    [router, searchParams]
-  );
-
-  const boardColumns = useMemo(() => boardColumnDefs(meta.stages), [meta.stages]);
-
-  const loadBoard = useCallback(() => {
-    setBoardLoading(true);
-    hrmsService
-      .listCandidates({
-        page: 1,
-        limit: 100,
-        search: q.trim() || undefined,
-        position_id: advFilters.position_id || undefined,
-        stage: advFilters.stage !== "" ? advFilters.stage : undefined,
-        tab: filters.tab || "all",
-        pipeline_kpi:
-          filters.pipeline_kpi && filters.pipeline_kpi !== "total"
-            ? filters.pipeline_kpi
-            : undefined,
-      })
-      .then((res) => {
-        const payload = unwrap(res);
-        setBoardRows(payload?.data || []);
-      })
-      .catch(() => setBoardRows([]))
-      .finally(() => setBoardLoading(false));
-  }, [filters, advFilters, q]);
-
-  useEffect(() => {
-    if (viewMode !== "board" || !urlKpiSynced) return;
-    loadBoard();
-  }, [viewMode, urlKpiSynced, loadBoard, tableKey]);
-
-  const stageOptions = useMemo(
-    () => (meta.stages || []).map((s) => ({ value: String(s.value), label: s.label })),
-    [meta.stages]
-  );
-
-  const applyKpiFilter = (key) => {
-    setFilters((f) => {
-      const nextKey = f.pipeline_kpi === key && key !== "total" ? "total" : key;
-      syncPipelineKpiUrl(nextKey);
-      return { ...f, pipeline_kpi: nextKey };
-    });
-    setAdvFilters((prev) => ({ ...prev, stage: "" }));
-    setTableKey((k) => k + 1);
+  const pickStep = (key) => {
+    setGroup("");
+    setStep(key);
+    router.replace(key === "open" ? "/hrms/candidates" : `/hrms/candidates?step=${key}`, { scroll: false });
   };
-
-  const boardByStage = useMemo(() => {
-    const map = Object.fromEntries(boardColumns.map((c) => [c.value, []]));
-    for (const row of boardRows) {
-      const stage = Number(row.stage);
-      const key = Number.isFinite(stage) ? stage : 1;
-      if (map[key]) map[key].push(row);
-      else if (map[1]) map[1].push(row);
-    }
-    return map;
-  }, [boardRows, boardColumns]);
 
   const listParams = useMemo(
     () => ({
       search: q.trim() || undefined,
-      position_id: advFilters.position_id || undefined,
-      stage: advFilters.stage !== "" ? advFilters.stage : undefined,
-      tab: filters.tab || "all",
-      pipeline_kpi:
-        filters.pipeline_kpi && filters.pipeline_kpi !== "total"
-          ? filters.pipeline_kpi
-          : undefined,
+      position_id: positionId || undefined,
+      ...(group ? { pipeline_kpi: group } : { step }),
     }),
-    [advFilters, q, filters.tab, filters.pipeline_kpi]
+    [q, positionId, group, step]
   );
 
-  const filterPanelValues = useMemo(() => ({ ...advFilters, q }), [advFilters, q]);
-
-  const advancedActiveCount = useMemo(() => {
-    let n = 0;
-    if (advFilters.position_id) n += 1;
-    if (advFilters.stage !== "") n += 1;
-    if (q.trim()) n += 1;
-    return n;
-  }, [advFilters, q]);
-
-  const handleApplyFilters = (next) => {
-    setAdvFilters({
-      position_id: next.position_id || "",
-      stage: next.stage ?? "",
-    });
-    setTableKey((k) => k + 1);
-  };
-
-  const handleResetFilters = () => {
-    setAdvFilters({ ...ADVANCED_EMPTY });
-    setQ("");
-    setTableKey((k) => k + 1);
-  };
-
-  const handleRemoveFilter = (key) => {
-    if (key === "q") {
-      setQ("");
-    } else {
-      setAdvFilters((prev) => ({ ...prev, [key]: "" }));
-    }
-    setTableKey((k) => k + 1);
-  };
+  useEffect(() => {
+    if (viewMode !== "board") return undefined;
+    let alive = true;
+    setBoardLoading(true);
+    hrmsService
+      .listCandidates({ page: 1, limit: 100, search: listParams.search, position_id: listParams.position_id, step: "open" })
+      .then((res) => alive && setBoardRows(unwrap(res)?.data || []))
+      .catch(() => alive && setBoardRows([]))
+      .finally(() => alive && setBoardLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [viewMode, listParams.search, listParams.position_id, tableKey]);
 
   const fetcher = useCallback(
     async ({ page, limit }) => {
-      const res = await hrmsService.listCandidates({
-        page,
-        limit,
-        ...listParams,
-      });
-      const payload = unwrap(res);
+      const payload = unwrap(await hrmsService.listCandidates({ page, limit, ...listParams }));
       const rows = payload?.data || [];
-      const metaOut = payload?.meta || { total: rows.length, page: 1, pages: 1, limit: limit || 20 };
-      return { data: rows, meta: metaOut };
+      return { data: rows, meta: payload?.meta || { total: rows.length, page: 1, pages: 1, limit: limit || 20 } };
     },
     [listParams]
   );
@@ -343,7 +149,7 @@ function HrmsCandidatesPageContent() {
       toastSuccess("Candidate deleted");
       setDeleteTarget(null);
       setTableKey((k) => k + 1);
-      refreshSummary();
+      refreshCounts();
     } catch (err) {
       toastErrorFromApi(err, "Delete failed");
     } finally {
@@ -379,7 +185,7 @@ function HrmsCandidatesPageContent() {
       toastSuccess(`Import done: ${ok} added, ${fail} failed`);
       if (fail) toastInfo("Check failed rows — usually missing position or duplicate contact");
       setTableKey((k) => k + 1);
-      refreshSummary();
+      refreshCounts();
     } catch (err) {
       toastErrorFromApi(err, "Import failed");
     } finally {
@@ -401,149 +207,71 @@ function HrmsCandidatesPageContent() {
     }
   };
 
-  const openWhatsApp = async (row) => {
-    const mobile = String(row?.mobile || "").replace(/\D/g, "");
-    if (!mobile) {
-      toastInfo("Mobile number missing");
-      return;
-    }
-    let formUrl = null;
-    if (!row?.is_form_filled) {
-      if (row?.form_access_token) {
-        formUrl = `${window.location.origin}/careers/interview-form?token=${encodeURIComponent(row.form_access_token)}`;
-      } else {
-        try {
-          const res = await hrmsService.getCandidateFormLink({
-            candidate_id: row.id,
-            site_url: window.location.origin,
-          });
-          const payload = unwrap(res) || {};
-          formUrl = payload.url || "";
-        } catch (err) {
-          toastErrorFromApi(err, "Could not load form link");
-        }
-      }
-    }
-    const url = buildWhatsAppUrl(row, formUrl);
-    if (!url) {
-      toastInfo("Mobile number missing");
-      return;
-    }
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
   const columns = useMemo(
     () => [
       {
-        field: "sr",
-        label: "Sr.No.",
-        sortable: false,
-        render: (row, idx) => (typeof idx === "number" ? idx + 1 : row.id),
-      },
-      {
         field: "name",
-        label: "Full Name",
+        label: "Candidate",
         sortable: false,
         render: (row) => (
-          <button
-            type="button"
-            className="font-medium text-foreground hover:underline text-left"
-            onClick={() => router.push(`/hrms/candidates/${row.id}`)}
-          >
-            {candidateDisplayName(row)}
-          </button>
+          <div className="min-w-[160px]">
+            <button
+              type="button"
+              className="text-left font-medium text-foreground hover:underline"
+              onClick={() => router.push(`/hrms/candidates/${row.id}`)}
+            >
+              {fullName(row)}
+            </button>
+            <div className="text-xs text-muted-foreground">{row.position_title || "No position"}</div>
+          </div>
         ),
       },
-      { field: "mobile", label: "Mobile No.", sortable: false, render: (row) => row.mobile || "—" },
-      { field: "email", label: "Email Id", sortable: false, render: (row) => row.email || "—" },
+      { field: "mobile", label: "Mobile", sortable: false, render: (row) => row.mobile || "—" },
+      { field: "step", label: "Step", sortable: false, render: (row) => <StepProgress row={row} /> },
+      { field: "waiting", label: "Waiting", sortable: false, render: (row) => <Waiting row={row} /> },
       {
-        field: "position",
-        label: "Position",
+        field: "next",
+        label: "Next action",
         sortable: false,
-        render: (row) => row.position_title || row.position?.title || "—",
-      },
-      {
-        field: "interviewed_by",
-        label: "Interviewed By",
-        sortable: false,
-        render: (row) => row.interviewed_by || "—",
+        render: (row) => (
+          <Button
+            size="sm"
+            variant={["open", "on_hold"].includes(row.pipeline.status) ? "default" : "outline"}
+            onClick={() => router.push(`/hrms/candidates/${row.id}`)}
+          >
+            {row.pipeline.next_action.label}
+          </Button>
+        ),
       },
       {
         field: "interview_date",
-        label: "Interview Date & Time",
+        label: "Last interview",
         sortable: false,
-        render: (row) => formatInterviewDt(row.interview_date),
+        render: (row) => <span className="whitespace-nowrap">{formatDateTime(row.interview_date)}</span>,
       },
-      {
-        field: "reference",
-        label: "Reference By",
-        sortable: false,
-        render: (row) => row.reference || "—",
-      },
-      {
-        field: "stage",
-        label: "Status",
-        sortable: false,
-        render: (row) => (
-          <Badge variant={stageBadgeVariant(row.stage)}>
-            {row.stage_label || row.status_label || `Stage ${row.stage}`}
-          </Badge>
-        ),
-      },
+      { field: "reference", label: "Reference", sortable: false, render: (row) => row.reference || "—" },
       {
         field: "actions",
-        label: "Action",
+        label: "Actions",
         sortable: false,
         render: (row) => (
           <div className="flex items-center justify-end gap-0.5">
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="View candidate"
-              title="View dashboard"
-              onClick={() => router.push(`/hrms/candidates/${row.id}`)}
-            >
-              <IconEye className="h-4 w-4" />
-            </Button>
             {row.resume_url ? (
               <Button
                 size="icon"
                 variant="ghost"
                 aria-label="Open resume"
-                title="Resume"
+                title="Open resume"
                 onClick={() => window.open(row.resume_url, "_blank", "noopener,noreferrer")}
               >
                 <IconFileText className="h-4 w-4" />
               </Button>
             ) : null}
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="WhatsApp"
-              title={row.is_form_filled ? "WhatsApp schedule" : "WhatsApp form invite"}
-              onClick={() => openWhatsApp(row)}
-            >
+            <Button size="icon" variant="ghost" aria-label="WhatsApp" title="WhatsApp" onClick={() => openWhatsApp(row)}>
               <IconBrandWhatsapp className="h-4 w-4 text-emerald-600" />
             </Button>
-            {perm.can_update ? (
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Edit candidate"
-                title="Edit / evaluate"
-                onClick={() => router.push(`/hrms/candidates/${row.id}/edit`)}
-              >
-                <IconPencil className="h-4 w-4" />
-              </Button>
-            ) : null}
-            {perm.can_delete ? (
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Delete candidate"
-                title="Delete"
-                onClick={() => setDeleteTarget(row)}
-              >
+            {perm.can_delete && row.pipeline.status !== "joined" ? (
+              <Button size="icon" variant="ghost" aria-label="Delete candidate" title="Delete" onClick={() => setDeleteTarget(row)}>
                 <IconTrash className="h-4 w-4 text-destructive" />
               </Button>
             ) : null}
@@ -551,14 +279,14 @@ function HrmsCandidatesPageContent() {
         ),
       },
     ],
-    [perm.can_update, perm.can_delete, router]
+    [perm.can_delete, router]
   );
 
   return (
     <ProtectedRoute>
       <ListingPageContainer
         title="Candidate Pipeline"
-        subtitle="Recruitment screening, interviews and selection"
+        subtitle="Each candidate moves one step at a time"
         secondaryButtonLabel="Direct Interview Form Link"
         onSecondaryClick={copyFormLink}
         sampleCsvButtonLabel={perm.can_create ? "Template" : undefined}
@@ -575,104 +303,77 @@ function HrmsCandidatesPageContent() {
           className="hidden"
           onChange={onImportFile}
         />
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {KPI_CARDS.map((card) => {
-            const Icon = card.icon;
-            return (
-              <StatCard
-                key={card.key}
-                compact
-                icon={<Icon size={16} />}
-                label={card.label}
-                value={summary?.[card.summaryKey] ?? "—"}
-                accentColor={card.accent}
-                loading={summaryLoading}
-                active={filters.pipeline_kpi === card.key}
-                onClick={() => applyKpiFilter(card.key)}
-                subLabel="Click to filter pipeline"
-              />
-            );
-          })}
-        </div>
-
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1">
-            {TABS.map((t) => (
+          <div role="group" aria-label="Filter by step" className="flex flex-wrap gap-1">
+            {STEP_TABS.map((t) => {
+              const on = viewMode === "list" && !group && step === t.key;
+              return (
+                <Button
+                  key={t.key}
+                  type="button"
+                  size="sm"
+                  variant={on ? "default" : "outline"}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setViewMode("list");
+                    pickStep(t.key);
+                  }}
+                >
+                  {t.label}
+                  {counts ? <span className="tabular-nums">{counts[t.key] ?? 0}</span> : null}
+                </Button>
+              );
+            })}
+          </div>
+          <div role="group" aria-label="View" className="flex gap-1">
+            {["list", "board"].map((mode) => (
               <Button
-                key={t.key}
+                key={mode}
                 type="button"
                 size="sm"
-                variant={filters.tab === t.key ? "default" : "outline"}
-                className="h-8"
-                onClick={() => {
-                  setFilters((f) => ({ ...f, tab: t.key }));
-                  setTableKey((k) => k + 1);
-                }}
+                variant={viewMode === mode ? "default" : "outline"}
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
               >
-                {t.label}
+                {mode === "list" ? "List" : "Board"}
               </Button>
             ))}
-          </div>
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "list" ? "default" : "outline"}
-              className="h-8"
-              onClick={() => setViewMode("list")}
-            >
-              List
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === "board" ? "default" : "outline"}
-              className="h-8"
-              onClick={() => setViewMode("board")}
-            >
-              Board
-            </Button>
           </div>
         </div>
 
         <CandidateFilterPanel
-          values={filterPanelValues}
-          quickSearch={q}
-          stageOptions={stageOptions}
-          activeCount={advancedActiveCount}
-          onQuickSearch={(v) => {
-            setQ(v);
-            setTableKey((k) => k + 1);
-          }}
-          onApply={handleApplyFilters}
-          onReset={handleResetFilters}
-          onRemove={handleRemoveFilter}
-          loadPositions={(query) => hrmsService.searchHrmsPositions(query)}
-          resolvePosition={(id) => hrmsService.resolveHrmsPosition(id)}
+          positionId={positionId}
+          search={q}
+          onSearch={setQ}
+          onPosition={setPositionId}
         />
+
+        {group && viewMode === "list" ? (
+          <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            From the dashboard: <strong>{DASHBOARD_GROUPS[group]}</strong>
+            <Button type="button" size="xs" variant="outline" onClick={() => pickStep("open")}>
+              Clear
+            </Button>
+          </p>
+        ) : null}
 
         {viewMode === "board" ? (
           <div className="flex min-h-[320px] flex-1 flex-col overflow-hidden">
             {boardLoading ? (
-              <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-                Loading board…
-              </div>
+              <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading board…</div>
             ) : (
               <div className="flex flex-1 gap-2 overflow-x-auto pb-2">
-                {boardColumns.map((col) => {
-                  const cards = boardByStage[col.value] || [];
+                {STEP_TABS.slice(1, 7).map((col) => {
+                  const cards = boardRows.filter((row) => row.pipeline.step_key === col.key);
                   return (
-                    <div
-                      key={col.value}
-                      className="flex w-[200px] shrink-0 flex-col rounded-md border bg-muted/20"
-                    >
-                      <div className="border-b px-2 py-1.5 text-xs font-semibold text-foreground">
+                    <div key={col.key} className="flex min-w-[210px] flex-1 flex-col rounded-md border bg-muted/20">
+                      <div className="border-b px-2 py-1.5 text-sm font-semibold text-[#1b365d]">
                         {col.label}
                         <span className="ml-1 font-normal text-muted-foreground">({cards.length})</span>
                       </div>
-                      <div className="flex max-h-[calc(100vh-22rem)] flex-col gap-1.5 overflow-y-auto p-1.5">
+                      <div className="flex max-h-[calc(100vh-18rem)] flex-col gap-1.5 overflow-y-auto p-1.5">
                         {cards.length === 0 ? (
-                          <p className="px-1 py-2 text-[11px] text-muted-foreground">No candidates</p>
+                          <p className="px-1 py-2 text-xs text-muted-foreground">No candidates</p>
                         ) : (
                           cards.map((row) => (
                             <button
@@ -681,18 +382,12 @@ function HrmsCandidatesPageContent() {
                               className="rounded-md border bg-background p-2 text-left shadow-sm transition-colors hover:bg-muted/50"
                               onClick={() => router.push(`/hrms/candidates/${row.id}`)}
                             >
-                              <p className="text-xs font-medium leading-tight text-foreground">
-                                {candidateDisplayName(row)}
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                                {row.position_title || row.position?.title || "—"}
-                              </p>
-                              <Badge
-                                variant={stageBadgeVariant(row.stage)}
-                                className="mt-1.5 h-5 px-1.5 text-[10px]"
-                              >
-                                {row.stage_label || row.status_label || `Stage ${row.stage}`}
-                              </Badge>
+                              <span className="block text-sm font-medium text-foreground">{fullName(row)}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{row.position_title || "No position"}</span>
+                              <span className="mt-1 flex items-center justify-between gap-2 text-xs">
+                                <span className="font-medium text-[#00823b]">{row.pipeline.next_action.label}</span>
+                                <Waiting row={row} />
+                              </span>
                             </button>
                           ))
                         )}
@@ -704,24 +399,26 @@ function HrmsCandidatesPageContent() {
             )}
           </div>
         ) : (
-        <div className="flex min-h-[320px] flex-1 flex-col">
-          <PaginatedTable
-            key={`${tableKey}-${filters.pipeline_kpi}-${filters.tab}-${advFilters.stage}-${advFilters.position_id}-${q}`}
-            columns={columns}
-            fetcher={fetcher}
-            showSearch={false}
-            height="100%"
-            emptyState={
-              <EmptyState
-                icon={IconUsers}
-                title="No candidates"
-                description="Add a candidate or upload Excel against an active open position."
-                actionLabel={perm.can_create ? "Add candidate" : undefined}
-                onAction={perm.can_create ? () => router.push("/hrms/candidates/add") : undefined}
+          <div className="flex min-h-[320px] flex-1 flex-col">
+            {ready ? (
+              <PaginatedTable
+                key={`${tableKey}-${JSON.stringify(listParams)}`}
+                columns={columns}
+                fetcher={fetcher}
+                showSearch={false}
+                height="100%"
+                emptyState={
+                  <EmptyState
+                    icon={IconUsers}
+                    title="No candidates here"
+                    description="Choose another step, clear the search, or add a candidate."
+                    actionLabel={perm.can_create ? "Add candidate" : undefined}
+                    onAction={perm.can_create ? () => router.push("/hrms/candidates/add") : undefined}
+                  />
+                }
               />
-            }
-          />
-        </div>
+            ) : null}
+          </div>
         )}
 
         <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
@@ -729,7 +426,7 @@ function HrmsCandidatesPageContent() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete candidate?</AlertDialogTitle>
               <AlertDialogDescription>
-                {candidateDisplayName(deleteTarget)} will be removed.
+                {fullName(deleteTarget)} will be removed.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

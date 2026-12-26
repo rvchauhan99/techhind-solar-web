@@ -30,6 +30,7 @@ export default function HrmsPositionEditPage() {
     title: "",
     job_description: "",
     status: "active",
+    interview_rounds: "2",
     branch_ids: [],
   });
   const [errors, setErrors] = useState({});
@@ -48,6 +49,7 @@ export default function HrmsPositionEditPage() {
           title: row.title || "",
           job_description: row.job_description || "",
           status: row.status || "active",
+          interview_rounds: String(row.interview_rounds || 2),
           branch_ids: ids,
         });
         if (ids.length) {
@@ -101,6 +103,7 @@ export default function HrmsPositionEditPage() {
         title: form.title.trim(),
         job_description: form.job_description.trim() || null,
         status: form.status,
+        interview_rounds: Number(form.interview_rounds),
         branch_ids: form.branch_ids.map(Number),
       });
       toastSuccess("Position updated");
@@ -146,6 +149,18 @@ export default function HrmsPositionEditPage() {
                     >
                       <MenuItem value="active">Active</MenuItem>
                       <MenuItem value="inactive">Inactive</MenuItem>
+                    </Select>
+                  </FormField>
+                  <FormField>
+                    <Select
+                      label="Interview rounds"
+                      clearable={false}
+                      name="interview_rounds"
+                      value={form.interview_rounds}
+                      onChange={(e) => setField("interview_rounds", e.target.value)}
+                    >
+                      <MenuItem value="1">1 round</MenuItem>
+                      <MenuItem value="2">2 rounds</MenuItem>
                     </Select>
                   </FormField>
                   <FormField className="sm:col-span-2">

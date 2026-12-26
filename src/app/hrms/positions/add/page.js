@@ -25,6 +25,7 @@ export default function HrmsPositionAddPage() {
     title: "",
     job_description: "",
     status: "active",
+    interview_rounds: "2",
     branch_ids: [],
   });
   const [errors, setErrors] = useState({});
@@ -49,6 +50,7 @@ export default function HrmsPositionAddPage() {
         title: form.title.trim(),
         job_description: form.job_description.trim() || null,
         status: form.status,
+        interview_rounds: Number(form.interview_rounds),
         branch_ids: form.branch_ids.map(Number),
       });
       toastSuccess("Position created");
@@ -68,7 +70,7 @@ export default function HrmsPositionAddPage() {
             <FormSection
               variant="card"
               title="Position"
-              description="Assign one or more company branches. Candidates and interviews come in later slices."
+              description="Candidates apply to an open position. Its branches decide which HR users see them."
             >
               <FormGrid>
                 <FormField>
@@ -91,6 +93,18 @@ export default function HrmsPositionAddPage() {
                   >
                     <MenuItem value="active">Active</MenuItem>
                     <MenuItem value="inactive">Inactive</MenuItem>
+                  </Select>
+                </FormField>
+                <FormField>
+                  <Select
+                    label="Interview rounds"
+                    clearable={false}
+                    name="interview_rounds"
+                    value={form.interview_rounds}
+                    onChange={(e) => setField("interview_rounds", e.target.value)}
+                  >
+                    <MenuItem value="1">1 round</MenuItem>
+                    <MenuItem value="2">2 rounds</MenuItem>
                   </Select>
                 </FormField>
                 <FormField className="sm:col-span-2">
