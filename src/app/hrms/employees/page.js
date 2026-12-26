@@ -21,6 +21,7 @@ import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
+import { employeeLogin } from "@/utils/employeeLogin";
 import * as hrmsService from "@/services/hrmsService";
 import { listBranches } from "@/services/companyService";
 import EmployeeFilterPanel from "./components/EmployeeFilterPanel";
@@ -41,14 +42,14 @@ function initials(name) {
 }
 
 function EmployeeCell({ row }) {
-  const name = row.user?.name || "Unnamed";
+  const { name } = employeeLogin(row);
   return (
     <div className="flex items-center gap-2">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1b365d]/10 text-[11px] font-semibold text-[#1b365d]">
-        {initials(row.user?.name)}
+        {initials(name)}
       </span>
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-foreground">{name}</div>
+        <div className="truncate text-sm font-medium text-foreground">{name || "Unnamed"}</div>
         <div className="truncate text-xs text-muted-foreground">{row.emp_code}</div>
       </div>
     </div>
@@ -207,7 +208,13 @@ export default function HrmsEmployeesPage() {
         field: "email",
         label: "Work Email",
         sortable: false,
-        render: (row) => row.user?.email || <span className="text-muted-foreground">No login yet</span>,
+        render: (row) =>
+          row.user?.email || (
+            <div>
+              {row.pending_details?.email && <div>{row.pending_details.email}</div>}
+              <span className="text-muted-foreground">No login yet</span>
+            </div>
+          ),
       },
       {
         field: "department",
@@ -236,7 +243,7 @@ export default function HrmsEmployeesPage() {
             <Button
               variant="ghost"
               size="sm"
-              aria-label={`View ${row.user?.name || row.emp_code}`}
+              aria-label={`View ${employeeLogin(row).name || row.emp_code}`}
               title="View"
               onClick={() => router.push(`/hrms/employees/${row.id}`)}
             >
@@ -246,7 +253,7 @@ export default function HrmsEmployeesPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Edit ${row.user?.name || row.emp_code}`}
+                aria-label={`Edit ${employeeLogin(row).name || row.emp_code}`}
                 title="Edit"
                 onClick={() => router.push(`/hrms/employees/${row.id}/edit`)}
               >

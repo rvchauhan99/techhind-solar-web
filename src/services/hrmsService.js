@@ -281,6 +281,26 @@ export const importAnnexureCsv = (file) => {
     .then((r) => r.data);
 };
 
+/** Works out a salary without saving it (used live while HR types). */
+export const previewEmployeeAnnexure = (payload) =>
+  apiClient.post("/hrms/employees/annexure/preview", payload).then((r) => r.data);
+
+/** Employees with the gross, CTC and take-home of their current annexure. */
+export const listAnnexureRegister = (params) =>
+  apiClient.get("/hrms/employees/annexure/register", { params }).then((r) => r.data);
+
+export const getSalaryRules = () => apiClient.get("/hrms/salary-settings").then((r) => r.data);
+
+export const updateSalaryRules = (payload) =>
+  apiClient.put("/hrms/salary-settings", payload).then((r) => r.data);
+
+/** Default probation, PF default and the department head for a new employee. */
+export const getEmployeeFormDefaults = (params) =>
+  apiClient.get("/hrms/employees/form-defaults", { params }).then((r) => r.data);
+
+export const lookupBankIfsc = (code) =>
+  apiClient.get(`/hrms/employees/ifsc/${encodeURIComponent(code)}`).then((r) => r.data);
+
 export const listEmployeeSalaryIncrements = (employeeId) =>
   apiClient
     .get(`/hrms/employees/${employeeId}/annexure/increments`)
@@ -843,6 +863,12 @@ const hrmsService = {
   importAnnexureCsv,
   listEmployeeSalaryIncrements,
   createEmployeeSalaryIncrement,
+  previewEmployeeAnnexure,
+  listAnnexureRegister,
+  getSalaryRules,
+  updateSalaryRules,
+  getEmployeeFormDefaults,
+  lookupBankIfsc,
   listEmployeeDocuments,
   uploadEmployeeDocument,
   getEmployeeDocumentUrl,

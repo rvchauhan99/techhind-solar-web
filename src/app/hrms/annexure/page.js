@@ -13,21 +13,25 @@ import CsvImportDialog from "@/components/common/CsvImportDialog";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
+import { employeeLogin } from "@/utils/employeeLogin";
 import * as hrmsService from "@/services/hrmsService";
 import { listBranches } from "@/services/companyService";
+import { rupees } from "@/app/hrms/components/salary/salaryFields";
 import AnnexureFilterPanel from "./components/AnnexureFilterPanel";
 
 const MODULE_KEY = "hrms_annexure";
 
 const IMPORT_GUIDELINES = [
-  "Download the sample CSV. It lists every active employee with their current monthly amounts.",
-  "Edit the monthly amounts. Keep emp_code and the header row as they are; employee_name is only for reference.",
-  "basic_salary_per_month is required. Blank amounts count as 0, and a blank net_take_home is calculated for you.",
-  "Per-annum values and totals are calculated automatically when the file is saved.",
+  "Download the sample CSV. It lists every active employee with their current monthly gross.",
+  "Type the new gross_per_month. Amounts left blank are calculated by Salary Rules; amounts you type are kept.",
+  "pf_applies: Yes or No. Leave it blank to keep the employee's present setting.",
+  "Keep emp_code and the header row as they are; employee_name is only for reference.",
+  "Take-home, CTC and yearly amounts are always calculated.",
   "Upload the file. If some rows fail, download the Error CSV, fix those rows and upload it again.",
 ];
 
 const EMPTY_FILTERS = {
+  issue: "",
   status: "active",
   department_id: "",
   designation_id: "",
@@ -44,14 +48,14 @@ function initials(name) {
 }
 
 function EmployeeCell({ row }) {
-  const name = row.user?.name || "Unnamed";
+  const { name } = employeeLogin(row);
   return (
     <div className="flex items-center gap-2">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1b365d]/10 text-[11px] font-semibold text-[#1b365d]">
-        {initials(row.user?.name)}
+        {initials(name)}
       </span>
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-foreground">{name}</div>
+        <div className="truncate text-sm font-medium text-foreground">{name || "Unnamed"}</div>
         <div className="truncate text-xs text-muted-foreground">{row.emp_code}</div>
       </div>
     </div>
@@ -87,6 +91,7 @@ export default function HrmsAnnexureLandingPage() {
     const status =
       filters.status && filters.status !== "all" ? filters.status : undefined;
     return {
+      issue: filters.issue || undefined,
       search: q.trim() || undefined,
       status,
       department_id: filters.department_id || undefined,
@@ -99,6 +104,7 @@ export default function HrmsAnnexureLandingPage() {
 
   const advancedActiveCount = useMemo(() => {
     let n = 0;
+    if (filters.issue) n += 1;
     if (filters.department_id) n += 1;
     if (filters.designation_id) n += 1;
     if (filters.branch_id) n += 1;
@@ -109,6 +115,7 @@ export default function HrmsAnnexureLandingPage() {
 
   const handleApplyFilters = (next) => {
     setFilters({
+      issue: next.issue || "",
       status: next.status || "active",
       department_id: next.department_id || "",
       designation_id: next.designation_id || "",
@@ -155,7 +162,7 @@ export default function HrmsAnnexureLandingPage() {
 
   const fetcher = useCallback(
     async ({ page, limit }) => {
-      const res = await hrmsService.listEmployees({
+      const res = await hrmsService.listAnnexureRegister({
         page,
         limit,
         ...listParams,
@@ -180,13 +187,42 @@ export default function HrmsAnnexureLandingPage() {
         field: "department",
         label: "Department",
         sortable: false,
-        render: (row) => row.department?.title || <span className="text-muted-foreground">—</span>,
+        render: (row) => (
+          <div className="min-w-0 text-sm">
+            <div className="truncate">{row.department?.title || "—"}</div>
+            <div className="truncate text-xs text-muted-foreground">{row.designation?.title || ""}</div>
+          </div>
+        ),
       },
-      {
-        field: "designation",
-        label: "Designation",
+      ...[
+        ["gross", "Gross", "gross_per_month"],
+        ["ctc", "CTC", "ctc_per_month"],
+        ["net", "Take-home", "net_take_home"],
+      ].map(([field, label, key]) => ({
+        field,
+        label,
         sortable: false,
-        render: (row) => row.designation?.title || <span className="text-muted-foreground">—</span>,
+        render: (row) =>
+          row.annexure ? (
+            <span className="tabular-nums">{rupees(row.annexure[key])}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      })),
+      {
+        field: "annexure",
+        label: "Annexure",
+        sortable: false,
+        render: (row) => {
+          if (!row.annexure) return <span className="text-xs text-muted-foreground">Not made</span>;
+          return row.annexure.problem ? (
+            <span className="text-xs font-medium text-amber-700 dark:text-amber-300" title={row.annexure.problem}>
+              Needs correction
+            </span>
+          ) : (
+            <span className="text-xs text-[#00823b]">OK</span>
+          );
+        },
       },
       {
         field: "status",
@@ -203,12 +239,12 @@ export default function HrmsAnnexureLandingPage() {
             <Button
               variant="outline"
               size="sm"
-              aria-label={`Open annexure for ${row.user?.name || row.emp_code}`}
+              aria-label={`Open annexure for ${employeeLogin(row).name || row.emp_code}`}
               title="Open annexure"
               onClick={() => openAnnexure(row.id)}
             >
               <IconExternalLink className="h-4 w-4" />
-              Open annexure
+              Open
             </Button>
           </div>
         ),
@@ -233,7 +269,9 @@ export default function HrmsAnnexureLandingPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title="Annexure"
-        subtitle="Select an employee to view or edit salary CTC breakup and increments"
+        subtitle="Monthly gross, CTC and take-home of every employee"
+        secondaryButtonLabel="Salary Rules"
+        onSecondaryClick={() => router.push("/hrms/annexure/rules")}
         sampleCsvButtonLabel={perm.can_update ? "Sample CSV" : undefined}
         onSampleCsvClick={perm.can_update ? handleSampleCsvClick : undefined}
         importButtonLabel={perm.can_update ? "Import" : undefined}
