@@ -19,18 +19,6 @@ export function currentMonthDefaults(now = new Date()) {
   return { year, month, from: bounds.from, to: bounds.to };
 }
 
-/** Indian FY start year (Apr–Mar). If month >= April, FY starts this year. */
-export function currentFyYear(now = new Date()) {
-  const y = now.getFullYear();
-  const m = now.getMonth() + 1;
-  return String(m >= 4 ? y : y - 1);
-}
-
-export function fyLabel(fyStartYear) {
-  const y = Number(fyStartYear);
-  return `${y}–${y + 1}`;
-}
-
 export function yearSelectOptions(now = new Date()) {
   return [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => ({
     value: String(y),
@@ -43,14 +31,6 @@ export function monthSelectOptions() {
     value: String(i + 1),
     label: new Date(2000, i, 1).toLocaleString("en", { month: "short" }),
   }));
-}
-
-export function fyYearSelectOptions(now = new Date(), span = 3) {
-  const current = Number(currentFyYear(now));
-  return Array.from({ length: span }, (_, i) => {
-    const y = current - (span - 1 - i);
-    return { value: String(y), label: fyLabel(y) };
-  });
 }
 
 /** YYYY-MM for current month (payroll / payout). */

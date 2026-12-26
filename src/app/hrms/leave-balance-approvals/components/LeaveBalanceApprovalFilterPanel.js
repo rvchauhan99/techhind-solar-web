@@ -9,7 +9,6 @@ import HrmsAdvancedFilterShell, {
   buildFilterChips,
   optionLabel,
 } from "@/components/common/HrmsAdvancedFilterShell";
-import { currentFyYear, fyLabel } from "@/components/common/hrmsFilterDates";
 
 export const LEAVE_BALANCE_ACK_STATUS_OPTIONS = [
   { value: "approved", label: "Confirmed" },
@@ -18,7 +17,7 @@ export const LEAVE_BALANCE_ACK_STATUS_OPTIONS = [
 
 const CHIP_LABELS = {
   q: "Search",
-  fy_year: "FY",
+  fy_year: "Leave year",
   status: "Status",
   employee_id: "Employee",
 };
@@ -30,6 +29,7 @@ export default function LeaveBalanceApprovalFilterPanel({
   values = {},
   quickSearch = "",
   fyYearOptions = [],
+  currentYear,
   activeCount = 0,
   defaultOpen = false,
   onQuickSearch,
@@ -43,13 +43,13 @@ export default function LeaveBalanceApprovalFilterPanel({
     () =>
       buildFilterChips(values, CHIP_LABELS, {
         fy_year: (raw) => {
-          if (String(raw) === currentFyYear()) return null;
+          if (String(raw) === currentYear) return null;
           const opt = fyYearOptions.find((o) => String(o.value) === String(raw));
-          return opt?.label || fyLabel(raw);
+          return opt?.label || raw;
         },
         status: (raw) => optionLabel(LEAVE_BALANCE_ACK_STATUS_OPTIONS, raw),
       }),
-    [values, fyYearOptions]
+    [values, fyYearOptions, currentYear]
   );
 
   return (
@@ -62,14 +62,14 @@ export default function LeaveBalanceApprovalFilterPanel({
       quickSearchId="leave-balance-approval-quick-search"
       activeCount={activeCount}
       defaultOpen={defaultOpen}
-      resetLabel="Reset to current FY"
+      resetLabel="Reset to current leave year"
       onQuickSearch={onQuickSearch}
       onApply={onApply}
       onReset={onReset}
       onRemove={onRemove}
       prepareApply={(draft) => ({
         ...draft,
-        fy_year: draft.fy_year || currentFyYear(),
+        fy_year: draft.fy_year || currentYear,
       })}
     >
       {({ draft, setDraftValue }) => (
@@ -77,7 +77,7 @@ export default function LeaveBalanceApprovalFilterPanel({
           <FormField>
             <Select
               name="fy_year"
-              label="Financial year"
+              label="Leave year"
               value={draft.fy_year ?? ""}
               onChange={(e) => setDraftValue("fy_year", e.target.value)}
               size="small"

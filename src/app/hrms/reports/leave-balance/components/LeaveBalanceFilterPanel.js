@@ -28,7 +28,7 @@ export const REMAINING_STATUS_OPTIONS = [
 
 const CHIP_LABELS = {
   q: "Search",
-  fy_year: "FY",
+  fy_year: "Leave year",
   as_of: "As of",
   department_id: "Department",
   designation_id: "Designation",
@@ -67,8 +67,7 @@ export default function LeaveBalanceFilterPanel({
     () =>
       buildFilterChips(values, CHIP_LABELS, {
         fy_year: (raw) =>
-          fyYearOptions.find((o) => String(o.value) === String(raw))?.label ||
-          `${raw}–${Number(raw) + 1}`,
+          fyYearOptions.find((o) => String(o.value) === String(raw))?.label || raw,
         employee_status: (raw) => {
           if (String(raw) === "active") return null;
           return optionLabel(EMPLOYEE_STATUS_OPTIONS, raw);
@@ -88,7 +87,7 @@ export default function LeaveBalanceFilterPanel({
       quickSearchId="leave-balance-quick-search"
       activeCount={activeCount}
       defaultOpen={defaultOpen}
-      resetLabel="Reset to current FY"
+      resetLabel="Reset to current leave year"
       onQuickSearch={onQuickSearch}
       onApply={onApply}
       onReset={onReset}
@@ -99,7 +98,7 @@ export default function LeaveBalanceFilterPanel({
           <FormField>
             <Select
               name="fy_year"
-              label="Financial year"
+              label="Leave year"
               value={draft.fy_year ?? ""}
               onChange={(e) => setDraftValue("fy_year", e.target.value)}
               size="small"

@@ -1,4 +1,5 @@
 import apiClient from "./apiClient";
+import { getReferenceOptionById, getReferenceOptionsSearch } from "./mastersService";
 
 export const listDepartments = (params) =>
   apiClient.get("/hrms/departments", { params }).then((r) => r.data);
@@ -205,6 +206,20 @@ export const cancelLeave = (id) =>
 
 export const decideLeave = (id, payload) =>
   apiClient.post(`/hrms/leaves/${id}/decide`, payload).then((r) => r.data);
+
+export const getEmployeeLeaveStatement = (employeeId, params) =>
+  apiClient.get(`/hrms/employees/${employeeId}/leave-statement`, { params }).then((r) => r.data);
+
+export const adjustEmployeeLeave = (employeeId, payload) =>
+  apiClient.post(`/hrms/employees/${employeeId}/leave-adjustments`, payload).then((r) => r.data);
+
+export const carryForwardLeave = (payload) =>
+  apiClient.post("/hrms/leaves/carry-forward", payload).then((r) => r.data);
+
+export const getLeaveYears = () => apiClient.get("/hrms/leaves/years").then((r) => r.data);
+
+export const updateLeaveYear = (payload) =>
+  apiClient.put("/hrms/leaves/years", payload).then((r) => r.data);
 
 export const getLeaveBalance = (params) =>
   apiClient.get("/hrms/leaves/balance", { params }).then((r) => r.data);
@@ -766,16 +781,14 @@ export const searchHrmsPenalties = (q, params = {}) =>
 export const resolveHrmsPenalty = (id) =>
   getPenalty(id).then((res) => toOption(unwrapRow(res), ["title", "name", "label"]));
 
-/** Role master (User Master roles) — used on Employee form Role picker. */
+/** Roles for the Role picker on employee screens — shared master data, needs no Roles module. */
 export const searchHrmsRoles = (q, params = {}) =>
-  apiClient
-    .get("/role-master/list", {
-      params: { q: q || undefined, status: params.status ?? "active", limit: params.limit ?? 20, page: 1, ...params },
-    })
-    .then((r) => unwrapList(r.data).map((row) => toOption(row, ["name", "title", "label"])));
+  getReferenceOptionsSearch("role.model", { q, status: "active", ...params }).then((rows) =>
+    (rows || []).map((row) => toOption(row, ["name", "title", "label"]))
+  );
 
 export const resolveHrmsRole = (id) =>
-  apiClient.get(`/role-master/${id}`).then((r) => toOption(unwrapRow(r.data), ["name", "title", "label"]));
+  getReferenceOptionById("role.model", id).then((row) => toOption(row, ["name", "title", "label"]));
 
 const hrmsService = {
   listDepartments,

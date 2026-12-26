@@ -19,7 +19,9 @@ import Select, { MenuItem } from "@/components/common/Select";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import HtmlTemplateField from "@/components/common/HtmlTemplateField";
 import StatusBadge from "@/components/common/StatusBadge";
+import { useAuth } from "@/hooks/useAuth";
 import { unwrap } from "@/lib/apiUnwrap";
+import { getAllowedRoutes, isPathAllowedByRoutes } from "@/lib/permissionUtils";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import { employeeLogin } from "@/utils/employeeLogin";
 import * as hrmsService from "@/services/hrmsService";
@@ -27,6 +29,7 @@ import { listAllBranches } from "@/services/companyService";
 import AttendanceCalendar from "@/app/hrms/attendance/components/AttendanceCalendar";
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 import { monthLabel, rupees } from "@/app/hrms/components/salary/salaryFields";
+import LeaveTab from "./LeaveTab";
 import SalaryTab from "./SalaryTab";
 
 /** 2026-08-31 (or a timestamp) as 31/08/2026. */
@@ -69,20 +72,19 @@ const CATEGORY_LABELS = {
 export default function HrmsEmployeeDetailPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { user } = useAuth();
+  const canOpenUser = isPathAllowedByRoutes("/user-master", getAllowedRoutes(user?.modules));
 
   const [emp, setEmp] = useState(null);
   // Employee name as breadcrumb (the profile card below stays as record data).
   usePageHeader({ crumb: emp ? employeeLogin(emp).name || emp.emp_code : undefined, backHref: "/hrms/employees", backLabel: "Employees" });
   const [loading, setLoading] = useState(true);
   const [branches, setBranches] = useState([]);
-  const [quotas, setQuotas] = useState([]);
   const [activateOpen, setActivateOpen] = useState(false);
   const [activating, setActivating] = useState(false);
   const [activateForm, setActivateForm] = useState({ name: "", email: "", mobile_number: "", role_id: "", branch_ids: [] });
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
-  const [quotaForm, setQuotaForm] = useState({ leave_type_id: "", leave_type_label: "", quarterly_leave: "0" });
-  const [savingQuota, setSavingQuota] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [docCategory, setDocCategory] = useState("aadhar_card");
   const [docFile, setDocFile] = useState(null);
@@ -100,15 +102,13 @@ export default function HrmsEmployeeDetailPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [empRes, qRes, docRes, lettersRes, metaRes] = await Promise.all([
+      const [empRes, docRes, lettersRes, metaRes] = await Promise.all([
         hrmsService.getEmployee(id),
-        hrmsService.listEmployeeLeaveQuotas(id).catch(() => null),
         hrmsService.listEmployeeDocuments(id).catch(() => null),
         hrmsService.listEmployeeLetters(id).catch(() => null),
         hrmsService.getLetterTemplateMeta().catch(() => null),
       ]);
       setEmp(unwrap(empRes));
-      setQuotas(unwrap(qRes)?.data || []);
       setDocuments(unwrap(docRes)?.data || []);
       setLetters(unwrap(lettersRes)?.data || []);
       const types = unwrap(metaRes)?.types || [];
@@ -176,37 +176,6 @@ export default function HrmsEmployeeDetailPage() {
       toastErrorFromApi(err, "Deactivate failed");
     } finally {
       setDeactivating(false);
-    }
-  };
-
-  const saveQuota = async (e) => {
-    e.preventDefault();
-    if (!quotaForm.leave_type_id) return;
-    setSavingQuota(true);
-    try {
-      await hrmsService.upsertEmployeeLeaveQuota(id, {
-        leave_type_id: Number(quotaForm.leave_type_id),
-        quarterly_leave: Number(quotaForm.quarterly_leave) || 0,
-      });
-      toastSuccess("Quota saved");
-      setQuotaForm({ leave_type_id: "", leave_type_label: "", quarterly_leave: "0" });
-      const qRes = await hrmsService.listEmployeeLeaveQuotas(id);
-      setQuotas(unwrap(qRes)?.data || []);
-    } catch (err) {
-      toastErrorFromApi(err, "Save quota failed");
-    } finally {
-      setSavingQuota(false);
-    }
-  };
-
-  const deleteQuota = async (quotaId) => {
-    try {
-      await hrmsService.deleteEmployeeLeaveQuota(id, quotaId);
-      toastSuccess("Quota deleted");
-      const qRes = await hrmsService.listEmployeeLeaveQuotas(id);
-      setQuotas(unwrap(qRes)?.data || []);
-    } catch (err) {
-      toastErrorFromApi(err, "Delete quota failed");
     }
   };
 
@@ -391,7 +360,7 @@ export default function HrmsEmployeeDetailPage() {
               <Button size="sm" variant="outline" onClick={() => router.push(`/hrms/employees/${id}/edit`)}>
                 <IconPencil className="h-4 w-4" /> Edit
               </Button>
-              {emp.user_id && (
+              {emp.user_id && canOpenUser && (
                 <Button size="sm" variant="outline" onClick={() => router.push(`/user-master/${emp.user_id}`)}>
                   <IconExternalLink className="h-4 w-4" /> Open User
                 </Button>
@@ -433,7 +402,7 @@ export default function HrmsEmployeeDetailPage() {
         <Tabs defaultValue="overview">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="quotas">Leave Quotas</TabsTrigger>
+            <TabsTrigger value="quotas">Leave</TabsTrigger>
             <TabsTrigger value="annexure">Annexure</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -498,64 +467,7 @@ export default function HrmsEmployeeDetailPage() {
           </TabsContent>
 
           <TabsContent value="quotas">
-            <Card className="p-4 space-y-4">
-              <div className="text-sm font-semibold">Leave Quotas</div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Leave Type</th>
-                      <th className="py-2">Quarterly Entitlement</th>
-                      <th className="py-2 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {quotas.length === 0 && (
-                      <tr><td colSpan={3} className="py-3 text-muted-foreground">No quotas yet.</td></tr>
-                    )}
-                    {quotas.map((q) => (
-                      <tr key={q.id} className="border-b border-border/60">
-                        <td className="py-2">{q.leaveType?.title || q.leave_type?.title || q.leave_type_id}</td>
-                        <td className="py-2">{q.quarterly_leave}</td>
-                        <td className="py-2 text-right">
-                          <Button variant="ghost" size="sm" onClick={() => deleteQuota(q.id)}>
-                            <IconTrash className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <form onSubmit={saveQuota} className="flex flex-wrap items-end gap-2">
-                <div className="min-w-[200px]">
-                  <AutocompleteField
-                    label="Leave Type"
-                    name="leave_type_id"
-                    placeholder="Type to search…"
-                    asyncLoadOptions={(q) => hrmsService.searchHrmsLeaveTypes(q)}
-                    resolveOptionById={(tid) => hrmsService.resolveHrmsLeaveType(tid)}
-                    getOptionLabel={(o) => o?.label ?? o?.title ?? ""}
-                    value={
-                      quotaForm.leave_type_id
-                        ? { id: quotaForm.leave_type_id, value: quotaForm.leave_type_id, label: quotaForm.leave_type_label || "" }
-                        : null
-                    }
-                    onChange={(_e, opt) =>
-                      setQuotaForm((f) => ({
-                        ...f,
-                        leave_type_id: opt?.id != null ? String(opt.id) : "",
-                        leave_type_label: opt?.label ?? opt?.title ?? "",
-                      }))
-                    }
-                  />
-                </div>
-                <div className="w-40">
-                  <Input label="Quarterly" name="quarterly_leave" type="number" value={quotaForm.quarterly_leave} onChange={(e) => setQuotaForm((f) => ({ ...f, quarterly_leave: e.target.value }))} />
-                </div>
-                <Button type="submit" size="sm" loading={savingQuota}><IconPlus className="h-4 w-4" /> Save Quota</Button>
-              </form>
-            </Card>
+            <LeaveTab employee={emp} />
           </TabsContent>
 
           <TabsContent value="annexure">

@@ -14,16 +14,14 @@ import {
   IconCalendarStats,
   IconDownload,
 } from "@tabler/icons-react";
-import { fyYearSelectOptions, currentFyYear } from "@/components/common/hrmsFilterDates";
+import LeaveYearGate from "@/app/hrms/components/LeaveYearGate";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import CompensatoryReportFilterPanel from "./components/CompensatoryReportFilterPanel";
 
-const DEFAULT_FY = currentFyYear();
-
 const EMPTY_FILTERS = {
-  fy_year: DEFAULT_FY,
+  fy_year: "",
   status: "",
   employee_id: "",
   worked_date: "",
@@ -42,14 +40,21 @@ function buildApiParams(filters, q) {
 }
 
 export default function HrmsCompensatoryReportPage() {
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
+  return (
+    <ProtectedRoute>
+      <LeaveYearGate>{(years) => <Report years={years} />}</LeaveYearGate>
+    </ProtectedRoute>
+  );
+}
+
+function Report({ years }) {
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, fy_year: years.current }));
   const [q, setQ] = useState("");
   const [tableKey, setTableKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState({ rows: null, totalDays: null });
   const [summaryLoading, setSummaryLoading] = useState(true);
 
-  const fyYearOptions = useMemo(() => fyYearSelectOptions(), []);
   const apiParams = useMemo(() => buildApiParams(filters, q), [filters, q]);
   const filterPanelValues = useMemo(() => ({ ...filters, q }), [filters, q]);
 
@@ -57,9 +62,9 @@ export default function HrmsCompensatoryReportPage() {
     const keys = ["status", "employee_id", "worked_date", "leave_date"];
     let n = keys.filter((k) => String(filters[k] ?? "").trim() !== "").length;
     if (q.trim()) n += 1;
-    if (filters.fy_year && String(filters.fy_year) !== DEFAULT_FY) n += 1;
+    if (filters.fy_year && String(filters.fy_year) !== years.current) n += 1;
     return n;
-  }, [filters, q]);
+  }, [filters, q, years]);
 
   const loadSummary = useCallback(async () => {
     setSummaryLoading(true);
@@ -82,13 +87,13 @@ export default function HrmsCompensatoryReportPage() {
     setFilters((prev) => ({
       ...prev,
       ...next,
-      fy_year: next.fy_year || prev.fy_year || DEFAULT_FY,
+      fy_year: next.fy_year || prev.fy_year || years.current,
     }));
     setTableKey((k) => k + 1);
   };
 
   const handleResetFilters = () => {
-    setFilters({ ...EMPTY_FILTERS });
+    setFilters({ ...EMPTY_FILTERS, fy_year: years.current });
     setQ("");
     setTableKey((k) => k + 1);
   };
@@ -100,7 +105,7 @@ export default function HrmsCompensatoryReportPage() {
       return;
     }
     if (key === "fy_year") {
-      setFilters((prev) => ({ ...prev, fy_year: DEFAULT_FY }));
+      setFilters((prev) => ({ ...prev, fy_year: years.current }));
     } else {
       setFilters((prev) => ({ ...prev, [key]: "" }));
     }
@@ -138,7 +143,7 @@ export default function HrmsCompensatoryReportPage() {
       const url = window.URL.createObjectURL(new Blob([blob]));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `compensatory-FY${filters.fy_year || "all"}.xlsx`;
+      a.download = `compensatory-${filters.fy_year || "all"}.xlsx`;
       a.click();
       window.URL.revokeObjectURL(url);
       toastSuccess("Export downloaded — matches the selected filters");
@@ -202,86 +207,81 @@ export default function HrmsCompensatoryReportPage() {
     []
   );
 
-  const fyLabel =
-    fyYearOptions.find((o) => o.value === filters.fy_year)?.label ||
-    `${filters.fy_year}–${Number(filters.fy_year) + 1}`;
-
   return (
-    <ProtectedRoute>
-      <ListingPageContainer
-        title="Compensatory Report"
-        subtitle="Approved and requested comp-off for the financial year (Apr–Mar)"
-        actions={
-          <Button size="sm" variant="outline" onClick={onExport} loading={busy}>
-            <IconDownload className="size-4" /> Export
-          </Button>
-        }
-      >
-        <CompensatoryReportFilterPanel
-          values={filterPanelValues}
-          quickSearch={q}
-          fyYearOptions={fyYearOptions}
-          activeCount={advancedActiveCount}
-          defaultOpen={false}
-          onQuickSearch={(v) => {
-            setQ(v || "");
-            setTableKey((k) => k + 1);
-          }}
-          onApply={handleApplyFilters}
-          onReset={handleResetFilters}
-          onRemove={handleRemoveFilter}
-          loadEmployees={(query) => hrmsService.searchHrmsEmployees(query)}
-          resolveEmployee={(id) => hrmsService.resolveHrmsEmployee(id)}
+    <ListingPageContainer
+      title="Compensatory Report"
+      subtitle="Approved and requested comp-off for the leave year"
+      actions={
+        <Button size="sm" variant="outline" onClick={onExport} loading={busy}>
+          <IconDownload className="size-4" /> Export
+        </Button>
+      }
+    >
+      <CompensatoryReportFilterPanel
+        values={filterPanelValues}
+        quickSearch={q}
+        fyYearOptions={years.options}
+        currentYear={years.current}
+        activeCount={advancedActiveCount}
+        defaultOpen={false}
+        onQuickSearch={(v) => {
+          setQ(v || "");
+          setTableKey((k) => k + 1);
+        }}
+        onApply={handleApplyFilters}
+        onReset={handleResetFilters}
+        onRemove={handleRemoveFilter}
+        loadEmployees={(query) => hrmsService.searchHrmsEmployees(query)}
+        resolveEmployee={(id) => hrmsService.resolveHrmsEmployee(id)}
+      />
+
+      <div className="mb-1.5 grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-3">
+        <StatCard
+          compact
+          icon={<IconArrowsExchange size={16} />}
+          label="Rows"
+          value={summary.rows ?? "—"}
+          accentColor="#1b365d"
+          subLabel="Matching the filters"
+          loading={summaryLoading}
         />
+        <StatCard
+          compact
+          icon={<IconClock size={16} />}
+          label="Total days"
+          value={summary.totalDays ?? "—"}
+          accentColor="#00823b"
+          subLabel="Comp-off days in the selection"
+          loading={summaryLoading}
+        />
+        <StatCard
+          compact
+          icon={<IconCalendarStats size={16} />}
+          label="Leave year"
+          value={years.labelFor(filters.fy_year)}
+          accentColor="#f37021"
+          subLabel={filters.status ? `Status: ${filters.status}` : "All statuses"}
+        />
+      </div>
 
-        <div className="mb-1.5 grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-3">
-          <StatCard
-            compact
-            icon={<IconArrowsExchange size={16} />}
-            label="Rows"
-            value={summary.rows ?? "—"}
-            accentColor="#1b365d"
-            subLabel="Matching the filters"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconClock size={16} />}
-            label="Total days"
-            value={summary.totalDays ?? "—"}
-            accentColor="#00823b"
-            subLabel="Comp-off days in the selection"
-            loading={summaryLoading}
-          />
-          <StatCard
-            compact
-            icon={<IconCalendarStats size={16} />}
-            label="Financial year"
-            value={fyLabel || "—"}
-            accentColor="#f37021"
-            subLabel={filters.status ? `Status: ${filters.status}` : "All statuses"}
-          />
-        </div>
-
-        <div className="flex min-h-[320px] flex-1 flex-col">
-          <PaginatedTable
-            key={tableKey}
-            columns={columns}
-            fetcher={fetcher}
-            showSearch={false}
-            height="100%"
-            initialSortBy="worked_date"
-            initialSortOrder="desc"
-            emptyState={
-              <EmptyState
-                icon={IconArrowsExchange}
-                title="No compensatory records"
-                description="No comp-off was recorded for this financial year and status."
-              />
-            }
-          />
-        </div>
-      </ListingPageContainer>
-    </ProtectedRoute>
+      <div className="flex min-h-[320px] flex-1 flex-col">
+        <PaginatedTable
+          key={tableKey}
+          columns={columns}
+          fetcher={fetcher}
+          showSearch={false}
+          height="100%"
+          initialSortBy="worked_date"
+          initialSortOrder="desc"
+          emptyState={
+            <EmptyState
+              icon={IconArrowsExchange}
+              title="No compensatory records"
+              description="No comp-off was recorded for this leave year and status."
+            />
+          }
+        />
+      </div>
+    </ListingPageContainer>
   );
 }

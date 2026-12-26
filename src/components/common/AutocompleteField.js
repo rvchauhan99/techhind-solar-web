@@ -440,6 +440,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
           <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
         </li>
       )}
+      {!isLoading && asyncError && (
+        <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
+      )}
       {!isLoading &&
         !asyncError &&
         filterOptions.map((opt, i) => (
@@ -633,6 +636,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
                   <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
                 </li>
               )}
+              {!isLoading && asyncError && (
+                <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
+              )}
               {!isLoading &&
                 !asyncError &&
                 filterOptions.map((opt, i) => (
@@ -669,6 +675,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
               <li className="px-3 py-2 flex items-center justify-center">
                 <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
               </li>
+            )}
+            {!isLoading && asyncError && (
+              <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
             )}
             {!isLoading &&
               !asyncError &&

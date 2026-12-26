@@ -10,6 +10,7 @@ import {
 import { getSelectedBranchId } from "@/lib/selectedBranchStorage";
 import {
   getAllowedRoutes,
+  isBorrowedLookup,
   isPathAllowedByRoutes,
   normalizePath,
 } from "@/lib/permissionUtils";
@@ -281,7 +282,17 @@ axiosInstance.interceptors.response.use(
       }
     }
 
-    // 403: any permission denied -> redirect to Access Denied page (Back + Home)
+    // A refused dropdown list fails inside its own field; the page stays open.
+    if (
+      status === 403 &&
+      typeof window !== "undefined" &&
+      isBorrowedLookup(originalRequest?.method, originalRequest?.url, window.location.pathname)
+    ) {
+      error.message = "No permission to load this list";
+      return Promise.reject(error);
+    }
+
+    // 403 on the page's own data or an action -> redirect to Access Denied page (Back + Home)
     // Background calls (e.g. sidebar count badges) pass `_silent403: true` to just fail quietly.
     if (status === 403 && typeof window !== "undefined" && !error?.config?._silent403) {
       const pagePath =
