@@ -128,7 +128,8 @@ function ChangeHistory() {
 
   return (
     <ListingPageContainer
-      title="Change history"
+      title="Users Master"
+      recordTitle="Change history"
       backHref="/user-master"
       backLabel="Users"
       filterConfig={[
