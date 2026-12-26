@@ -10,29 +10,34 @@ import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import * as hrmsService from "@/services/hrmsService";
-import { currentFyYear, fyYearSelectOptions } from "@/components/common/hrmsFilterDates";
+import LeaveYearGate from "@/app/hrms/components/LeaveYearGate";
 import LeaveBalanceApprovalFilterPanel from "./components/LeaveBalanceApprovalFilterPanel";
 
 const MODULE_KEY = "hrms_leave_balance_approvals";
-const DEFAULT_FY = currentFyYear();
 
 const EMPTY_FILTERS = {
-  fy_year: DEFAULT_FY,
+  fy_year: "",
   status: "",
   employee_id: "",
 };
 
 export default function HrmsLeaveBalanceApprovalsPage() {
+  return (
+    <ProtectedRoute>
+      <LeaveYearGate>{(years) => <Approvals years={years} />}</LeaveYearGate>
+    </ProtectedRoute>
+  );
+}
+
+function Approvals({ years }) {
   useModulePermission(MODULE_KEY);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, fy_year: years.current }));
   const [q, setQ] = useState("");
   const [tableKey, setTableKey] = useState(0);
 
-  const fyOptions = useMemo(() => fyYearSelectOptions(), []);
-
   const listParams = useMemo(
     () => ({
-      fy_year: filters.fy_year || DEFAULT_FY,
+      fy_year: filters.fy_year,
       status: filters.status || undefined,
       employee_id: filters.employee_id || undefined,
       search: q.trim() || undefined,
@@ -47,13 +52,13 @@ export default function HrmsLeaveBalanceApprovalsPage() {
     if (filters.status) n += 1;
     if (filters.employee_id) n += 1;
     if (q.trim()) n += 1;
-    if (filters.fy_year && filters.fy_year !== DEFAULT_FY) n += 1;
+    if (filters.fy_year && filters.fy_year !== years.current) n += 1;
     return n;
-  }, [filters, q]);
+  }, [filters, q, years]);
 
   const handleApplyFilters = (next) => {
     setFilters({
-      fy_year: next.fy_year || DEFAULT_FY,
+      fy_year: next.fy_year || years.current,
       status: next.status || "",
       employee_id: next.employee_id || "",
     });
@@ -61,14 +66,14 @@ export default function HrmsLeaveBalanceApprovalsPage() {
   };
 
   const handleResetFilters = () => {
-    setFilters({ ...EMPTY_FILTERS });
+    setFilters({ ...EMPTY_FILTERS, fy_year: years.current });
     setQ("");
     setTableKey((k) => k + 1);
   };
 
   const handleRemoveFilter = (key) => {
     if (key === "q") setQ("");
-    else if (key === "fy_year") setFilters((prev) => ({ ...prev, fy_year: DEFAULT_FY }));
+    else if (key === "fy_year") setFilters((prev) => ({ ...prev, fy_year: years.current }));
     else setFilters((prev) => ({ ...prev, [key]: "" }));
     setTableKey((k) => k + 1);
   };
@@ -104,12 +109,9 @@ export default function HrmsLeaveBalanceApprovalsPage() {
       },
       {
         field: "fy_year",
-        label: "FY",
+        label: "Leave year",
         sortable: false,
-        render: (row) =>
-          row.fy_year
-            ? `FY ${row.fy_year}-${String(row.fy_year + 1).slice(-2)}`
-            : "—",
+        render: (row) => years.labelFor(row.fy_year),
       },
       {
         field: "status",
@@ -142,44 +144,43 @@ export default function HrmsLeaveBalanceApprovalsPage() {
   );
 
   return (
-    <ProtectedRoute>
-      <ListingPageContainer
-        title="Leave balance approvals"
-        subtitle="Employee confirmations and disputes of financial-year leave balance"
-      >
-        <LeaveBalanceApprovalFilterPanel
-          values={filterPanelValues}
-          quickSearch={q}
-          fyYearOptions={fyOptions}
-          activeCount={advancedActiveCount}
-          onQuickSearch={(v) => {
-            setQ(v);
-            setTableKey((k) => k + 1);
-          }}
-          onApply={handleApplyFilters}
-          onReset={handleResetFilters}
-          onRemove={handleRemoveFilter}
-          loadEmployees={(query) => hrmsService.searchHrmsEmployees(query)}
-          resolveEmployee={(id) => hrmsService.resolveHrmsEmployee(id)}
-        />
+    <ListingPageContainer
+      title="Leave balance approvals"
+      subtitle="Employee confirmations and disputes of financial-year leave balance"
+    >
+      <LeaveBalanceApprovalFilterPanel
+        values={filterPanelValues}
+        quickSearch={q}
+        fyYearOptions={years.options}
+        currentYear={years.current}
+        activeCount={advancedActiveCount}
+        onQuickSearch={(v) => {
+          setQ(v);
+          setTableKey((k) => k + 1);
+        }}
+        onApply={handleApplyFilters}
+        onReset={handleResetFilters}
+        onRemove={handleRemoveFilter}
+        loadEmployees={(query) => hrmsService.searchHrmsEmployees(query)}
+        resolveEmployee={(id) => hrmsService.resolveHrmsEmployee(id)}
+      />
 
-        <div className="flex min-h-[320px] flex-1 flex-col">
-          <PaginatedTable
-            key={tableKey}
-            columns={columns}
-            fetcher={fetcher}
-            showSearch={false}
-            height="100%"
-            emptyState={
-              <EmptyState
-                icon={IconClipboardCheck}
-                title="No acknowledgements yet"
-                description="When employees confirm or dispute their FY leave balance on Leaves, rows appear here."
-              />
-            }
-          />
-        </div>
-      </ListingPageContainer>
-    </ProtectedRoute>
+      <div className="flex min-h-[320px] flex-1 flex-col">
+        <PaginatedTable
+          key={tableKey}
+          columns={columns}
+          fetcher={fetcher}
+          showSearch={false}
+          height="100%"
+          emptyState={
+            <EmptyState
+              icon={IconClipboardCheck}
+              title="No acknowledgements yet"
+              description="When employees confirm or dispute their leave balance on Leaves, rows appear here."
+            />
+          }
+        />
+      </div>
+    </ListingPageContainer>
   );
 }

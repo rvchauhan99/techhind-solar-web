@@ -10,7 +10,6 @@ import HrmsAdvancedFilterShell, {
   buildFilterChips,
   optionLabel,
 } from "@/components/common/HrmsAdvancedFilterShell";
-import { currentFyYear } from "@/components/common/hrmsFilterDates";
 
 export const COMPENSATORY_REPORT_STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
@@ -20,7 +19,7 @@ export const COMPENSATORY_REPORT_STATUS_OPTIONS = [
 
 const CHIP_LABELS = {
   q: "Search",
-  fy_year: "FY",
+  fy_year: "Leave year",
   status: "Status",
   employee_id: "Employee",
   worked_date: "Worked on",
@@ -34,6 +33,7 @@ export default function CompensatoryReportFilterPanel({
   values = {},
   quickSearch = "",
   fyYearOptions = [],
+  currentYear,
   activeCount = 0,
   defaultOpen = false,
   onQuickSearch,
@@ -47,8 +47,7 @@ export default function CompensatoryReportFilterPanel({
     () =>
       buildFilterChips(values, CHIP_LABELS, {
         fy_year: (raw) =>
-          fyYearOptions.find((o) => String(o.value) === String(raw))?.label ||
-          `${raw}–${Number(raw) + 1}`,
+          fyYearOptions.find((o) => String(o.value) === String(raw))?.label || raw,
         status: (raw) => optionLabel(COMPENSATORY_REPORT_STATUS_OPTIONS, raw),
       }),
     [values, fyYearOptions]
@@ -64,14 +63,14 @@ export default function CompensatoryReportFilterPanel({
       quickSearchId="compensatory-report-quick-search"
       activeCount={activeCount}
       defaultOpen={defaultOpen}
-      resetLabel="Reset to current FY"
+      resetLabel="Reset to current leave year"
       onQuickSearch={onQuickSearch}
       onApply={onApply}
       onReset={onReset}
       onRemove={onRemove}
       prepareApply={(draft) => ({
         ...draft,
-        fy_year: draft.fy_year || currentFyYear(),
+        fy_year: draft.fy_year || currentYear,
       })}
     >
       {({ draft, setDraftValue }) => (
@@ -79,7 +78,7 @@ export default function CompensatoryReportFilterPanel({
           <FormField>
             <Select
               name="fy_year"
-              label="Financial year"
+              label="Leave year"
               value={draft.fy_year ?? ""}
               onChange={(e) => setDraftValue("fy_year", e.target.value)}
               size="small"

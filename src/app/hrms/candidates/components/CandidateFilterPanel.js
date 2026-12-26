@@ -1,95 +1,60 @@
 "use client";
 
-import { useMemo } from "react";
-import Select, { MenuItem } from "@/components/common/Select";
-import FormGrid from "@/components/common/FormGrid";
-import FormField from "@/components/common/FormField";
+import { useEffect, useState } from "react";
 import AutocompleteField from "@/components/common/AutocompleteField";
-import HrmsAdvancedFilterShell, {
-  buildFilterChips,
-  optionLabel,
-} from "@/components/common/HrmsAdvancedFilterShell";
+import Input from "@/components/common/Input";
+import { Button } from "@/components/ui/button";
+import * as hrmsService from "@/services/hrmsService";
 
-const CHIP_LABELS = {
-  q: "Search",
-  stage: "Stage",
-  position_id: "Position",
-};
+const TYPING_PAUSE_MS = 400;
 
-/**
- * Advanced filter toolbar for /hrms/candidates — pipeline stage, position, quick search.
- */
-export default function CandidateFilterPanel({
-  values = {},
-  quickSearch = "",
-  stageOptions = [],
-  activeCount = 0,
-  defaultOpen = false,
-  onQuickSearch,
-  onApply,
-  onReset,
-  onRemove,
-  loadPositions,
-  resolvePosition,
-}) {
-  const chips = useMemo(
-    () =>
-      buildFilterChips(values, CHIP_LABELS, {
-        stage: (raw) => optionLabel(stageOptions, raw),
-      }),
-    [values, stageOptions]
-  );
+/** Search and open position. The step is chosen with the tabs above the list. */
+export default function CandidateFilterPanel({ positionId, search, onSearch, onPosition }) {
+  const [text, setText] = useState(search);
+
+  useEffect(() => {
+    const timer = setTimeout(() => text !== search && onSearch(text), TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [text, search, onSearch]);
 
   return (
-    <HrmsAdvancedFilterShell
-      panelId="candidate-advanced-filters"
-      values={values}
-      chips={chips}
-      quickSearch={quickSearch}
-      quickSearchPlaceholder="Quick Search (Name / Mobile / Email)"
-      quickSearchId="candidate-quick-search"
-      activeCount={activeCount}
-      defaultOpen={defaultOpen}
-      resetLabel="Reset filters"
-      onQuickSearch={onQuickSearch}
-      onApply={onApply}
-      onReset={onReset}
-      onRemove={onRemove}
-    >
-      {({ draft, setDraftValue }) => (
-        <FormGrid cols={3}>
-          <FormField>
-            <Select
-              name="stage"
-              label="Pipeline stage"
-              value={draft.stage ?? ""}
-              onChange={(e) => setDraftValue("stage", e.target.value)}
-              size="small"
-              fullWidth
-            >
-              <MenuItem value="">All stages</MenuItem>
-              {stageOptions.map((o) => (
-                <MenuItem key={o.value} value={o.value}>
-                  {o.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormField>
-          <FormField>
-            <AutocompleteField
-              label="Position"
-              placeholder="Type to search…"
-              asyncLoadOptions={loadPositions}
-              resolveOptionById={resolvePosition}
-              getOptionLabel={(o) => o?.label ?? ""}
-              value={draft.position_id || null}
-              onChange={(_e, opt) =>
-                setDraftValue("position_id", opt?.id != null ? String(opt.id) : "")
-              }
-            />
-          </FormField>
-        </FormGrid>
-      )}
-    </HrmsAdvancedFilterShell>
+    <div className="mb-2 flex flex-wrap items-end gap-2">
+      <div className="w-full sm:w-72">
+        <Input
+          label="Search"
+          name="candidate_search"
+          type="search"
+          placeholder="Name, position, mobile or email"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      <div className="w-full sm:w-64">
+        <AutocompleteField
+          label="Open position"
+          name="position_id"
+          placeholder="All positions"
+          asyncLoadOptions={(q) => hrmsService.searchHrmsPositions(q)}
+          resolveOptionById={(id) => hrmsService.resolveHrmsPosition(id)}
+          getOptionLabel={(o) => o?.label ?? ""}
+          value={positionId || null}
+          onChange={(_e, opt) => onPosition(opt?.id != null ? String(opt.id) : "")}
+        />
+      </div>
+      {text || positionId ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setText("");
+            onSearch("");
+            onPosition("");
+          }}
+        >
+          Clear
+        </Button>
+      ) : null}
+    </div>
   );
 }

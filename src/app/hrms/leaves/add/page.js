@@ -18,6 +18,7 @@ import { IconCalendarPlus } from "@tabler/icons-react";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
+import { balanceHint, daysText, showDate } from "@/app/hrms/leave-types/leaveRules";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +30,8 @@ const countDays = (form) => {
   const diff = Math.round((end - start) / DAY_MS) + 1;
   return diff > 0 ? diff : 0;
 };
+
+const localToday = () => new Date().toLocaleDateString("en-CA");
 
 export default function HrmsLeaveAddPage() {
   const router = useRouter();
@@ -45,14 +48,22 @@ export default function HrmsLeaveAddPage() {
     is_emergency: false,
   });
 
+  // For leave on a later date, show the balance of that day: more may be credited by then.
+  const balanceDate = form.start_date > localToday() ? form.start_date : "";
   useEffect(() => {
+    let cancelled = false;
     hrmsService
-      .getLeaveBalance({})
+      .getLeaveBalance(balanceDate ? { as_of: balanceDate } : {})
       .then((res) => {
-        setBalances(unwrap(res)?.data || []);
+        if (!cancelled) setBalances(unwrap(res)?.data || []);
       })
-      .catch(() => setBalances([]));
-  }, []);
+      .catch(() => {
+        if (!cancelled) setBalances([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [balanceDate]);
 
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -114,8 +125,8 @@ export default function HrmsLeaveAddPage() {
             {balances.filter((b) => b.counts_toward_balance && b.remaining != null).length > 0 && (
               <div className="rounded-lg border border-border bg-card p-3">
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Your balances
-                  {balances[0]?.fy_year ? ` · FY ${balances[0].fy_year}–${Number(balances[0].fy_year) + 1}` : ""}
+                  {balanceDate ? `Your balances on ${showDate(balanceDate)}` : "Your balances"}
+                  {balances[0]?.fy?.label ? ` · ${balances[0].fy.label}` : ""}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                   {balances
@@ -137,6 +148,9 @@ export default function HrmsLeaveAddPage() {
                           </Badge>
                           <span className="text-xs text-muted-foreground">/ {b.entitlement}</span>
                         </div>
+                        {b.locked_until ? (
+                          <div className="text-[11px] text-muted-foreground">From {showDate(b.locked_until)}</div>
+                        ) : null}
                       </div>
                     ))}
                 </div>
@@ -175,10 +189,10 @@ export default function HrmsLeaveAddPage() {
                       </p>
                     ) : (
                       <p className={`mt-1 text-xs ${overBalance ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                        Remaining {selectedBalance.remaining ?? "—"} of {selectedBalance.entitlement ?? "—"} days
                         {overBalance
-                          ? ` — you are asking for ${requestedDays} days, which exceeds your balance.`
-                          : ` for FY ${selectedBalance.fy?.label || selectedBalance.fy_year || ""}`}
+                          ? `You have ${daysText(selectedBalance.remaining)} and are asking for ${requestedDays}. If approved, this will be leave without pay.`
+                          : `${daysText(selectedBalance.remaining)} available`}
+                        {balanceHint(selectedBalance) ? ` ${balanceHint(selectedBalance)}.` : ""}
                       </p>
                     )
                   ) : null}

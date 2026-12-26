@@ -261,7 +261,7 @@ export default function HrmsLeavesPage() {
         note: status === "rejected" ? disputeNote.trim() : undefined,
         balance_snapshot: balanceText ? { summary: balanceText } : undefined,
       });
-      toastSuccess(status === "approved" ? "Leave balance confirmed for this FY" : "Dispute recorded");
+      toastSuccess(status === "approved" ? "Leave balance confirmed for this leave year" : "Dispute recorded");
       setFyDialog(null);
       setDisputeNote("");
       loadFyAck();
@@ -446,7 +446,7 @@ export default function HrmsLeavesPage() {
           <div className="mb-3 flex flex-col gap-2 rounded-md border border-[#f37021]/40 bg-[#f37021]/5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
-                Confirm your FY {fyAck.fy_year}–{String(fyAck.fy_year + 1).slice(-2)} leave balance
+                Confirm your leave balance for {fyAck.fy?.label || fyAck.fy_year}
               </p>
               <p className="text-xs text-muted-foreground truncate">
                 {balanceText || "Open to review remaining balance, then confirm or dispute."}
@@ -588,7 +588,7 @@ export default function HrmsLeavesPage() {
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {fyDialog === "confirm"
-                  ? "This records that you agree with the remaining leave balance for the current financial year. It does not change any balances."
+                  ? "This records that you agree with the remaining leave balance for the current leave year. It does not change any balances."
                   : "Describe what looks wrong. HR can see your dispute on Leave balance approvals. Balances are not changed."}
               </AlertDialogDescription>
             </AlertDialogHeader>

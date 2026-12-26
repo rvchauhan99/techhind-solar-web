@@ -11,22 +11,11 @@ import FormGrid from "@/components/common/FormGrid";
 import FormField from "@/components/common/FormField";
 import Input from "@/components/common/Input";
 import Textarea from "@/components/common/Textarea";
-import DateTimeField from "@/components/common/DateTimeField";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi, toastInfo } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
-
-/** Optional interview time: ISO string, or null when blank / unparsable. */
-function toOptionalIso(value) {
-  const raw = value && typeof value === "object" && value.target != null ? value.target.value : value;
-  if (raw == null || raw === "") return null;
-  const str = String(raw).trim();
-  if (!str || str.toLowerCase() === "invalid date") return null;
-  const d = new Date(str);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
 
 function extractFromResumeText(text) {
   const out = {};
@@ -73,9 +62,6 @@ export default function HrmsCandidateAddPage() {
     mobile: "",
     reference: "",
     notes: "",
-    interview_datetime: "",
-    taken_by: "",
-    taken_by_label: "",
     job_desc_snapshot: "",
   });
   const [errors, setErrors] = useState({});
@@ -136,8 +122,6 @@ export default function HrmsCandidateAddPage() {
         mobile: form.mobile.trim(),
         reference: form.reference.trim(),
         notes: form.notes.trim() || null,
-        interview_datetime: toOptionalIso(form.interview_datetime),
-        taken_by: form.taken_by ? Number(form.taken_by) : null,
         job_desc_snapshot: form.job_desc_snapshot.trim() || null,
       });
       const created = unwrap(createdRes) || createdRes;
@@ -162,7 +146,7 @@ export default function HrmsCandidateAddPage() {
             <FormSection
               variant="card"
               title="Candidate"
-              description="Linked to an active open position. Stage starts at Applied. Invite email is sent on create."
+              description="The candidate starts at the Application step and gets an email with the interview form."
             >
               <FormGrid>
                 <FormField>
@@ -242,38 +226,6 @@ export default function HrmsCandidateAddPage() {
                     error={!!errors.mobile}
                     helperText={errors.mobile}
                     required
-                  />
-                </FormField>
-                <FormField>
-                  <DateTimeField
-                    label="Interview Date and Time"
-                    name="interview_datetime"
-                    value={form.interview_datetime}
-                    onChange={(e) => setField("interview_datetime", e?.target?.value ?? "")}
-                    error={!!errors.interview_datetime}
-                    helperText={errors.interview_datetime}
-                  />
-                </FormField>
-                <FormField>
-                  <AutocompleteField
-                    label="First Interview By"
-                    name="taken_by"
-                    placeholder="Type to search…"
-                    asyncLoadOptions={(q) => hrmsService.searchHrmsEmployees(q)}
-                    resolveOptionById={(eid) => hrmsService.resolveHrmsEmployee(eid)}
-                    getOptionLabel={(o) => o?.label ?? o?.name ?? ""}
-                    value={
-                      form.taken_by
-                        ? { id: form.taken_by, value: form.taken_by, label: form.taken_by_label || "" }
-                        : null
-                    }
-                    onChange={(_e, opt) => {
-                      const uid = opt?.user_id ?? opt?.id ?? opt?.value ?? "";
-                      setField("taken_by", uid !== "" ? String(uid) : "");
-                      setField("taken_by_label", opt?.label ?? opt?.name ?? "");
-                    }}
-                    error={!!errors.taken_by}
-                    helperText={errors.taken_by}
                   />
                 </FormField>
                 <FormField className="sm:col-span-2">

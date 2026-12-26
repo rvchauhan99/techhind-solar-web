@@ -23,6 +23,8 @@ import { toastSuccess, toastErrorFromApi, getApiErrorMessage } from "@/utils/toa
 import * as hrmsService from "@/services/hrmsService";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
 import LeaveTypeForm from "./LeaveTypeForm";
+import LeaveYearSetting from "./LeaveYearSetting";
+import { carryText, creditText, joiningText, yearlyDays } from "./leaveRules";
 import HrmsLightFilterPanel, {
   countHrmsLightActiveFilters,
   createHrmsLightFilterHandlers,
@@ -194,25 +196,28 @@ export default function HrmsLeaveTypesPage() {
       },
       {
         field: "quarterly_leave",
-        label: "Quarterly entitlement",
+        label: "Days per year",
         sortable: false,
-        render: (row) => (
-          <span className="font-semibold text-foreground">
-            {row.quarterly_leave}
-            <span className="ml-1 text-xs font-normal text-muted-foreground">days / quarter</span>
-          </span>
-        ),
+        render: (row) => <span className="font-semibold text-foreground">{yearlyDays(row)}</span>,
       },
       {
-        field: "counts_toward_balance",
-        label: "Counts to balance",
+        field: "credit_frequency",
+        label: "Credited",
         sortable: false,
         render: (row) =>
-          row.counts_toward_balance === false ? (
-            <Badge variant="secondary">Not counted</Badge>
-          ) : (
-            <Badge variant="success">Counted</Badge>
-          ),
+          row.counts_toward_balance === false ? <Badge variant="secondary">No balance kept</Badge> : creditText(row),
+      },
+      {
+        field: "prorate_joining",
+        label: "New joiners",
+        sortable: false,
+        render: (row) => (row.counts_toward_balance === false ? "—" : joiningText(row)),
+      },
+      {
+        field: "carry_forward",
+        label: "Carry forward",
+        sortable: false,
+        render: (row) => (row.counts_toward_balance === false ? "—" : carryText(row)),
       },
       {
         field: "status",
@@ -269,7 +274,7 @@ export default function HrmsLeaveTypesPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title="Leave Types"
-        subtitle="Leave types and quarterly entitlement"
+        subtitle="Days per year and the rules for each leave type"
         addButtonLabel={perm.can_create ? "Add Leave Type" : undefined}
         onAddClick={perm.can_create ? handleOpenAddModal : undefined}
       >
@@ -285,6 +290,8 @@ export default function HrmsLeaveTypesPage() {
           onReset={filterHandlers.onReset}
           onRemove={filterHandlers.onRemove}
         />
+
+        <LeaveYearSetting canUpdate={perm.can_update} />
 
         <div className="mb-1.5 grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2">
           <StatCard
@@ -328,7 +335,7 @@ export default function HrmsLeaveTypesPage() {
               description={
                 advancedActiveCount
                   ? "Try clearing the filters to see all leave types."
-                  : "Add leave types (Casual, Sick, Earned…) with a quarterly entitlement."
+                  : "Add leave types (Casual, Sick, Earned…) with the days per year."
               }
               actionLabel={perm.can_create ? "Add Leave Type" : undefined}
               onAction={perm.can_create ? handleOpenAddModal : undefined}
@@ -401,7 +408,8 @@ export default function HrmsLeaveTypesPage() {
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
                     <th className="py-2">When</th>
-                    <th className="py-2">Quarterly</th>
+                    <th className="py-2">Days per year</th>
+                    <th className="py-2">Credited</th>
                     <th className="py-2">Status</th>
                     <th className="py-2">By</th>
                   </tr>
@@ -409,7 +417,7 @@ export default function HrmsLeaveTypesPage() {
                 <tbody>
                   {historyLoading && (
                     <tr>
-                      <td colSpan={4} className="py-3">
+                      <td colSpan={5} className="py-3">
                         <div className="space-y-1.5">
                           <div className="h-3 w-full animate-pulse rounded bg-muted" />
                           <div className="h-3 w-4/5 animate-pulse rounded bg-muted" />
@@ -419,12 +427,13 @@ export default function HrmsLeaveTypesPage() {
                     </tr>
                   )}
                   {!historyLoading && historyRows.length === 0 && (
-                    <tr><td colSpan={4} className="py-3 text-muted-foreground">No history yet — entitlement changes will appear here.</td></tr>
+                    <tr><td colSpan={5} className="py-3 text-muted-foreground">No history yet — entitlement changes will appear here.</td></tr>
                   )}
                   {historyRows.map((h) => (
                     <tr key={h.id} className="border-b border-border/60">
                       <td className="py-2">{h.created_at ? new Date(h.created_at).toLocaleString() : "—"}</td>
-                      <td className="py-2">{h.quarterly_leave}</td>
+                      <td className="py-2">{yearlyDays(h)}</td>
+                      <td className="py-2">{h.rules ? creditText(h.rules, yearlyDays(h)) : "—"}</td>
                       <td className="py-2"><StatusBadge status={h.status} /></td>
                       <td className="py-2">{h.changed_by ?? "—"}</td>
                     </tr>

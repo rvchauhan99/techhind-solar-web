@@ -27,11 +27,8 @@ export { default as HrmsAdvancedFilterShell, buildFilterChips, optionLabel } fro
 export {
   monthDateBounds,
   currentMonthDefaults,
-  currentFyYear,
-  fyLabel,
   yearSelectOptions,
   monthSelectOptions,
-  fyYearSelectOptions,
   currentMonthKey,
 } from "./hrmsFilterDates";
 export { default as InquiryFilterPanel, INQUIRY_FILTER_KEYS } from "./InquiryFilterPanel";
