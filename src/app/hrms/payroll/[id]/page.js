@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { IconDownload, IconArrowLeft, IconMessageCircle, IconCheck } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import StatusBadge from "@/components/common/StatusBadge";
+import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -110,6 +111,7 @@ export default function PayrollSlipPage() {
               status={row.is_acknowledged ? "approved" : "pending"}
               label={row.is_acknowledged ? "Acknowledged" : "Not acknowledged"}
             />
+            <ActionBy by={row.acknowledged_by_name} at={row.acknowledged_at} className="flex flex-wrap gap-x-2" />
             <span>
               {row.salary_month} · {row.department_title || "—"} · {row.designation_title || "—"}
             </span>
@@ -157,7 +159,7 @@ export default function PayrollSlipPage() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-border bg-navy p-4 text-white">
+        <div className="rounded-lg border border-border bg-[#1b365d] p-4 text-white">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">NET PAYABLE</span>
             <span className="text-xl font-semibold tabular-nums">{money(row.net_amount)}</span>
@@ -170,11 +172,13 @@ export default function PayrollSlipPage() {
               <IconMessageCircle className="size-4" /> Query
             </p>
             <p className="text-muted-foreground">{row.query_text}</p>
+            <ActionBy at={row.query_raised_at} />
             <p className="mt-1 text-xs">
               {row.is_solved
                 ? `Resolved${row.resolution_note ? `: ${row.resolution_note}` : ""}`
                 : "Open"}
             </p>
+            {row.is_solved ? <ActionBy by={row.solved_by_name} at={row.solved_at} /> : null}
           </div>
         )}
       </div>

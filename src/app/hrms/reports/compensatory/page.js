@@ -7,6 +7,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
+import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import {
   IconArrowsExchange,
@@ -193,7 +194,12 @@ function Report({ years }) {
         field: "status",
         label: "Status",
         sortable: false,
-        render: (row) => <StatusBadge status={row.status} />,
+        render: (row) => (
+          <div className="space-y-0.5">
+            <StatusBadge status={row.status} />
+            <ActionBy by={row.decided_by_name} at={row.decided_at} />
+          </div>
+        ),
       },
       {
         field: "decision_note",

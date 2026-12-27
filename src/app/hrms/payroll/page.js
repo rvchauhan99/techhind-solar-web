@@ -28,6 +28,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
+import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
@@ -259,10 +260,13 @@ export default function HrmsPayrollPage() {
         label: "Ack",
         sortable: false,
         render: (row) => (
-          <StatusBadge
-            status={row.is_acknowledged ? "approved" : "pending"}
-            label={row.is_acknowledged ? "Acked" : "Pending"}
-          />
+          <div className="space-y-0.5">
+            <StatusBadge
+              status={row.is_acknowledged ? "approved" : "pending"}
+              label={row.is_acknowledged ? "Acked" : "Pending"}
+            />
+            <ActionBy by={row.acknowledged_by_name} at={row.acknowledged_at} />
+          </div>
         ),
       },
       {

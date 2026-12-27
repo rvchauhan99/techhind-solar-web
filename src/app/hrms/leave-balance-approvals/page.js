@@ -6,6 +6,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatusBadge from "@/components/common/StatusBadge";
+import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
@@ -136,8 +137,7 @@ function Approvals({ years }) {
         field: "decided_at",
         label: "Decided",
         sortable: false,
-        render: (row) =>
-          row.decided_at ? new Date(row.decided_at).toLocaleString("en-IN") : "—",
+        render: (row) => <ActionBy by={row.employee?.user?.name} at={row.decided_at} />,
       },
     ],
     []

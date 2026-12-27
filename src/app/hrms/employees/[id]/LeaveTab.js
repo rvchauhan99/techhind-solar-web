@@ -10,6 +10,7 @@ import Input from "@/components/common/Input";
 import Loader from "@/components/common/Loader";
 import { balanceHint, daysText, plusMinus, showDate, yearlyDays } from "@/app/hrms/leave-types/leaveRules";
 import useModulePermission from "@/hooks/useModulePermission";
+import { formatDateTime } from "@/utils/dateTime";
 import { unwrap } from "@/lib/apiUnwrap";
 import { getApiErrorMessage, toastErrorFromApi, toastSuccess } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
@@ -38,7 +39,7 @@ function StatementTable({ statement }) {
               <td className="py-2 pr-3">
                 {row.text}
                 {row.note || row.by ? (
-                  <div className="text-xs text-muted-foreground">{[row.note, row.by].filter(Boolean).join(" · ")}</div>
+                  <div className="text-xs text-muted-foreground">{[row.note, row.by, row.by && formatDateTime(row.at)].filter(Boolean).join(" · ")}</div>
                 ) : null}
               </td>
               <td className="py-2 pr-3 text-right tabular-nums">{plusMinus(row.days)}</td>
