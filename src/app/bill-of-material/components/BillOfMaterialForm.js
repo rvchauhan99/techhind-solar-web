@@ -16,6 +16,50 @@ import { Button } from "@/components/ui/button";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 
+/** Substitutes of a BOM line as [{ id, label }]. */
+function getLineSubstitutes(detail, allProducts) {
+  const known = detail?.substitute_products || [];
+  return (detail?.substitute_product_ids || []).map((id) => {
+    const product =
+      known.find((p) => Number(p.id) === Number(id)) ||
+      (allProducts || []).find((p) => Number(p.id) === Number(id));
+    return { id: Number(id), label: product ? product.product_name || formatProductAutocompleteLabel(product) : `#${id}` };
+  });
+}
+
+/** Whole-rupee amounts of the line's own substitutes; blank or 0 is left out. */
+function toPriceEffectPayload(detail) {
+  const effects = {};
+  (detail.substitute_product_ids || []).forEach((id) => {
+    const amount = Math.round(Number(detail.substitute_price_effects?.[id]));
+    if (Number.isFinite(amount) && amount !== 0) effects[id] = amount;
+  });
+  return effects;
+}
+
+function SubstitutePriceEffects({ idPrefix, substitutes, effects, onChange }) {
+  return (
+    <div className="space-y-1">
+      {substitutes.map((sub) => (
+        <label key={sub.id} className="flex items-center justify-between gap-2 text-xs">
+          <span className="min-w-0 break-words">{sub.label}</span>
+          <input
+            type="number"
+            step="1"
+            name={`${idPrefix}_price_effect_${sub.id}`}
+            aria-label={`Price effect of ${sub.label}`}
+            className="h-8 w-28 shrink-0 rounded-md border border-input bg-background px-2 text-right text-sm"
+            placeholder="0"
+            value={effects?.[sub.id] ?? ""}
+            onChange={(e) => onChange(sub.id, e.target.value)}
+            onWheel={(e) => e.currentTarget.blur()}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export default function BillOfMaterialForm({
   defaultValues = {},
   onSubmit,
@@ -40,6 +84,7 @@ export default function BillOfMaterialForm({
     description: "",
     substitute_product_ids: [],
     substitute_products: [],
+    substitute_price_effects: {},
   });
   const [currentDetailErrors, setCurrentDetailErrors] = useState({});
 
@@ -180,6 +225,7 @@ export default function BillOfMaterialForm({
         next.product_id = "";
         next.substitute_product_ids = [];
         next.substitute_products = [];
+        next.substitute_price_effects = {};
       }
       if (field === "product_id") {
         const primaryId = Number(value);
@@ -289,6 +335,7 @@ export default function BillOfMaterialForm({
           substitute_products: substituteProducts.filter((p) =>
             substituteIds.includes(Number(p.id))
           ),
+          substitute_price_effects: currentDetail.substitute_price_effects || {},
         },
       ],
     }));
@@ -308,8 +355,23 @@ export default function BillOfMaterialForm({
       description: "",
       substitute_product_ids: [],
       substitute_products: [],
+      substitute_price_effects: {},
     });
     setCurrentDetailErrors({});
+  };
+
+  const handleLinePriceEffectChange = (index, productId, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      bom_detail: prev.bom_detail.map((detail, i) =>
+        i === index
+          ? {
+              ...detail,
+              substitute_price_effects: { ...(detail.substitute_price_effects || {}), [productId]: value },
+            }
+          : detail
+      ),
+    }));
   };
 
   const handleRemoveBomDetail = (index) => {
@@ -386,6 +448,7 @@ export default function BillOfMaterialForm({
         substitute_product_ids: Array.isArray(detail.substitute_product_ids)
           ? detail.substitute_product_ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
           : [],
+        substitute_price_effects: toPriceEffectPayload(detail),
       })),
     };
 
@@ -458,6 +521,7 @@ export default function BillOfMaterialForm({
             .filter((id) => id !== productId)
             .map((id) => productMap[id])
             .filter(Boolean),
+          substitute_price_effects: { ...(detail?.substitute_price_effects || {}) },
         });
         existingProductIds.add(productId);
       });
@@ -648,6 +712,25 @@ export default function BillOfMaterialForm({
             </div>
           </div>
 
+          {(currentDetail.substitute_products || []).length > 0 && (
+            <div className="rounded-lg border border-border bg-muted/20 p-2 mb-2">
+              <p className="text-xs font-medium mb-1">
+                Price effect of each substitute (₹, for the whole line, before GST). Use − to reduce the price.
+              </p>
+              <SubstitutePriceEffects
+                idPrefix="new"
+                substitutes={getLineSubstitutes(currentDetail, options.allProducts)}
+                effects={currentDetail.substitute_price_effects}
+                onChange={(productId, value) =>
+                  setCurrentDetail((prev) => ({
+                    ...prev,
+                    substitute_price_effects: { ...(prev.substitute_price_effects || {}), [productId]: value },
+                  }))
+                }
+              />
+            </div>
+          )}
+
           {errors.bom_detail && (
             <div className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive mb-2">
               {errors.bom_detail}
@@ -669,27 +752,14 @@ export default function BillOfMaterialForm({
                     <tr>
                       <th className="text-left font-medium p-2">Name</th>
                       <th className="text-left font-medium p-2 w-20">Qty</th>
-                      <th className="text-left font-medium p-2">Substitutes</th>
+                      <th className="text-left font-medium p-2">Substitutes &amp; price effect (₹)</th>
                       <th className="text-left font-medium p-2">Description</th>
                       <th className="text-right font-medium p-2 w-14">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {formData.bom_detail.map((detail, index) => {
-                      const substituteLabel =
-                        (detail.substitute_products || [])
-                          .map((p) => p.product_name || formatProductAutocompleteLabel(p))
-                          .filter(Boolean)
-                          .join(", ") ||
-                        (detail.substitute_product_ids || [])
-                          .map((id) => {
-                            const product = (options.allProducts || []).find(
-                              (p) => Number(p.id) === Number(id)
-                            );
-                            return product ? formatProductAutocompleteLabel(product) : `#${id}`;
-                          })
-                          .join(", ") ||
-                        "-";
+                      const substitutes = getLineSubstitutes(detail, options.allProducts);
                       return (
                         <tr key={index} className="border-b border-border last:border-0 hover:bg-muted/20">
                           <td className="p-2 align-middle">
@@ -697,8 +767,17 @@ export default function BillOfMaterialForm({
                               getProductName(detail.product_type_id, detail.product_id)}
                           </td>
                           <td className="p-2 align-middle">{detail.quantity}</td>
-                          <td className="p-2 align-middle text-xs text-muted-foreground max-w-[220px]">
-                            {substituteLabel}
+                          <td className="p-2 align-middle text-xs">
+                            {substitutes.length === 0 ? (
+                              <span className="text-muted-foreground">-</span>
+                            ) : (
+                              <SubstitutePriceEffects
+                                idPrefix={`line-${index}`}
+                                substitutes={substitutes}
+                                effects={detail.substitute_price_effects}
+                                onChange={(productId, value) => handleLinePriceEffectChange(index, productId, value)}
+                              />
+                            )}
                           </td>
                           <td className="p-2 align-middle">{detail.description || "-"}</td>
                           <td className="p-2 text-right align-middle">

@@ -7,11 +7,11 @@ import {
   IconPhoneCall,
   IconFileDescription,
   IconCalendar,
-  IconRefresh,
   IconExternalLink,
   IconSearch,
   IconX,
   IconChevronRight,
+  IconDownload,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +29,12 @@ import AutocompleteField from "@/components/common/AutocompleteField";
 import marketingLeadFollowupService from "@/services/marketingLeadFollowupService";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import LeadFollowupForm from "./components/LeadFollowupForm";
+import { FilterResetIcon } from "@/components/common/FilterCardParts";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import { formatDate } from "@/utils/dataTableUtils";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 
 // ── Extra filter keys not present in LeadListFilterPanel ──────────────────
@@ -177,13 +179,14 @@ function deriveActivePreset(filters = {}) {
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────
-export default function MarketingLeadFollowupPage() {
+function MarketingLeadFollowupPageInner() {
   const router = useRouter();
 
   // ── Filter / pagination state (URL-synced) ───────────────────────────
   const listingState = useListingQueryState({
     defaultLimit: 20,
     filterKeys: ALL_FILTER_KEYS.filter((k) => k !== "q"),
+    remember: true,
   });
   const {
     page,
@@ -642,13 +645,8 @@ export default function MarketingLeadFollowupPage() {
         fullWidth
         addButtonLabel="Add Follow-Up"
         onAddClick={handleOpenAddDialog}
-        exportButtonLabel="Export"
-        onExportClick={handleExport}
-        exportDisabled={exporting}
-      >
-        <div className="flex flex-col flex-1 min-h-0 gap-1">
-          {/* Quick date presets */}
-          <div className="flex items-center gap-1.5 flex-wrap px-0.5 pb-1">
+        actions={
+          <>
             <span className="flex items-center gap-1 text-[10px] text-slate-400 mr-0.5">
               <IconCalendar size={11} /> Quick:
             </span>
@@ -666,11 +664,14 @@ export default function MarketingLeadFollowupPage() {
                 {p.label}
               </button>
             ))}
-            <div className="h-4 w-px bg-slate-200 mx-0.5" />
-            <Button size="sm" variant="outline" onClick={handleFilterClear} className="h-6 text-xs gap-1 px-2">
-              <IconRefresh size={11} /> Reset
+            <FilterResetIcon show onReset={handleFilterClear} />
+            <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="gap-1">
+              <IconDownload className="size-4" /> Export
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="flex flex-col flex-1 min-h-0 gap-1">
 
           {/* Filter panel — same as marketing-leads, with extra followup fields */}
           <LeadListFilterPanel
@@ -875,5 +876,13 @@ export default function MarketingLeadFollowupPage() {
         </Dialog>
       </ListingPageContainer>
     </ProtectedRoute>
+  );
+}
+
+export default function MarketingLeadFollowupPage() {
+  return (
+    <ListingMemory path="/marketing-lead-followup">
+      <MarketingLeadFollowupPageInner />
+    </ListingMemory>
   );
 }

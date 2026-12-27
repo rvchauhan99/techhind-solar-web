@@ -11,9 +11,9 @@ import OrderListFilterPanel, {
     EMPTY_VALUES as ORDER_FILTER_EMPTY_VALUES,
     DATE_FILTER_FIELD_OPTIONS,
 } from "@/components/common/OrderListFilterPanel";
-import { IconCalendar, IconRefresh } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconCalendar } from "@tabler/icons-react";
 import Select, { MenuItem } from "@/components/common/Select";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const DATE_PRESETS = [
     { label: "Today", fn: () => { const d = new Date().toISOString().split("T")[0]; return { order_date_from: d, order_date_to: d }; } },
@@ -54,6 +54,8 @@ export function deriveHomeKpiScope(filters) {
 }
 
 export function DashboardPageContent({ dashboardApiBase = "/home" }) {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Operations Dashboard", subtitle: "Enterprise view of solar pipeline, orders, and fulfillment." });
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [filters, setFilters] = useState(getInitialHomeFilters());
@@ -121,19 +123,13 @@ export function DashboardPageContent({ dashboardApiBase = "/home" }) {
         homeKpiScope === "pending" || homeKpiScope === "cancelled";
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+        <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
             {/* Main Content Container - 1440px max width constrained layout for enterprise standard check */}
-            <div className="mx-auto max-w-[1440px] px-3 py-3 pb-8 space-y-2.5">
+            <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
 
                 {/* Header Title + Inline Filter Panel */}
                 <div ref={filterPanelRef}>
-                    <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                        <div>
-                            <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">Operations Dashboard</h1>
-                            <p className="text-[11px] text-slate-500">
-                                Enterprise view of solar pipeline, orders, and fulfillment.
-                            </p>
-                        </div>
+                    <div className="flex items-center justify-end mb-2 flex-wrap gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="flex items-center gap-1 text-[10px] text-slate-400">
                                 Status:
@@ -223,10 +219,6 @@ export function DashboardPageContent({ dashboardApiBase = "/home" }) {
                                     {p.label}
                                 </button>
                             ))}
-                            <div className="h-4 w-px bg-slate-200 mx-0.5" />
-                            <Button size="sm" variant="outline" onClick={handleClearFilters} className="h-7 text-xs gap-1 px-2">
-                                <IconRefresh size={11} /> Reset
-                            </Button>
                         </div>
                     </div>
 

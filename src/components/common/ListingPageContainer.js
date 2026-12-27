@@ -4,12 +4,14 @@ import Container from "@/components/container";
 import { Button } from "@/components/ui/button";
 import { IconPlus, IconDownload } from "@tabler/icons-react";
 import FilterBar from "@/components/common/FilterBar";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 /**
  * Common shell for listing pages: header (title + Add), optional FilterBar, main content slot.
  * Page owns sidebar state and content; render DetailsSidebar in the page when using view-on-click.
  *
- * @param {string} title - Page title
+ * @param {string} title - Page title (shown in the top bar when the page is not a menu screen)
+ * @param {string} [recordTitle] - Record context shown as an extra breadcrumb (e.g. "Trip #12")
  * @param {string} [addButtonLabel] - Label for primary Add button
  * @param {function(): void} [onAddClick] - Called when Add is clicked
  * @param {string} [exportButtonLabel] - Label for Export button
@@ -25,12 +27,16 @@ import FilterBar from "@/components/common/FilterBar";
  * @param {Object} [filterValues] - Values for FilterBar (keyed by filter key)
  * @param {function(string, string): void} [onFilterChange] - (key, value) for FilterBar
  * @param {function(): void} [onClearFilters] - Optional clear filters callback
+ * @param {boolean} [showFilterLabels] - Render visible labels above FilterBar controls
  * @param {boolean} [fullWidth] - When true, remove max-width constraint so content uses full screen width
  * @param {React.ReactNode} children - Main content (e.g. PaginatedTable or table + pagination)
  */
 export default function ListingPageContainer({
   title,
+  recordTitle,
   subtitle,
+  backHref,
+  backLabel,
   actions,
   fullWidth = false,
   addButtonLabel,
@@ -49,17 +55,35 @@ export default function ListingPageContainer({
   filterValues = {},
   onFilterChange,
   onClearFilters,
+  showFilterLabels = false,
   children,
 }) {
-  return (
-    <Container className={`flex flex-col gap-1 py-1 h-full min-h-0 ${fullWidth ? "w-full max-w-none" : "max-w-[1536px] mx-auto"}`}>
-      <div className="flex flex-shrink-0 justify-between items-start gap-2 border-b border-border pb-1.5">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[#1b365d] tracking-tight">{title}</h1>
-          {subtitle ? <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p> : null}
-        </div>
-        <div className="flex items-center gap-1.5">
-          {actions ?? (
+  // Title + description live in the global top bar (breadcrumb); the page keeps only its actions.
+  // `recordTitle` adds record context as an extra crumb (e.g. "Trip #12").
+  usePageHeader({ title, crumb: recordTitle, subtitle, backHref, backLabel });
+  const hasActions =
+    actions != null ||
+    (onAddClick && addButtonLabel) ||
+    (onSecondaryClick && secondaryButtonLabel) ||
+    (onExportClick && exportButtonLabel) ||
+    (onSampleCsvClick && sampleCsvButtonLabel) ||
+    (onImportClick && importButtonLabel);
+
+  const hasFilterBar = Boolean(filterConfig && filterConfig.length > 0 && onFilterChange);
+
+  const actionButtons = hasActions ? (
+        <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="page-actions">
+          {actions != null ? (
+            <>
+              {actions}
+              {onAddClick && addButtonLabel ? (
+                <Button onClick={onAddClick} size="sm" className="gap-1">
+                  <IconPlus className="size-4" />
+                  {addButtonLabel}
+                </Button>
+              ) : null}
+            </>
+          ) : (
             <>
               {onSecondaryClick && secondaryButtonLabel && (
                 <Button onClick={onSecondaryClick} size="sm" variant="outline" className="gap-1">
@@ -98,14 +122,22 @@ export default function ListingPageContainer({
             </>
           )}
         </div>
-      </div>
+  ) : null;
 
-      {filterConfig && filterConfig.length > 0 && onFilterChange && (
+  return (
+    <Container className={`flex flex-col gap-1 py-1 h-full min-h-0 ${fullWidth ? "w-full max-w-none" : "max-w-[1536px] mx-auto"}`}>
+      {actionButtons && !hasFilterBar ? (
+        <div className="flex flex-shrink-0 flex-wrap justify-end items-center gap-2">{actionButtons}</div>
+      ) : null}
+
+      {hasFilterBar && (
         <FilterBar
           filterConfig={filterConfig}
           values={filterValues}
           onChange={onFilterChange}
           onClear={onClearFilters}
+          showLabels={showFilterLabels}
+          actions={actionButtons}
         />
       )}
 

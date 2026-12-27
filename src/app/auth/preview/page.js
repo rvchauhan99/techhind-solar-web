@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import apiClient from "@/services/apiClient";
 import { setTokens, setStoredProfile } from "@/lib/authStorage";
 import { normalizeEmail } from "@/utils/validators";
-import { getEffectiveTenantKey } from "@/utils/tenantKey";
+import { getEffectiveTenantKey, getWebHost } from "@/utils/tenantKey";
 import Loader from "@/components/common/Loader";
 import { IconSolarElectricity } from "@tabler/icons-react";
 
@@ -45,6 +45,10 @@ export default function PreviewLoginPage() {
         const effectiveTenantKey = getEffectiveTenantKey();
         if (effectiveTenantKey) {
           loginBody.tenant_key = effectiveTenantKey;
+        }
+        const webHost = getWebHost();
+        if (webHost) {
+          loginBody.tenant_host = webHost;
         }
 
         const loginRes = await apiClient.post("/auth/login", loginBody);

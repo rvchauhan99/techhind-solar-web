@@ -20,6 +20,7 @@ import PlannerRemarksSnippet from "@/components/common/PlannerRemarksSnippet";
 import orderService from "@/services/orderService";
 import { toastError } from "@/utils/toast";
 import { formatRupeesInteger } from "@/utils/orderFormatters";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const VIEW_TABS = [
     { value: "kanban", label: "Kanban" },
@@ -43,6 +44,8 @@ const deliveryStatusColor = (status) => {
 };
 
 export default function WarehouseDeliveryOrdersPage() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Pending Delivery Orders", subtitle: "Warehouse manager" });
     const [view, setView] = useState("kanban");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -121,7 +124,6 @@ export default function WarehouseDeliveryOrdersPage() {
 
     return (
         <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-            <Typography variant="h6">Pending Delivery Orders (Warehouse Manager)</Typography>
 
             <Tabs value={view} onChange={handleViewChange} sx={{ mb: 1 }}>
                 {VIEW_TABS.map((tab) => (

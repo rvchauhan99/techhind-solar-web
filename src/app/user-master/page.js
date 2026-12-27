@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { IconTrash, IconEye, IconPencil, IconKey, IconLockOpen } from "@tabler/icons-react";
+import { IconTrash, IconEye, IconPencil, IconKey, IconLockOpen, IconHistory } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,6 +33,7 @@ import DetailsSidebar from "@/components/common/DetailsSidebar";
 import UserForm from "./components/UserForm";
 import { useAuth } from "@/hooks/useAuth";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { isSuperAdminRole } from "@/lib/platformRoleAccess";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 
 const COLUMN_FILTER_KEYS = ["name", "name_op", "email", "email_op", "role_name", "role_name_op", "first_login", "status"];
@@ -47,7 +49,9 @@ const STATUS_OPTIONS = [
 ];
 
 export default function UserListPage() {
-  const { modulePermissions, currentModuleId } = useAuth();
+  const { user, modulePermissions, currentModuleId } = useAuth();
+  const router = useRouter();
+  const canSeeHistory = isSuperAdminRole(user);
   const currentPerm = modulePermissions?.[currentModuleId] || {
     can_create: false,
     can_read: false,
@@ -99,10 +103,10 @@ export default function UserListPage() {
   useEffect(() => {
     setLoadingRoles(true);
     roleService
-      .listRoleMasters()
+      .listRoleMasters({ page: 1, limit: 500 })
       .then((res) => {
-        const data = res?.data || res?.result?.data || res?.rows || [];
-        setRoles(data);
+        const rows = res?.result?.data || res?.data || res?.rows || [];
+        setRoles(Array.isArray(rows) ? rows : []);
       })
       .catch(() => setRoles([]))
       .finally(() => setLoadingRoles(false));
@@ -121,8 +125,8 @@ export default function UserListPage() {
     setLoadingRecord(true);
     try {
       const response = await userService.getUserMaster(id);
-      const result = response?.data || response?.result || response;
-      setSelectedRecord(result);
+      const result = response?.result || response?.data || response;
+      setSelectedRecord(result && typeof result === "object" ? result : null);
       setSidebarOpen(true);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -137,8 +141,8 @@ export default function UserListPage() {
     setServerError(null);
     try {
       const response = await userService.getUserMaster(id);
-      const result = response?.data || response?.result || response;
-      setSelectedRecord(result);
+      const result = response?.result || response?.data || response;
+      setSelectedRecord(result && typeof result === "object" ? result : null);
       setShowEditModal(true);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -301,6 +305,21 @@ export default function UserListPage() {
                 </Button>
               </>
             )}
+            {canSeeHistory && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-8"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/user-master/change-history?user_id=${row.id}`);
+                }}
+                title="Change history"
+                aria-label="Change history"
+              >
+                <IconHistory className="size-4" />
+              </Button>
+            )}
             {(perms || currentPerm)?.can_delete && (
               <Button
                 size="icon"
@@ -321,7 +340,7 @@ export default function UserListPage() {
         ),
       },
     ],
-    [currentPerm, handleOpenSidebar, handleOpenEditModal]
+    [currentPerm, handleOpenSidebar, handleOpenEditModal, canSeeHistory, router]
   );
 
   const fetcher = useMemo(
@@ -532,12 +551,14 @@ export default function UserListPage() {
         exportButtonLabel="Export"
         onExportClick={handleExport}
         exportDisabled={exporting}
+        secondaryButtonLabel={canSeeHistory ? "Change history" : undefined}
+        onSecondaryClick={canSeeHistory ? () => router.push("/user-master/change-history") : undefined}
       >
         <PaginatedTable
           key={tableKey}
           columns={columns}
           fetcher={fetcher}
-          moduleKey="user-master"
+          moduleKey="/user-master"
           height="calc(100vh - 200px)"
           showSearch={false}
           showPagination={false}

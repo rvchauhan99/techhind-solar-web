@@ -11,6 +11,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import Container from "@/components/container";
 import quotationTemplateService from "@/services/quotationTemplateService";
 import { Button as ThemeButton } from "@/components/ui/button";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 const DISTRIBUTOR_LOGO_RULES = {
   minWidth: 80,
@@ -80,6 +81,11 @@ export default function QuotationTemplateConfigPage() {
   const params = useParams();
   const id = params?.id ? Number(params.id) : null;
   const [template, setTemplate] = useState(null);
+  usePageHeader({
+    crumb: template ? `Template images: ${template.name}` : "Template images",
+    backHref: "/quotation/templates",
+    backLabel: "Templates",
+  });
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState({});
   const [viewing, setViewing] = useState({});
@@ -304,19 +310,6 @@ export default function QuotationTemplateConfigPage() {
   return (
     <ProtectedRoute>
       <Container className="flex flex-col gap-2 py-2 max-w-[900px] mx-auto">
-        <div className="flex items-center gap-2">
-          <ThemeButton
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/quotation/templates")}
-            className="text-muted-foreground"
-          >
-            ← Templates
-          </ThemeButton>
-          <h1 className="text-xl font-semibold">
-            Template images {template ? `: ${template.name}` : ""}
-          </h1>
-        </div>
 
         {loading ? (
           <div className="p-8 text-center text-muted-foreground">Loading...</div>

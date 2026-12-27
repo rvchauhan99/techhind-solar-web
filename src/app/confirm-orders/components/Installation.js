@@ -24,7 +24,6 @@ import BarcodeScanner from "@/components/common/BarcodeScanner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import orderService from "@/services/orderService";
 import orderDocumentsService from "@/services/orderDocumentsService";
-import companyService from "@/services/companyService";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import { useAuth } from "@/hooks/useAuth";
 import { toastSuccess, toastError, toastWarning, toastInfo } from "@/utils/toast";
@@ -269,14 +268,13 @@ export default function Installation({ orderId, orderData, onSuccess, amendMode 
 
         let cancelled = false;
         setPermissionCheckLoading(true);
-        companyService
-            .getWarehouseManagers(plannedWarehouseId)
+        orderService
+            .getMyOrderCapabilities(orderData.id)
             .then((res) => {
                 if (cancelled) return;
-                const data = res?.result ?? res ?? {};
-                const managers = Array.isArray(data) ? data : (data?.data && Array.isArray(data.data) ? data.data : []);
-                const isManager = managers.some((m) => Number(m.id) === Number(user.id));
-                setCanPerform(!!isManager || !!isAssignedInstaller);
+                const caps = res?.result ?? res ?? {};
+                const isManager = !!caps.is_warehouse_manager || !!caps.is_installation_manager;
+                setCanPerform(isManager || !!isAssignedInstaller);
             })
             .catch(() => {
                 if (cancelled) return;

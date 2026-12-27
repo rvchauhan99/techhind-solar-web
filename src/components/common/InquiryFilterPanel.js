@@ -59,10 +59,16 @@ export default function InquiryFilterPanel({
 
     const activeCount = Object.values(values || {}).filter((v) => v != null && v !== "").length;
 
-    const [quickSearch, setQuickSearch] = useState("");
+    const [quickSearch, setQuickSearch] = useState(values?.q || "");
 
     const [isSearching, setIsSearching] = useState(false);
     const debounceTimerRef = useRef(null);
+
+    // Show the applied search (after coming back, Clear). Not while the user is typing.
+    const appliedSearch = values?.q || "";
+    useEffect(() => {
+        if (!debounceTimerRef.current) setQuickSearch(appliedSearch);
+    }, [appliedSearch]);
 
     const handleQuickSearchChange = (val) => {
         setQuickSearch(val);
@@ -73,6 +79,7 @@ export default function InquiryFilterPanel({
         }
 
         debounceTimerRef.current = setTimeout(() => {
+            debounceTimerRef.current = null;
             const nextValues = { ...localValues };
 
             // Clear previous specific quick search fields to avoid "AND" logic conflicts
@@ -110,6 +117,7 @@ export default function InquiryFilterPanel({
 
     const getAppliedFiltersSummary = () => {
         const labels = {
+            q: "Search",
             status: "Stage",
             customer_name: "Name",
             mobile_number: "Mobile",

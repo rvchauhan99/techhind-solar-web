@@ -1,0 +1,482 @@
+<title>TechHind Rail & Palette Concept</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: navy icon rail opens a sliding category panel; ⌘K palette searches every destination directly; HRMS gated behind a tenant-flag toggle */
+:root{
+  --bg:#f8fafc; --surface:#ffffff; --surface-2:#eef1f5; --border:#e2e8f0;
+  --fg:#101828; --fg-muted:#64748b; --fg-faint:#94a3b8;
+  --brand-dark:#1b365d; --brand-hover:#142847; --brand-primary:#00823b; --brand-accent:#f37021;
+  --accent-weak:#e3f3ea;
+  --success:#00823b; --success-weak:#e3f3ea; --warning:#c2410c; --warning-weak:#fdf0e6;
+  --shadow: 0 10px 30px -12px rgb(20 24 34 / .18);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1420; --surface:#161c2b; --surface-2:#1c2434; --border:#2b3447;
+    --fg:#e7eaf1; --fg-muted:#98a1b3; --fg-faint:#6c7589;
+    --accent-weak:#163327;
+    --success:#34c77b; --success-weak:#13291e; --warning:#f0a05e; --warning-weak:#33220f;
+    --shadow: 0 10px 30px -12px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1420; --surface:#161c2b; --surface-2:#1c2434; --border:#2b3447;
+  --fg:#e7eaf1; --fg-muted:#98a1b3; --fg-faint:#6c7589;
+  --accent-weak:#163327;
+  --success:#34c77b; --success-weak:#13291e; --warning:#f0a05e; --warning-weak:#33220f;
+  --shadow: 0 10px 30px -12px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;}
+.ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+
+/* ---------- rail (fixed navy brand skin) ---------- */
+.rail{width:68px;flex-shrink:0;background:var(--brand-dark);border-right:1px solid #0f1f3a;
+  display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;z-index:40}
+.rail-brand{width:34px;height:34px;border-radius:10px;background:var(--brand-primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;margin-bottom:10px;flex-shrink:0;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px}
+.rail-btn{position:relative;width:52px;height:44px;border-radius:11px;border:none;background:none;color:#9db3cf;
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rail-btn:hover{background:var(--brand-hover);color:#fff}
+.rail-btn.active{background:var(--brand-hover);color:#fff}
+.rail-btn.has-label{flex-direction:column;height:54px;gap:2px;padding-top:2px}
+.rail-btn .micro{font-size:8.5px;font-weight:700;letter-spacing:.01em;line-height:1}
+.rail-btn .bar{position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--brand-primary);opacity:0}
+.rail-btn.active .bar{opacity:1}
+.rail-spacer{flex:1}
+.rail-bottom{display:flex;flex-direction:column;align-items:center;gap:4px;border-top:1px solid #0f1f3a;padding-top:10px;width:100%}
+
+/* ---------- sliding panel (navy too, matches rail) ---------- */
+.panel-drawer{width:0;overflow:hidden;background:var(--brand-dark);border-right:1px solid #0f1f3a;
+  transition:width .18s ease;flex-shrink:0;display:flex;flex-direction:column;color:#cfe0f5}
+.panel-drawer.open{width:272px}
+.panel-head{padding:16px 16px 10px;flex-shrink:0}
+.panel-head h2{font-family:"Space Grotesk",sans-serif;font-size:15px;margin:0 0 10px;white-space:nowrap;color:#fff}
+.panel-search{display:flex;align-items:center;gap:7px;background:var(--brand-hover);border:1px solid #2a4064;
+  border-radius:8px;padding:6px 9px;white-space:nowrap}
+.panel-search input{border:none;background:none;outline:none;color:#fff;font-size:12.5px;width:100%;font-family:inherit}
+.panel-body{flex:1;overflow-y:auto;padding:4px 10px 10px;white-space:nowrap}
+.sub-heading{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7d96b8;padding:12px 8px 4px;display:flex;align-items:center;gap:6px}
+.soon-pill{font-size:9px;letter-spacing:.03em;text-transform:none;font-weight:700;color:var(--brand-accent);
+  background:rgb(243 112 33 / .15);border-radius:20px;padding:1px 7px}
+.item{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px;color:#aec1dc}
+.item:hover{background:var(--brand-hover);color:#fff}
+.item.active{background:var(--brand-hover);color:#fff;font-weight:600}
+.item .dot{width:5px;height:5px;border-radius:50%;background:#7d96b8;flex-shrink:0}
+.item.active .dot{background:var(--brand-primary)}
+.item.disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+.hrms-toggle-row{display:flex;align-items:center;gap:9px;padding:10px 10px;margin:2px 2px 6px;border-radius:8px;
+  background:rgb(255 255 255 / .04);border:1px dashed #2a4064;flex-shrink:0}
+.hrms-toggle-row span.lbl{flex:1;font-size:11px;color:#9db3cf;line-height:1.3}
+.switch{position:relative;width:34px;height:19px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch .track{position:absolute;inset:0;background:#2a4064;border-radius:20px;transition:.15s;cursor:pointer}
+.switch .track::before{content:"";position:absolute;width:14px;height:14px;left:2.5px;top:2.5px;background:#cfe0f5;border-radius:50%;transition:.15s}
+.switch input:checked + .track{background:var(--brand-primary)}
+.switch input:checked + .track::before{transform:translateX(15px);background:#fff}
+
+/* ---------- main ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
+.topbar{height:60px;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--surface);
+  display:flex;align-items:center;gap:14px;padding:0 20px}
+.brand-text{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px;display:none}
+@media (min-width:640px){.brand-text{display:block}}
+.cmdk-pill{flex:1;max-width:460px;display:flex;align-items:center;gap:8px;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--fg-muted);font-size:13px;cursor:pointer}
+.cmdk-pill:hover{border-color:var(--brand-primary)}
+.cmdk-pill span.lbl{flex:1;text-align:left}
+kbd{font-family:inherit;font-size:11px;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:2px 6px;color:var(--fg-muted)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.icon-btn{position:relative;background:none;border:none;color:var(--fg-muted);cursor:pointer;display:flex}
+.icon-btn:hover{color:var(--fg)}
+.dot-badge{position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;background:var(--brand-accent);border:1.5px solid var(--surface)}
+.user{display:flex;align-items:center;gap:9px;padding-left:12px;border-left:1px solid var(--border)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--brand-primary);color:#fff;display:flex;
+  align-items:center;justify-content:center;font-weight:700;font-size:12.5px;font-family:"Space Grotesk",sans-serif}
+.user-meta{display:none}
+@media (min-width:860px){.user-meta{display:block}}
+.user-name{font-size:12.5px;font-weight:600}
+.user-role{font-size:11px;color:var(--fg-muted)}
+
+.content{flex:1;overflow-y:auto;padding:26px 28px 40px}
+.crumb{font-size:12px;color:var(--fg-muted);margin-bottom:6px}
+.crumb b{color:var(--fg)}
+h1{font-family:"Space Grotesk",sans-serif;font-size:24px;margin:0;text-wrap:balance}
+.page-note{color:var(--fg-muted);font-size:13px;margin-top:5px;max-width:560px}
+
+.recent{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.recent-chip{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);
+  border-radius:20px;padding:5px 12px 5px 8px;font-size:12px;color:var(--fg-muted);cursor:pointer}
+.recent-chip:hover{border-color:var(--brand-primary);color:var(--fg)}
+.recent-chip svg{width:14px;height:14px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.cards{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
+.card-icon{width:32px;height:32px;border-radius:9px;background:var(--accent-weak);color:var(--brand-primary);
+  display:flex;align-items:center;justify-content:center}
+.card-val{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;margin-top:12px}
+.card-label{font-size:12.5px;color:var(--fg-muted);margin-top:2px}
+.delta{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:20px;padding:2px 8px;margin-top:9px}
+.delta.good{color:var(--success);background:var(--success-weak)}
+.delta.warn{color:var(--warning);background:var(--warning-weak)}
+
+.ztable{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-top:22px;overflow:hidden}
+.panel-head2{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-head2 h2{font-size:14.5px;margin:0;font-family:"Space Grotesk",sans-serif}
+.panel-head2 span{font-size:11.5px;color:var(--fg-faint)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;color:var(--fg-faint);text-transform:uppercase;letter-spacing:.05em;padding:9px 18px;font-weight:600}
+td{padding:11px 18px;border-top:1px solid var(--border)}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--surface-2)}
+.tag{font-size:11px;color:var(--fg-muted);background:var(--surface-2);border-radius:20px;padding:2px 8px}
+
+/* ---------- command palette ---------- */
+.cmdk-overlay{position:fixed;inset:0;background:rgb(10 12 20 / .5);display:flex;justify-content:center;
+  align-items:flex-start;padding-top:min(14vh,120px);opacity:0;pointer-events:none;transition:opacity .12s;z-index:100}
+.cmdk-overlay.show{opacity:1;pointer-events:auto}
+.cmdk-box{width:min(560px,92vw);max-height:66vh;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.cmdk-input-row{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.cmdk-input-row input{flex:1;border:none;background:none;outline:none;font-size:15px;color:var(--fg);font-family:inherit}
+.cmdk-chips{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.cmdk-chip{font-size:11.5px;border:1px solid var(--border);border-radius:20px;padding:4px 10px;cursor:pointer;color:var(--fg-muted)}
+.cmdk-chip:hover{color:var(--fg)}
+.cmdk-chip.active{background:var(--accent-weak);color:var(--brand-primary);border-color:var(--accent-weak)}
+.cmdk-list{overflow-y:auto;padding:8px}
+.cmdk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.cmdk-row.sel,.cmdk-row:hover{background:var(--surface-2)}
+.cmdk-row .meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--fg-faint)}
+.cmdk-empty{padding:30px 16px;text-align:center;color:var(--fg-muted);font-size:13px}
+
+@media (max-width:880px){
+  .rail{position:fixed;left:0;top:0;height:100%}
+  .panel-drawer.open{position:fixed;left:68px;top:0;height:100%;z-index:41;box-shadow:var(--shadow)}
+}
+</style>
+
+<div class="app" id="app">
+  <aside class="rail" id="rail">
+    <div class="rail-brand">TH</div>
+    <button class="rail-btn has-label active" id="dashBtn" title="Dashboard"></button>
+    <div id="railGroups"></div>
+    <div class="rail-spacer"></div>
+    <div class="rail-bottom">
+      <button class="rail-btn" id="railSearchBtn" title="Search (⌘K)"></button>
+      <button class="rail-btn" title="Profile"><span id="railUser"></span></button>
+    </div>
+  </aside>
+
+  <div class="panel-drawer" id="panelDrawer">
+    <div class="panel-head">
+      <h2 id="panelTitle">—</h2>
+      <div class="panel-search"><span id="panelSearchIcon"></span><input id="panelSearchInput" placeholder="Filter…" /></div>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+    <div class="hrms-toggle-row" style="margin:0 10px 12px">
+      <span class="lbl">HRMS module<br><span id="hrmsStatusLabel">disabled for this tenant</span></span>
+      <label class="switch"><input type="checkbox" id="hrmsToggle"><span class="track"></span></label>
+    </div>
+  </div>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="brand-text">TECHHIND SOLAR</div>
+      <button class="cmdk-pill" id="cmdkPillBtn"><span id="pillSearchIcon"></span><span class="lbl">Search or jump to…</span><kbd>⌘K</kbd></button>
+      <div class="topbar-right">
+        <button class="icon-btn" title="Notifications"><span id="bellIcon"></span><span class="dot-badge"></span></button>
+        <div class="user">
+          <div class="avatar">AK</div>
+          <div class="user-meta"><div class="user-name">Aarav Kapoor</div><div class="user-role">Sales Admin</div></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="crumb" id="crumb">Home</div>
+      <h1 id="pageTitle">Dashboard</h1>
+      <p class="page-note">Concept preview — this mockup focuses on navigation structure. Figures below are placeholder, illustrative data only.</p>
+
+      <div class="recent" id="recentRow"></div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="ztable">
+        <div class="panel-head2"><h2>Recent activity</h2><span>Example data</span></div>
+        <table>
+          <thead><tr><th>Item</th><th>Group</th><th>Updated</th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cmdk-overlay" id="cmdkOverlay">
+  <div class="cmdk-box">
+    <div class="cmdk-input-row"><span id="cmdkSearchIcon"></span><input id="cmdkInput" placeholder="Search inquiries, orders, commission reports…" /></div>
+    <div class="cmdk-chips" id="cmdkChips"></div>
+    <div class="cmdk-list" id="cmdkList"></div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  home:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9.5h5V15h2v4.5h5V10"/>',
+  funnel:'<path d="M4 5h16l-6.3 8.2V18l-3.4 1.7v-6.5L4 5Z"/>',
+  clipboard:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V4.5"/><path d="M8.5 13.2l2.2 2.2 4.3-4.6"/>',
+  badge:'<rect x="5.5" y="4" width="13" height="17" rx="2.5"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><circle cx="12" cy="10.3" r="2.1"/><path d="M8.7 16.3c.6-1.8 2-2.8 3.3-2.8s2.7 1 3.3 2.8"/>',
+  box:'<path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/>',
+  chart:'<path d="M4 20V10"/><path d="M11 20V4"/><path d="M18 20v-7"/><path d="M3 20h18"/>',
+  cash:'<ellipse cx="12" cy="6.4" rx="7" ry="2.7"/><path d="M5 6.4v5.3c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V6.4"/><path d="M5 11.7V17c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7v-5.3"/>',
+  exchange:'<path d="M4 8h13"/><path d="M14 4.3 17.3 8 14 11.7"/><path d="M20 16H7"/><path d="M10 19.7 6.7 16 10 12.3"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.8a7.7 7.7 0 0 0-1.7-1l-.4-2.4h-4l-.4 2.4a7.7 7.7 0 0 0-1.7 1l-2.3-.8-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.8a7.7 7.7 0 0 0 1.7 1l.4 2.4h4l.4-2.4a7.7 7.7 0 0 0 1.7-1l2.3.8 2-3.4-2-1.5Z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  bell:'<path d="M6 10a6 6 0 1 1 12 0c0 3.2 1 5 2 6H4c1-1 2-2.8 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  user:'<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
+};
+function ic(name){ return `<svg class="ic" viewBox="0 0 24 24">${ICONS[name]}</svg>`; }
+document.getElementById('dashBtn').innerHTML = ic('home') + '<span class="micro">HOME</span>';
+document.getElementById('railSearchBtn').innerHTML = ic('search');
+document.getElementById('railUser').innerHTML = ic('user');
+document.getElementById('bellIcon').innerHTML = ic('bell');
+document.getElementById('panelSearchIcon').innerHTML = ic('search');
+document.getElementById('pillSearchIcon').innerHTML = ic('search');
+document.getElementById('cmdkSearchIcon').innerHTML = ic('search');
+
+const NAV = [
+  {id:'crm', label:'CRM & Pre-Sales', icon:'funnel', short:'CRM', sub:[
+    {heading:'Leads', items:['Marketing Leads','Meta Lead Ads','B2B Leads']},
+    {heading:'Inquiries', items:['Inquiry','Site Visit','Followup','Site Survey','Inquiry Documents','Quotation']}
+  ]},
+  {id:'sales', label:'Sales & Orders', icon:'clipboard', short:'SALES', sub:[
+    {heading:'Orders', items:['Pending Orders','Fabrication & Installation','Confirm Orders','Closed Orders','Cancelled Orders','Order Documents','Delivery Report','Payment Audit','Document Audit']},
+    {heading:'Service', items:['Add Quick Service','Service Tickets','My Service Tickets','Service Project Search','Service Warranty Claims','Service Dashboard']}
+  ]},
+  {id:'procurement', label:'Procurement & Inventory', icon:'box', short:'PROC', sub:[
+    {heading:'Procurement', items:['Product','Bill of Materials','Project Price List','Supplier Master','Purchase Orders','PO Inwards','PO Lines']},
+    {heading:'Inventory', items:['Stocks','Inventory Ledger','Stock Transfers','Stock Adjustments','Serialized Inventory Report','Stock Ledger']},
+    {heading:'Production', items:['Production/Assembly Dashboard','BOM Master','Work Orders'], soon:true}
+  ]},
+  {id:'b2b', label:'B2B Trading', icon:'exchange', short:'B2B', sub:[
+    {heading:'Clients & Quotes', items:['B2B Clients','B2B Sales Quotes','B2B Sales Orders','B2B Sales Planning','Sales Planning Dashboard']},
+    {heading:'Payments & Shipping', items:['B2B Order Payments','B2B Payments Report','B2B Payment Outstanding','B2B Shipments','B2B Shipment Returns','B2B Invoices']}
+  ]},
+  {id:'commission', label:'Commission', icon:'cash', short:'COMM', sub:[
+    {heading:'Rates & Pending', items:['User Order Commission Rates','Commission Pending (Unsettled)','Commission Pending Approval']},
+    {heading:'Settlement & Payout', items:['Commission Settlement Report','Settled Commission History','Commission Ledger Report','Commission Payout','Pending Payout Approval']}
+  ]},
+  {id:'admin', label:'Platform & Admin', icon:'settings', short:'ADMIN', sub:[
+    {heading:'Settings', items:['Users Master','Roles','Modules','Role Modules','Company Profile','Masters','Billing','Admin']},
+    {heading:'Automation', items:['WhatsApp Setup','Agent Master','Agent Logs']}
+  ]},
+  {id:'hrms', label:'HRMS', icon:'badge', short:'HRMS', gated:true, sub:[
+    {heading:'People', items:['Employees','Departments','Designations','Holidays','Leave Types']},
+    {heading:'Attendance & Leave', items:['Attendance','Attendance Requests','Leaves','Annexure','Attendance Report','Leave Report','Leave Balance Report']}
+  ]}
+];
+let hrmsEnabled = false;
+function visibleNav(){ return NAV.filter(g => !g.gated || hrmsEnabled); }
+function buildFlat(){
+  const flat = [{label:'Dashboard', group:'Overview', heading:null, groupId:'dashboard'}];
+  visibleNav().forEach(g=>g.sub.forEach(s=>{ if (!s.soon) s.items.forEach(i=>flat.push({label:i, group:g.label, heading:s.heading, groupId:g.id})); }));
+  return flat;
+}
+let FLAT = buildFlat();
+
+const railGroups = document.getElementById('railGroups');
+function renderRail(){
+  railGroups.innerHTML = visibleNav().map(g=>`<button class="rail-btn has-label" data-id="${g.id}" title="${g.label}"><span class="bar"></span>${ic(g.icon)}<span class="micro">${g.short}</span></button>`).join('');
+  railGroups.querySelectorAll('.rail-btn').forEach(btn=>btn.addEventListener('click', ()=>{
+    const id = btn.dataset.id;
+    if (openGroupId === id) closePanel(); else openPanel(id);
+  }));
+}
+
+let openGroupId = null;
+let recent = [];
+
+function renderPanel(groupId){
+  const g = NAV.find(x=>x.id===groupId);
+  document.getElementById('panelTitle').textContent = g.label;
+  document.getElementById('panelSearchInput').value = '';
+  document.getElementById('panelBody').innerHTML = g.sub.map(s=>
+    `<div class="sub-heading">${s.heading}${s.soon?'<span class="soon-pill">Soon</span>':''}</div>` +
+    s.items.map(i=>`<div class="item${s.soon?' disabled':''}" data-item="${i}" data-group="${g.label}" data-heading="${s.heading}" data-gid="${g.id}"><span class="dot"></span><span>${i}</span></div>`).join('')
+  ).join('');
+  document.getElementById('panelBody').querySelectorAll('.item:not(.disabled)').forEach(el=>el.addEventListener('click', e=>{
+    const t = e.currentTarget;
+    selectItem(t.dataset.item, t.dataset.group, t.dataset.heading, t.dataset.gid);
+  }));
+}
+
+function openPanel(groupId){
+  openGroupId = groupId;
+  renderPanel(groupId);
+  document.getElementById('panelDrawer').classList.add('open');
+  document.querySelectorAll('.rail-btn[data-id]').forEach(b=>b.classList.toggle('active', b.dataset.id===groupId));
+  document.getElementById('dashBtn').classList.remove('active');
+}
+function closePanel(){
+  openGroupId = null;
+  document.getElementById('panelDrawer').classList.remove('open');
+  document.querySelectorAll('.rail-btn[data-id]').forEach(b=>b.classList.remove('active'));
+}
+
+document.getElementById('dashBtn').addEventListener('click', ()=>{
+  closePanel();
+  selectItem('Dashboard', null, null, 'dashboard');
+});
+
+document.getElementById('hrmsToggle').addEventListener('change', e=>{
+  hrmsEnabled = e.target.checked;
+  document.getElementById('hrmsStatusLabel').textContent = hrmsEnabled ? 'enabled for this tenant' : 'disabled for this tenant';
+  FLAT = buildFlat();
+  renderRail();
+  if (openGroupId === 'hrms' && !hrmsEnabled) closePanel();
+});
+
+document.getElementById('panelSearchInput').addEventListener('input', e=>{
+  const q = e.target.value.trim().toLowerCase();
+  document.getElementById('panelBody').querySelectorAll('.item').forEach(item=>{
+    item.style.display = (!q || item.textContent.toLowerCase().includes(q)) ? 'flex' : 'none';
+  });
+  document.getElementById('panelBody').querySelectorAll('.sub-heading').forEach(sh=>{
+    let el = sh.nextElementSibling, any=false;
+    while (el && el.classList.contains('item')){ if (el.style.display!=='none') any=true; el = el.nextElementSibling; }
+    sh.style.display = (!q || any) ? '' : 'none';
+  });
+});
+
+function selectItem(label, group, heading, groupId){
+  document.getElementById('pageTitle').textContent = label;
+  document.getElementById('crumb').innerHTML = group ? `Home · <b>${group}</b>${heading? ' · '+heading:''}` : 'Home';
+  document.querySelectorAll('.item').forEach(n=>n.classList.remove('active'));
+  if (groupId && groupId !== 'dashboard'){
+    document.querySelectorAll(`.item[data-item="${CSS.escape(label)}"]`).forEach(n=>n.classList.add('active'));
+  }
+  pushRecent(label, group, heading, groupId);
+  closeCmdk();
+}
+
+function pushRecent(label, group, heading, groupId){
+  recent = recent.filter(r=>r.label!==label);
+  recent.unshift({label, group, heading, groupId});
+  recent = recent.slice(0,5);
+  renderRecent();
+}
+function renderRecent(){
+  const row = document.getElementById('recentRow');
+  if (!recent.length){ row.innerHTML = ''; return; }
+  row.innerHTML = '<span style="font-size:11.5px;color:var(--fg-faint);align-self:center;margin-right:2px">Recently visited</span>' +
+    recent.map(r=>`<button class="recent-chip" data-item="${r.label}" data-group="${r.group||''}" data-heading="${r.heading||''}" data-gid="${r.groupId}">${ic('clock')}${r.label}</button>`).join('');
+  row.querySelectorAll('.recent-chip').forEach(el=>el.addEventListener('click', e=>{
+    const t = e.currentTarget;
+    if (t.dataset.gid && t.dataset.gid!=='dashboard') openPanel(t.dataset.gid); else closePanel();
+    selectItem(t.dataset.item, t.dataset.group||null, t.dataset.heading||null, t.dataset.gid);
+  }));
+}
+
+const CARDS = [
+  {icon:'truck', label:'Open Orders', val:'218', delta:'+14 this week', cls:'good'},
+  {icon:'users', label:'New Inquiries', val:'96', delta:'+8 today', cls:'good'},
+  {icon:'cash', label:'Pending Commission Payout', val:'₹4.2L', delta:'12 approvals due', cls:'warn'},
+  {icon:'box', label:'Low Stock Items', val:'7', delta:'needs reorder', cls:'warn'}
+];
+document.getElementById('cards').innerHTML = CARDS.map(c=>`
+  <div class="card">
+    <div class="card-icon">${ic(c.icon)}</div>
+    <div class="card-val">${c.val}</div>
+    <div class="card-label">${c.label}</div>
+    <div class="delta ${c.cls}">${c.delta}</div>
+  </div>`).join('');
+
+const ROWS = [
+  ['Commission Settlement Report','Commission','2 min ago'],
+  ['Confirm Orders','Sales & Orders','18 min ago'],
+  ['B2B Sales Quotes','B2B Trading','1 hr ago'],
+  ['Stock Adjustments','Procurement & Inventory','3 hrs ago'],
+  ['Site Visit','CRM & Pre-Sales','Yesterday']
+];
+document.getElementById('tableBody').innerHTML = ROWS.map(r=>`
+  <tr class="row" data-item="${r[0]}" data-group="${r[1]}"><td>${r[0]}</td><td><span class="tag">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('');
+document.querySelectorAll('tr.row').forEach(row=>row.addEventListener('click', e=>{
+  const t = e.currentTarget;
+  selectItem(t.dataset.item, t.dataset.group, null, null);
+}));
+
+/* ---------- command palette ---------- */
+const cmdkOverlay = document.getElementById('cmdkOverlay');
+const cmdkInput = document.getElementById('cmdkInput');
+const cmdkList = document.getElementById('cmdkList');
+const cmdkChips = document.getElementById('cmdkChips');
+let cmdkFilterGroup = null;
+let cmdkSel = 0;
+
+function renderChips(){
+  const chipGroups = [{id:null, label:'All'}].concat(visibleNav().map(g=>({id:g.id, label:g.label})));
+  cmdkChips.innerHTML = chipGroups.map(c=>`<button class="cmdk-chip ${c.id===null?'active':''}" data-id="${c.id||''}">${c.label}</button>`).join('');
+  cmdkChips.querySelectorAll('.cmdk-chip').forEach(chip=>chip.addEventListener('click', ()=>{
+    cmdkFilterGroup = chip.dataset.id || null;
+    cmdkChips.querySelectorAll('.cmdk-chip').forEach(c=>c.classList.toggle('active', c===chip));
+    cmdkSel = 0;
+    renderCmdkList();
+  }));
+}
+
+function renderCmdkList(){
+  const q = cmdkInput.value.trim().toLowerCase();
+  const results = FLAT.filter(f=>{
+    const groupOk = !cmdkFilterGroup || f.groupId === cmdkFilterGroup;
+    const textOk = !q || f.label.toLowerCase().includes(q) || f.group.toLowerCase().includes(q);
+    return groupOk && textOk;
+  });
+  if (!results.length){ cmdkList.innerHTML = '<div class="cmdk-empty">No matches. Try a different term.</div>'; return; }
+  cmdkSel = Math.min(cmdkSel, results.length-1);
+  cmdkList.innerHTML = results.map((r,idx)=>`
+    <div class="cmdk-row ${idx===cmdkSel?'sel':''}" data-idx="${idx}">
+      <span>${r.label}</span>
+      <span class="meta">${r.heading? r.heading+' · ':''}${r.group}</span>
+    </div>`).join('');
+  cmdkList.querySelectorAll('.cmdk-row').forEach(row=>row.addEventListener('click', ()=>{
+    const r = results[+row.dataset.idx];
+    if (r.groupId !== 'dashboard') openPanel(r.groupId); else closePanel();
+    selectItem(r.label, r.group==='Overview'?null:r.group, r.heading, r.groupId);
+  }));
+  cmdkList._results = results;
+}
+cmdkInput.addEventListener('input', ()=>{ cmdkSel = 0; renderCmdkList(); });
+
+function openCmdk(){
+  cmdkOverlay.classList.add('show');
+  cmdkInput.value = '';
+  cmdkFilterGroup = null;
+  cmdkSel = 0;
+  renderChips();
+  renderCmdkList();
+  setTimeout(()=>cmdkInput.focus(), 0);
+}
+function closeCmdk(){ cmdkOverlay.classList.remove('show'); }
+
+document.getElementById('cmdkPillBtn').addEventListener('click', openCmdk);
+document.getElementById('railSearchBtn').addEventListener('click', openCmdk);
+cmdkOverlay.addEventListener('click', e=>{ if (e.target===cmdkOverlay) closeCmdk(); });
+
+document.addEventListener('keydown', e=>{
+  if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openCmdk(); return; }
+  if (!cmdkOverlay.classList.contains('show')) return;
+  const results = cmdkList._results || [];
+  if (e.key==='Escape'){ closeCmdk(); }
+  else if (e.key==='ArrowDown'){ e.preventDefault(); cmdkSel = Math.min(cmdkSel+1, results.length-1); renderCmdkList(); }
+  else if (e.key==='ArrowUp'){ e.preventDefault(); cmdkSel = Math.max(cmdkSel-1, 0); renderCmdkList(); }
+  else if (e.key==='Enter'){ e.preventDefault(); const r = results[cmdkSel]; if (r){ if (r.groupId!=='dashboard') openPanel(r.groupId); else closePanel(); selectItem(r.label, r.group==='Overview'?null:r.group, r.heading, r.groupId); } }
+});
+
+renderRail();
+</script>

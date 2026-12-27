@@ -51,20 +51,23 @@ export const getExtraMaterialPrices = (payload) =>
 export const getQuotationCountByInquiry = (inquiry_id) =>
     apiClient.get("/quotation/quotation-count-by-inquiry", { params: { inquiry_id } }).then((r) => r.data);
 
+/** Quotation PDFs are a few MB and come from cloud storage, so they can take longer than the default 30 s limit. */
+const PDF_TIMEOUT_MS = 120000;
+
 export const pdfGenerate = (id, params = {}) =>
-    apiClient.get(`/quotation/${id}/pdf`, { params, responseType: "blob" }).then((r) => r.data);
+    apiClient.get(`/quotation/${id}/pdf`, { params, responseType: "blob", timeout: PDF_TIMEOUT_MS }).then((r) => r.data);
 
 /** @param {{ template_id?: number|null }} [opts] - optional Template Master id (null = quotation's own template) */
 export const createPdfJob = (id, opts = {}) =>
     apiClient
-        .post(`/quotation/${id}/pdf/jobs`, opts && opts.template_id ? { template_id: opts.template_id } : undefined)
+        .post(`/quotation/${id}/pdf/jobs`, opts && opts.template_id ? { template_id: opts.template_id } : undefined, { timeout: PDF_TIMEOUT_MS })
         .then((r) => r.data);
 
 export const getPdfJobStatus = (jobId) =>
     apiClient.get(`/quotation/pdf/jobs/${jobId}`).then((r) => r.data);
 
 export const downloadPdfJob = (jobId, params = {}) =>
-    apiClient.get(`/quotation/pdf/jobs/${jobId}/download`, { params, responseType: "blob" }).then((r) => r.data);
+    apiClient.get(`/quotation/pdf/jobs/${jobId}/download`, { params, responseType: "blob", timeout: PDF_TIMEOUT_MS }).then((r) => r.data);
 
 export const getPdfStatus = () =>
     apiClient.get("/quotation/pdf/status").then((r) => r.data);

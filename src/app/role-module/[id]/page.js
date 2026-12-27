@@ -6,13 +6,15 @@ import roleModuleService from "@/services/roleModuleService";
 import roleService from "@/services/roleMasterService";
 import moduleService from "@/services/moduleMasterService";
 import { useParams } from "next/navigation";
-import { Box, Typography, Button } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import Link from "next/link";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 export default function RoleModuleViewById() {
   const params = useParams();
   const id = params?.id;
   const [item, setItem] = useState(null);
+  usePageHeader({ crumb: "Role-Module Link", backHref: "/role-module", backLabel: "Role Modules" });
   const [roleName, setRoleName] = useState("");
   const [moduleName, setModuleName] = useState("");
 
@@ -42,7 +44,6 @@ export default function RoleModuleViewById() {
       <Box>
         {item ? (
           <div>
-            <Typography variant="h5">Role-Module Link</Typography>
             <Typography>
               <strong>Role:</strong> {roleName}
             </Typography>
@@ -69,14 +70,6 @@ export default function RoleModuleViewById() {
         ) : (
           <div>Loading...</div>
         )}
-        <Button
-          component={Link}
-          href="/role-module"
-          variant="outlined"
-          sx={{ mb: 2 }}
-        >
-          Back
-        </Button>
       </Box>
     </ProtectedRoute>
   );

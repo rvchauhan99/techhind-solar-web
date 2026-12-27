@@ -7,8 +7,10 @@ import {
   clearTokens,
   getStoredProfile,
 } from "@/lib/authStorage";
+import { getSelectedBranchId } from "@/lib/selectedBranchStorage";
 import {
   getAllowedRoutes,
+  isBorrowedLookup,
   isPathAllowedByRoutes,
   normalizePath,
 } from "@/lib/permissionUtils";
@@ -129,6 +131,12 @@ axiosInstance.interceptors.request.use(
         const currentModuleRoute = getCurrentOpenedModuleRoute();
         if (currentModuleRoute) {
           config.headers["x-current-module-route"] = currentModuleRoute;
+        }
+
+        // Top-bar selected branch: listings & dropdowns follow it ("all" = no focus).
+        // A caller may set the header itself (e.g. "all") to opt out for one request.
+        if (!config.headers["x-branch-id"]) {
+          config.headers["x-branch-id"] = String(getSelectedBranchId() ?? "all");
         }
 
         // Correlation headers for backend logs
@@ -274,8 +282,19 @@ axiosInstance.interceptors.response.use(
       }
     }
 
-    // 403: any permission denied -> redirect to Access Denied page (Back + Home)
-    if (status === 403 && typeof window !== "undefined") {
+    // A refused dropdown list fails inside its own field; the page stays open.
+    if (
+      status === 403 &&
+      typeof window !== "undefined" &&
+      isBorrowedLookup(originalRequest?.method, originalRequest?.url, window.location.pathname)
+    ) {
+      error.message = "No permission to load this list";
+      return Promise.reject(error);
+    }
+
+    // 403 on the page's own data or an action -> redirect to Access Denied page (Back + Home)
+    // Background calls (e.g. sidebar count badges) pass `_silent403: true` to just fail quietly.
+    if (status === 403 && typeof window !== "undefined" && !error?.config?._silent403) {
       const pagePath =
         typeof window.location !== "undefined"
           ? window.location.pathname + window.location.search

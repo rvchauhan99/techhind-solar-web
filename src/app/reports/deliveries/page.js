@@ -7,16 +7,16 @@ import {
   IconFilter,
   IconChevronDown,
   IconChevronUp,
-  IconRefresh,
   IconCalendar,
   IconX,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon } from "@/components/common/FilterCardParts";
 import { Card } from "@/components/ui/card";
 import DeliveryReportFilters from "./components/DeliveryReportFilters";
 import DeliveryReportView from "./components/DeliveryReportView";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
@@ -106,6 +106,8 @@ function countActive(f) {
 }
 
 export default function DeliveryReportPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Delivery Report", subtitle: "Challans \u00b7 Actual COGS \u00b7 Allocated revenue \u00b7 PNL" });
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -148,22 +150,8 @@ export default function DeliveryReportPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-2 py-2 pb-6 space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="bg-blue-500/10 p-1 rounded-lg">
-                <IconTruck size={14} stroke={2} className="text-blue-600" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold tracking-tight text-slate-900 leading-tight">
-                  Delivery Report
-                </h1>
-                <p className="text-[10px] text-slate-500">
-                  Challans · Actual COGS · Allocated revenue · PNL
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 flex-wrap">
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
+          <div className="flex items-center gap-1 flex-wrap">
               <span className="flex items-center gap-1 text-[9px] text-slate-400">
                 <IconCalendar size={10} /> Quick:
               </span>
@@ -182,20 +170,8 @@ export default function DeliveryReportPage() {
                   {p.label}
                 </button>
               ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[9px] h-4 px-1">
-                  {activeCount} active
-                </Badge>
-              )}
-              <div className="h-3 w-px bg-slate-200 mx-0.5" />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleReset}
-                className="h-6 text-[10px] gap-1 px-1.5"
-              >
-                <IconRefresh size={12} /> Reset
-              </Button>
+              <FilterChips chips={chips} onRemove={removeChip} />
+              <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
               <Button
                 size="sm"
                 variant={filtersOpen ? "default" : "outline"}
@@ -206,24 +182,8 @@ export default function DeliveryReportPage() {
                 Filters
                 {filtersOpen ? <IconChevronUp size={12} /> : <IconChevronDown size={12} />}
               </Button>
-            </div>
           </div>
 
-          {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {chips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => removeChip(chip.key)}
-                  className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:border-red-300 hover:text-red-600"
-                >
-                  <span className="font-medium">{chip.label}:</span> {chip.value}
-                  <IconX size={10} />
-                </button>
-              ))}
-            </div>
-          )}
 
           {filtersOpen && (
             <Card className="border-slate-200 shadow-sm overflow-hidden">

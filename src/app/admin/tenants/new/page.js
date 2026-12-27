@@ -24,6 +24,7 @@ export default function AdminTenantNewPage() {
   const [error, setError] = useState(null);
   const [form, setForm] = useState({
     tenant_key: "",
+    web_host: "",
     mode: "shared",
     status: "active",
     db_host: "",
@@ -51,6 +52,9 @@ export default function AdminTenantNewPage() {
         mode: form.mode,
         status: form.status,
       };
+      if (form.web_host.trim()) {
+        payload.web_host = form.web_host.trim();
+      }
       if (form.mode === "shared") {
         payload.db_host = form.db_host.trim() || null;
         payload.db_port = form.db_port ? parseInt(form.db_port, 10) : null;
@@ -114,6 +118,19 @@ export default function AdminTenantNewPage() {
                 placeholder="e.g. acme"
                 required
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="web_host">Web host (optional)</Label>
+              <Input
+                id="web_host"
+                value={form.web_host}
+                onChange={(e) => update("web_host", e.target.value)}
+                placeholder="e.g. crm.customer.com"
+              />
+              <p className="text-xs text-muted-foreground">
+                Only for a custom web address whose first part is not the tenant key. Leave empty for
+                &lt;tenant key&gt;.your-domain.
+              </p>
             </div>
             <div className="space-y-2">
               <Label>Mode</Label>

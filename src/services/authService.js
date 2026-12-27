@@ -1,10 +1,14 @@
 import apiClient from './apiClient';
-import { getEffectiveTenantKey } from '@/utils/tenantKey';
+import { getEffectiveTenantKey, getWebHost } from '@/utils/tenantKey';
 
 function withTenantKey(body) {
   const key = getEffectiveTenantKey();
-  if (!key) return body;
-  return { ...body, tenant_key: key };
+  const host = getWebHost();
+  return {
+    ...body,
+    ...(key ? { tenant_key: key } : {}),
+    ...(host ? { tenant_host: host } : {}),
+  };
 }
 
 /**

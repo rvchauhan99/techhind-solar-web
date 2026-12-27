@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  IconArrowLeft,
   IconPencil,
   IconCircleCheck,
   IconX,
@@ -63,6 +62,7 @@ import { getB2bOrderCancelEligibility } from "@/utils/b2bOrderCancelEligibility"
 import B2bCancelOrderDialog from "@/app/b2b-sales-orders/components/B2bCancelOrderDialog";
 import B2bReceivePaymentForm from "./components/B2bReceivePaymentForm";
 import B2bPreviousPaymentsTable from "./components/B2bPreviousPaymentsTable";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 export default function B2bSalesOrderViewPage() {
   const router = useRouter();
@@ -98,6 +98,12 @@ export default function B2bSalesOrderViewPage() {
   const [cancelOrderDialogOpen, setCancelOrderDialogOpen] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  // Record title + back link live in the global top bar.
+  usePageHeader({
+    crumb: order?.order_no || orderId ? `B2B Order ${order?.order_no || orderId}` : undefined,
+    backHref: "/b2b-sales-orders",
+    backLabel: "B2B Sales Orders",
+  });
 
   const cancelEligibility = useMemo(
     () =>
@@ -222,24 +228,11 @@ export default function B2bSalesOrderViewPage() {
 
   return (
     <ProtectedRoute>
-      <div className="flex flex-col min-h-screen bg-slate-50/50 p-4 lg:p-6 space-y-4">
+      <div className="flex flex-col min-h-full bg-slate-50/50 px-3 py-2 space-y-3">
         {/* Header section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => router.push("/b2b-sales-orders")}
-              className="gap-1.5 hover:bg-slate-100"
-            >
-              <IconArrowLeft className="size-4" />
-              Back
-            </Button>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-800 tracking-tight">
-                B2B Order {order?.order_no || orderId}
-              </h1>
               {order?.status && renderB2bSalesOrderStatusBadge(order.status)}
               {String(order?.order_type || "").toUpperCase() === "SCHEDULED" && (
                 <Badge variant="navy" className="text-xs">

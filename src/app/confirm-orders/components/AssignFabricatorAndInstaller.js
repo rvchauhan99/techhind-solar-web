@@ -11,7 +11,6 @@ import FormSection from "@/components/common/FormSection";
 import FormGrid from "@/components/common/FormGrid";
 import { Button } from "@/components/ui/button";
 import orderService from "@/services/orderService";
-import companyService from "@/services/companyService";
 import { getReferenceOptionsSearch, getReferenceOptionById } from "@/services/mastersService";
 import { useAuth } from "@/hooks/useAuth";
 import { toastSuccess, toastError } from "@/utils/toast";
@@ -409,17 +408,21 @@ export default function AssignFabricatorAndInstaller({
         let cancelled = false;
         setManagerCheckLoading(true);
         setManagerCheckError(null);
-        companyService
-            .getWarehouseManagers(plannedWarehouseId)
+        orderService
+            .getMyOrderCapabilities(orderData.id)
             .then((res) => {
                 if (cancelled) return;
-                const data = res?.result ?? res ?? {};
-                const managers = Array.isArray(data) ? data : (data?.data && Array.isArray(data.data) ? data.data : []);
-                const isManager = managers.some((m) => Number(m.id) === Number(user.id));
-                setCanAssign(!!isManager);
+                const caps = res?.result ?? res ?? {};
+                const isManager = !!caps.is_warehouse_manager || !!caps.is_installation_manager;
+                const allowed = caps.can_assign_fabricator_installer === true;
+                setCanAssign(allowed);
                 if (!isManager) {
                     setManagerCheckError(
-                        "Only warehouse managers of the planned warehouse (selected in the Planner step) can assign fabricator and installer. You are not assigned as a manager for this order's warehouse. Please contact your administrator if you need access."
+                        "Only warehouse managers of the planned warehouse (selected in the Planner step) or installation managers of the order's branch can assign fabricator and installer. Please contact your administrator if you need access."
+                    );
+                } else if (!allowed) {
+                    setManagerCheckError(
+                        "Your warehouse manager access for this warehouse does not include Assign Fabricator & Installer. Please contact your administrator if you need access."
                     );
                 }
             })

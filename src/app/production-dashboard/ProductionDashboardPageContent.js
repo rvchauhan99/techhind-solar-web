@@ -26,6 +26,7 @@ import {
   formatQty,
 } from "./components/productionDashboardUi";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 export default function ProductionDashboardPageContent() {
   const [filters, setFilters] = useState(getInitialDashboardFilters);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -153,18 +154,14 @@ export default function ProductionDashboardPageContent() {
 
   const varianceRows = analytics?.component_variance || [];
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: AP.dashboard.title, subtitle: "Operations console for posted bookings, work-order pipeline, variance and traceability." });
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-[1440px] space-y-2.5 px-3 py-3">
+      <div className="min-h-full bg-slate-50">
+        <div className="mx-auto max-w-[1440px] space-y-2 px-3 py-2">
           <div className="mb-1 space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h1 className="text-lg font-semibold leading-tight text-slate-900">{AP.dashboard.title}</h1>
-                <p className="text-[11px] text-slate-500">
-                  Operations console for posted bookings, work-order pipeline, variance and traceability.
-                </p>
-              </div>
+            <div className="flex items-center justify-end gap-2">
               <div className="flex shrink-0 items-center gap-1">
                 <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" onClick={refreshMeta}>
                   <IconRefresh className="size-3.5" /> Refresh
