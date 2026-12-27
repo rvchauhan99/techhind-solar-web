@@ -6,6 +6,7 @@ import { getInitialFormData, getInitialTechnicalRemarks } from "./quotationConfi
 import { validateQuotation } from "./quotationValidation";
 import { validateE164Phone, validateEmail } from "@/utils/validators";
 import { toWholeRupeeOrEmpty, roundToPaise } from "./quotationCalculations";
+import { buildBomLinesFromSnapshot, toSubstituteSelections } from "./bomSubstituteSelection";
 import { buildBomSubstitutesByProductId } from "./bomSubstituteUtils";
 
 const WHOLE_RUPEE_KEYS = new Set([
@@ -103,6 +104,7 @@ export function useQuotationState({ user, defaultValues = {} }) {
         cleanedValues.bom_substitutes_by_product_id = buildBomSubstitutesByProductId(
             defaultValues.bom_snapshot
         );
+        cleanedValues.bom_lines = buildBomLinesFromSnapshot(defaultValues.bom_snapshot);
         if (cleanedValues.add_extra_materials && extraRows.length > 0) {
             const sum = extraRows.reduce((s, r) => s + (Number(r.line_amount) || 0), 0);
             if (sum > 0) {
@@ -200,15 +202,20 @@ export function useQuotationState({ user, defaultValues = {} }) {
     }, []);
 
     const validate = useCallback(() => {
-        const validationErrors = validateQuotation(formData);
+        const validationErrors = validateQuotation(formData, {
+            isNew: !defaultValues?.id,
+            initialValues: defaultValues,
+        });
         setErrors(validationErrors);
         return validationErrors;
-    }, [formData]);
+    }, [formData, defaultValues]);
 
     const buildPayload = useCallback(() => {
         const technicalRemarks = getInitialTechnicalRemarks(formData.technical_remarks);
+        const { bom_lines: bomLines, ...values } = formData;
         return {
-            ...formData,
+            ...values,
+            bom_substitute_selections: toSubstituteSelections(bomLines),
             technical_remarks: technicalRemarks,
             user_id: toNumber(formData.user_id),
             branch_id: toNumber(formData.branch_id),

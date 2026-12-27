@@ -109,6 +109,7 @@ export default function OrderListFilterPanel({
   variant = "dashboard", // "dashboard" | "confirm" | "closed" | "cancelled"
   excludeKeys = [],
   showDeliveryDateRange = false,
+  headerExtra = null,
 }) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -334,6 +335,8 @@ export default function OrderListFilterPanel({
             </span>
           ))}
         </div>
+
+        {headerExtra}
 
         <OrderListQuickSearch
           value={quickSearch}

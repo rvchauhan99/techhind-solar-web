@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import adminAxios from "@/lib/api/adminAxios";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -66,6 +67,80 @@ export default function AdminTenantDetailsPage() {
     })();
     return () => { cancelled = true; };
   }, [id, usageMonth]);
+
+  const [webHostDraft, setWebHostDraft] = useState("");
+  useEffect(() => {
+    setWebHostDraft(tenant?.web_host || "");
+  }, [tenant?.web_host]);
+
+  const handleSaveWebHost = async () => {
+    if (!tenant) return;
+    setActionLoading(true);
+    try {
+      const res = await adminAxios.patch(`/admin/tenants/${id}`, {
+        web_host: webHostDraft.trim() || null,
+      });
+      const updated = res?.data?.result ?? res?.data;
+      const savedHost = updated && "web_host" in updated ? updated.web_host : webHostDraft.trim() || null;
+      toastSuccess("Web host updated");
+      setTenant((prev) => (prev ? { ...prev, web_host: savedHost } : null));
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || "Update failed";
+      setError(msg);
+      toastError(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const emptyBucketForm = {
+    bucket_provider: "",
+    bucket_name: "",
+    bucket_region: "",
+    bucket_endpoint: "",
+    bucket_access_key: "",
+    bucket_secret_key: "",
+  };
+  const [bucketForm, setBucketForm] = useState(emptyBucketForm);
+  useEffect(() => {
+    if (!tenant) return;
+    setBucketForm({
+      bucket_provider: tenant.bucket_provider || "",
+      bucket_name: tenant.bucket_name || "",
+      bucket_region: tenant.bucket_region || "",
+      bucket_endpoint: tenant.bucket_endpoint || "",
+      bucket_access_key: "",
+      bucket_secret_key: "",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant?.id, tenant?.bucket_name, tenant?.bucket_provider, tenant?.bucket_region, tenant?.bucket_endpoint]);
+  const updateBucket = (key, value) => setBucketForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleSaveBucket = async () => {
+    if (!tenant) return;
+    setActionLoading(true);
+    try {
+      const payload = {
+        bucket_provider: bucketForm.bucket_provider.trim(),
+        bucket_name: bucketForm.bucket_name.trim(),
+        bucket_region: bucketForm.bucket_region.trim(),
+        bucket_endpoint: bucketForm.bucket_endpoint.trim(),
+      };
+      if (bucketForm.bucket_access_key.trim()) payload.bucket_access_key = bucketForm.bucket_access_key.trim();
+      if (bucketForm.bucket_secret_key.trim()) payload.bucket_secret_key = bucketForm.bucket_secret_key.trim();
+      const res = await adminAxios.patch(`/admin/tenants/${id}`, payload);
+      const updated = res?.data?.result ?? res?.data;
+      toastSuccess("Bucket settings saved");
+      if (updated && updated.id) setTenant(updated);
+      setBucketForm((prev) => ({ ...prev, bucket_access_key: "", bucket_secret_key: "" }));
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || "Update failed";
+      setError(msg);
+      toastError(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleStatusToggle = async () => {
     if (!tenant) return;
@@ -170,9 +245,80 @@ export default function AdminTenantDetailsPage() {
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <p><span className="text-muted-foreground">Tenant key:</span> {tenant.tenant_key}</p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-muted-foreground">Web host:</span>
+            <Input
+              className="h-8 w-64"
+              value={webHostDraft}
+              onChange={(e) => setWebHostDraft(e.target.value)}
+              placeholder="e.g. crm.customer.com (optional)"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleSaveWebHost}
+              disabled={actionLoading || (webHostDraft.trim() || "") === (tenant.web_host || "")}
+            >
+              Save
+            </Button>
+          </div>
           <p><span className="text-muted-foreground">Mode:</span> {tenant.mode}</p>
           <p><span className="text-muted-foreground">Status:</span> {tenant.status}</p>
           <p><span className="text-muted-foreground">Created:</span> {formatDate(tenant.created_at)}</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Storage bucket</CardTitle>
+          <CardDescription>
+            Files (uploads, PDFs) for this tenant. Keys are stored encrypted and never shown; leave a key
+            empty to keep the saved one.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <span className="text-muted-foreground">Provider</span>
+              <Select value={bucketForm.bucket_provider || undefined} onValueChange={(v) => updateBucket("bucket_provider", v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select provider" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="r2">Cloudflare R2</SelectItem>
+                  <SelectItem value="spaces">DigitalOcean Spaces</SelectItem>
+                  <SelectItem value="s3">Amazon S3</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <span className="text-muted-foreground">Bucket name</span>
+              <Input value={bucketForm.bucket_name} onChange={(e) => updateBucket("bucket_name", e.target.value)} placeholder="e.g. solar-customer" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-muted-foreground">Region</span>
+              <Input value={bucketForm.bucket_region} onChange={(e) => updateBucket("bucket_region", e.target.value)} placeholder="auto" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-muted-foreground">Endpoint</span>
+              <Input value={bucketForm.bucket_endpoint} onChange={(e) => updateBucket("bucket_endpoint", e.target.value)} placeholder="https://<account>.r2.cloudflarestorage.com" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-muted-foreground">
+                Access key {tenant.bucket_access_key_set ? "(saved — leave empty to keep)" : "(not set)"}
+              </span>
+              <Input type="password" autoComplete="new-password" value={bucketForm.bucket_access_key} onChange={(e) => updateBucket("bucket_access_key", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <span className="text-muted-foreground">
+                Secret key {tenant.bucket_secret_key_set ? "(saved — leave empty to keep)" : "(not set)"}
+              </span>
+              <Input type="password" autoComplete="new-password" value={bucketForm.bucket_secret_key} onChange={(e) => updateBucket("bucket_secret_key", e.target.value)} />
+            </div>
+          </div>
+          <Button size="sm" onClick={handleSaveBucket} disabled={actionLoading}>
+            Save bucket settings
+          </Button>
         </CardContent>
       </Card>
 

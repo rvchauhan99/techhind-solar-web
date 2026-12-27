@@ -12,6 +12,7 @@ import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import marketingLeadsService from "@/services/marketingLeadsService";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
+import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import { toastError, toastSuccess } from "@/utils/toast";
 import moment from "moment";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { IconUserPlus, IconUsersGroup } from "@tabler/icons-react";
 import Tooltip from "@mui/material/Tooltip";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const LEAD_LIST_FILTER_KEYS = [
   "customer_name",
   "mobile_number",
@@ -58,7 +60,9 @@ const getStatusBadgeVariant = (status) => {
   }
 };
 
-export default function MarketingLeadsAssignPage() {
+function MarketingLeadsAssignPageInner() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Assign Marketing Leads" });
   const {
     page,
     limit,
@@ -70,6 +74,7 @@ export default function MarketingLeadsAssignPage() {
   } = useListingQueryState({
     defaultLimit: 25,
     filterKeys: LEAD_LIST_FILTER_KEYS,
+    remember: true,
   });
 
   const [selectedIds, setSelectedIds] = useState([]);
@@ -287,16 +292,6 @@ export default function MarketingLeadsAssignPage() {
       <div className="min-h-full flex flex-col bg-muted/20">
         <Container className="flex-1 max-w-[1600px] mx-auto py-2 px-2 sm:px-4 w-full h-full flex flex-col gap-2">
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
-              <div className="rounded-md bg-primary/10 p-1.5 border border-primary/20 hidden sm:block">
-                <IconUsersGroup className="size-5 text-primary" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-foreground leading-tight">Assign Marketing Leads</h1>
-              </div>
-            </div>
-          </div>
 
           <LeadListFilterPanel
             values={filters}
@@ -305,7 +300,7 @@ export default function MarketingLeadsAssignPage() {
               clearSelection();
             }}
             onClear={() => {
-              clearFilters();
+              clearFilters({ keepQuickSearch: false });
               clearSelection();
             }}
             defaultOpen={false}
@@ -389,5 +384,13 @@ export default function MarketingLeadsAssignPage() {
         </Container>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function MarketingLeadsAssignPage() {
+  return (
+    <ListingMemory path="/marketing-leads/assign">
+      <MarketingLeadsAssignPageInner />
+    </ListingMemory>
   );
 }

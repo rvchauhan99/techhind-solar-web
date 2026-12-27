@@ -3,12 +3,13 @@
  */
 import { validateE164Phone, validateEmail, validatePostalCode } from "@/utils/validators";
 import { isIndiaCountry } from "@/components/common/AddressFields";
+import { validateLocationHierarchy } from "@/components/common/LocationHierarchyFields";
 
 /**
  * @param {Record<string, unknown>} formData
  * @returns {Record<string, string>} field name -> error message
  */
-export function validateQuotation(formData) {
+export function validateQuotation(formData, { isNew = true, initialValues = {} } = {}) {
     const errors = {};
     const india = isIndiaCountry(formData.country);
 
@@ -32,16 +33,14 @@ export function validateQuotation(formData) {
 
     if (!formData.state_id) errors.state_id = "State is required";
     if (india) {
-        if (!formData.city_id) errors.city_id = "City is required";
-    }
-    if (!formData.pin_code || String(formData.pin_code).trim() === "") {
+        // District, Taluka, Pincode required on new quotations; existing ones only when the address is changed.
+        Object.assign(errors, validateLocationHierarchy(formData, { isNew, initialValues }));
+        if (!formData.pin_code || String(formData.pin_code).trim() === "") errors.pin_code = "Pincode is required";
+    } else if (!formData.pin_code || String(formData.pin_code).trim() === "") {
         errors.pin_code = "Postal code is required";
     } else {
         const postal = validatePostalCode(formData.pin_code, formData.country);
         if (!postal.isValid) errors.pin_code = postal.message;
-    }
-    if (!formData.taluka || String(formData.taluka).trim() === "") {
-        errors.taluka = "Taluka is required";
     }
     if (!formData.order_type_id) errors.order_type_id = "Order Type is required";
     if (!formData.project_scheme_id) errors.project_scheme_id = "Project Scheme is required";

@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { IconPhone, IconBrandFacebook } from "@tabler/icons-react";
 import { isFacebookMarketingLead } from "@/components/marketing-leads/FacebookLeadDetailsSection";
 import { Badge } from "@/components/ui/badge";
 import moment from "moment";
 import PaginatedTable from "@/components/common/PaginatedTable";
-import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import b2bLeadService from "@/services/b2bLeadService";
 import { useRouter } from "next/navigation";
@@ -36,45 +35,11 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
-import Input from "@/components/common/Input";
 import AddCallDetailsForm from "./components/AddCallDetailsForm";
 import ScheduleFollowUpDialog from "./components/ScheduleFollowUpDialog";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
-import {
-  B2B_STATUS_OPTIONS,
-  B2B_PRIORITY_OPTIONS,
-  NON_EDITABLE_STATUSES,
-  REOPENABLE_STATUSES,
-} from "./b2bLeadFilterOptions";
 
 const CLOSED_FOR_SCHEDULE = [];
-
-const LEAD_LIST_FILTER_KEYS = [
-  "q",
-  "lead_number",
-  "company_name",
-  "mobile_number",
-  "city",
-  "state",
-  "status",
-  "priority",
-  "assigned_to",
-  "inquiry_source_id",
-  "pipeline_stage",
-  "lost_reason",
-  "created_from",
-  "created_to",
-  "next_follow_up_from",
-  "next_follow_up_to",
-  "not_status",
-  "risk",
-  "stale_days",
-  "high_value_budget",
-  "budget_min",
-  "budget_max",
-  "industry",
-  "business_type",
-];
 
 const getStatusBadgeVariant = (status) => {
   switch (status) {
@@ -105,7 +70,8 @@ const getPriorityBadgeVariant = (priority) => {
   }
 };
 
-export default function ListView({ sharedFilters = null }) {
+/** `filterParams`: built filters from the page. `reloadKey`: bump to refetch. */
+export default function ListView({ filterParams, reloadKey = 0 }) {
   const router = useRouter();
   const { modulePermissions, currentModuleId } = useAuth();
   const currentPerm = modulePermissions?.[currentModuleId] || {
@@ -118,7 +84,7 @@ export default function ListView({ sharedFilters = null }) {
 
   const listingState = useListingQueryState({
     defaultLimit: 25,
-    filterKeys: LEAD_LIST_FILTER_KEYS,
+    remember: true,
   });
   const {
     page,
@@ -126,41 +92,12 @@ export default function ListView({ sharedFilters = null }) {
     q,
     sortBy,
     sortOrder,
-    filters,
     setPage,
     setLimit,
     setQ,
-    setFilters,
     setSort,
-    clearFilters,
     listReturnTo,
   } = listingState;
-
-  const sharedAppliedRef = useRef(false);
-  useEffect(() => {
-    if (sharedAppliedRef.current || !sharedFilters) return;
-    const hasUrlFilters = LEAD_LIST_FILTER_KEYS.some(
-      (k) => filters[k] != null && String(filters[k]).trim() !== ""
-    );
-    if (hasUrlFilters) {
-      sharedAppliedRef.current = true;
-      return;
-    }
-    const fromShared = {};
-    let any = false;
-    LEAD_LIST_FILTER_KEYS.forEach((k) => {
-      const v = sharedFilters[k];
-      if (v == null || v === "") return;
-      fromShared[k] = Array.isArray(v) ? v.join(",") : v;
-      any = true;
-    });
-    if (any) {
-      sharedAppliedRef.current = true;
-      setFilters({ ...filters, ...fromShared });
-    } else {
-      sharedAppliedRef.current = true;
-    }
-  }, [sharedFilters, filters, setFilters]);
 
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [menuLead, setMenuLead] = useState(null);
@@ -398,87 +335,11 @@ export default function ListView({ sharedFilters = null }) {
     [handleMenuOpen]
   );
 
-  const filterParams = useMemo(() => {
-    const entries = [];
-    Object.entries(filters || {}).forEach(([key, value]) => {
-      if (Array.isArray(value)) {
-        const cleaned = value
-          .map((v) => String(v).trim())
-          .filter((v) => v !== "");
-        if (cleaned.length) {
-          entries.push([key, cleaned.join(",")]);
-        }
-      } else if (value != null && String(value).trim() !== "") {
-        entries.push([key, value]);
-      }
-    });
-    return Object.fromEntries(entries);
-  }, [filters]);
-
-  const [extraDraft, setExtraDraft] = useState({
-    company_name: filters.company_name || "",
-    city: filters.city || "",
-  });
-
-  useEffect(() => {
-    setExtraDraft({
-      company_name: filters.company_name || "",
-      city: filters.city || "",
-    });
-  }, [filters.company_name, filters.city]);
-
-  const handleApplyFilters = useCallback(
-    (panelValues) => {
-      setFilters({
-        ...panelValues,
-        company_name: extraDraft.company_name || "",
-        city: extraDraft.city || "",
-      });
-    },
-    [setFilters, extraDraft]
-  );
-
-  const handleClearFilters = useCallback(() => {
-    setExtraDraft({ company_name: "", city: "" });
-    clearFilters();
-  }, [clearFilters]);
-
-  const extraFields = (
-    <>
-      <Input
-        name="company_name"
-        label="Company Name"
-        placeholder="Company name"
-        value={extraDraft.company_name}
-        onChange={(e) =>
-          setExtraDraft((prev) => ({ ...prev, company_name: e.target.value }))
-        }
-      />
-      <Input
-        name="city"
-        label="City"
-        placeholder="City"
-        value={extraDraft.city}
-        onChange={(e) => setExtraDraft((prev) => ({ ...prev, city: e.target.value }))}
-      />
-    </>
-  );
-
   return (
     <div className="w-full h-full flex flex-col min-h-0">
-      <LeadListFilterPanel
-        values={filters}
-        onApply={handleApplyFilters}
-        onClear={handleClearFilters}
-        defaultOpen={false}
-        hideFields={["customer_name", "branch_id"]}
-        statusOptions={B2B_STATUS_OPTIONS}
-        priorityOptions={B2B_PRIORITY_OPTIONS}
-        extraFields={extraFields}
-      />
       <div className="flex-1 min-h-0 flex flex-col">
         <PaginatedTable
-          key={`${reloadTrigger}-${JSON.stringify(filterParams)}`}
+          key={`${reloadTrigger}-${reloadKey}-${JSON.stringify(filterParams)}`}
           columns={columns}
           fetcher={fetchLeads}
           showSearch={false}

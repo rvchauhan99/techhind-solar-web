@@ -25,6 +25,9 @@ const STATUS_COLORS = {
   closed: "bg-slate-100 text-slate-700 border border-slate-200",
 };
 
+const ALL_STATUSES = "all";
+const DEFAULT_STATUS = "open";
+
 const STATUS_OPTIONS = [
   { value: "open", label: "Open" },
   { value: "assigned", label: "Assigned" },
@@ -45,8 +48,13 @@ export default function ServiceTicketsPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedRow, setSelectedRow] = useState(null);
   const [searchInput, setSearchInput] = useState(q ?? "");
-  const validStatusValues = useMemo(() => new Set(STATUS_OPTIONS.map((opt) => opt.value)), []);
-  const normalizedStatus = validStatusValues.has(filters.status) ? filters.status : "";
+  const validStatusValues = useMemo(
+    () => new Set([ALL_STATUSES, ...STATUS_OPTIONS.map((opt) => opt.value)]),
+    []
+  );
+  // No status in the URL = default "open" view (matches the sidebar badge); "all" is an explicit choice.
+  const normalizedStatus = validStatusValues.has(filters.status) ? filters.status : DEFAULT_STATUS;
+  const apiStatus = normalizedStatus === ALL_STATUSES ? undefined : normalizedStatus;
 
   useEffect(() => {
     if (filters.status && !validStatusValues.has(filters.status)) {
@@ -114,7 +122,7 @@ export default function ServiceTicketsPage() {
         page: params.page || page,
         limit: params.limit || limit,
         q: params.q ?? q,
-        status: filters.status || undefined,
+        status: apiStatus,
         sortBy: params.sortBy || "id",
         sortOrder: params.sortOrder || "DESC",
       });
@@ -132,7 +140,7 @@ export default function ServiceTicketsPage() {
         },
       };
     },
-    [page, limit, q, filters.status]
+    [page, limit, q, apiStatus]
   );
 
   return (
@@ -170,12 +178,12 @@ export default function ServiceTicketsPage() {
           <div className="w-full sm:w-56 flex items-center gap-2">
             <IconFilter size={16} className="text-slate-400" />
             <div className="flex-1">
-              <Select value={normalizedStatus || "all"} onValueChange={(val) => setFilter("status", val === "all" ? "" : val)}>
+              <Select value={normalizedStatus} onValueChange={(val) => setFilter("status", val)}>
                 <SelectTrigger className="h-9 w-full">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value={ALL_STATUSES}>All Statuses</SelectItem>
                   {STATUS_OPTIONS.map((statusOpt) => (
                     <SelectItem key={statusOpt.value} value={statusOpt.value}>
                       {statusOpt.label}

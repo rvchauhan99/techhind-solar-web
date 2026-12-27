@@ -10,6 +10,7 @@ import {
     toWholeRupeeOrEmpty,
 } from "./quotationCalculations";
 import { getProjectDrivenResetPatch } from "./quotationConfig";
+import { buildBomLinesFromProject } from "./bomSubstituteSelection";
 import { buildBomSubstitutesByProductId, normalizeSubstituteList } from "./bomSubstituteUtils";
 
 /**
@@ -80,6 +81,7 @@ export function mapBomResponseToForm(response) {
         state_subsidy_amount: toWholeRupeeOrEmpty(datas.state_subsidy),
         system_warranty_years: datas.system_warranty ?? "",
         bom_substitutes_by_product_id: buildBomSubstitutesByProductId(bomDetails),
+        bom_lines: buildBomLinesFromProject(bomDetails),
     });
 
     for (let i = 0; i < bomDetails.length; i++) {

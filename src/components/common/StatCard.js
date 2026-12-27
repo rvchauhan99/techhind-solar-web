@@ -25,6 +25,8 @@ export default function StatCard({
     valueColor,
     subLabel,
     loading = false,
+    compact = false,
+    active = false,
 }) {
     const trendIcon =
         trend?.direction === "up" ? (
@@ -42,11 +44,99 @@ export default function StatCard({
                 ? "text-red-500 bg-red-50"
                 : "text-slate-500 bg-slate-100";
 
+    /** Compact: single-row KPI chip (~44px) for list-page headers. subLabel becomes a tooltip. */
+    if (compact) {
+        return (
+            <div
+                onClick={onClick}
+                role={onClick ? "button" : undefined}
+                tabIndex={onClick ? 0 : undefined}
+                aria-pressed={onClick ? !!active : undefined}
+                title={subLabel || undefined}
+                onKeyDown={
+                    onClick
+                        ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  onClick(e);
+                              }
+                          }
+                        : undefined
+                }
+                className={[
+                    "relative flex h-11 items-center gap-2 overflow-hidden rounded-lg border bg-card pl-3 pr-3 shadow-sm",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    active ? "border-primary ring-1 ring-primary/40 shadow-md" : "border-border",
+                    onClick
+                        ? "cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                        : "",
+                ].join(" ")}
+            >
+                <div
+                    className="absolute bottom-0 left-0 top-0 w-[3px] rounded-l-lg"
+                    style={{ backgroundColor: accentColor }}
+                />
+                {icon && (
+                    <div
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md [&_svg]:size-3.5"
+                        style={{ backgroundColor: `${accentColor}18`, color: accentColor }}
+                    >
+                        {loading ? (
+                            <span className="block h-3.5 w-3.5 animate-pulse rounded bg-muted" />
+                        ) : (
+                            icon
+                        )}
+                    </div>
+                )}
+                <span className="text-[10px] font-semibold uppercase leading-none tracking-wide text-muted-foreground">
+                    {loading ? (
+                        <span className="inline-block h-2.5 w-16 animate-pulse rounded bg-muted" />
+                    ) : (
+                        label
+                    )}
+                </span>
+                <span
+                    className="ml-auto text-base font-bold leading-none tabular-nums"
+                    style={{ color: valueColor ?? "inherit" }}
+                >
+                    {loading ? (
+                        <span className="inline-block h-4 w-8 animate-pulse rounded bg-muted" />
+                    ) : (
+                        value ?? "—"
+                    )}
+                </span>
+                {trend && !loading ? (
+                    <span
+                        className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${trendColorClass}`}
+                    >
+                        {trendIcon}
+                        {trend.label}
+                    </span>
+                ) : null}
+            </div>
+        );
+    }
+
     return (
         <div
             onClick={onClick}
+            role={onClick ? "button" : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            aria-pressed={onClick ? !!active : undefined}
+            onKeyDown={
+                onClick
+                    ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onClick(e);
+                          }
+                      }
+                    : undefined
+            }
             className={[
-                "relative overflow-hidden rounded-xl border border-border bg-card shadow-sm flex flex-col h-full",
+                "relative overflow-hidden rounded-xl border bg-card shadow-sm flex flex-col h-full",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                active ? "border-primary ring-1 ring-primary/40 shadow-md" : "border-border",
                 onClick ? "cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5" : "",
             ].join(" ")}
         >

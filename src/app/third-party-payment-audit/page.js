@@ -3,11 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import {
-  IconCurrencyRupee, IconFilter, IconChevronDown, IconChevronUp,
-  IconRefresh, IconCalendar, IconX, IconClock, IconCircleCheck, IconMessageQuestion,
+ IconFilter,
+ IconChevronDown,
+ IconChevronUp,
+  IconRefresh,
+ IconCalendar,
+ IconX,
+ IconClock,
+ IconCircleCheck,
+ IconMessageQuestion,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import DateField from "@/components/common/DateField";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import Input from "@/components/common/Input";
@@ -16,6 +24,7 @@ import { getReferenceOptionsSearch } from "@/services/mastersService";
 import TpPaymentAuditTable from "./components/TpPaymentAuditTable";
 import TpB2bPaymentAuditTable from "./components/TpB2bPaymentAuditTable";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const TP_CHANNEL_KEY = "tp_payment_channel";
 
 function getStoredTpChannel(fallback = "b2c") {
@@ -103,6 +112,8 @@ function getChips(filters) {
 }
 
 export default function ThirdPartyPaymentAuditPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Third-Party Payment Audit", subtitle: "External review of approved payments" });
   const [channel, setChannel] = useState(() => getStoredTpChannel("b2c"));
   const [filters, setFilters] = useState(B2C_INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(B2C_INITIAL_FILTERS);
@@ -201,33 +212,44 @@ export default function ThirdPartyPaymentAuditPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-        <div className="mx-auto max-w-[1440px] px-3 py-2 pb-4 space-y-1.5">
+        <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
 
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="bg-violet-500/10 p-1 rounded-lg">
-                <IconCurrencyRupee size={14} stroke={2} className="text-violet-600" />
-              </div>
-              <h1 className="text-sm font-bold tracking-tight text-slate-900">Third-Party Payment Audit</h1>
-              <span className="text-[11px] text-slate-400 hidden sm:inline">· External Review of Approved Payments</span>
-              <div className="flex gap-1 ml-2">
-                {CHANNEL_TABS.map((t) => (
-                  <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => handleChannelChange(t.value)}
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      channel === t.value
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-white text-slate-600 border-slate-200"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {CHANNEL_TABS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => handleChannelChange(t.value)}
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                  channel === t.value
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-white text-slate-600 border-slate-200"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+            <div className="h-4 w-px bg-slate-200 mx-0.5" />
+            {STATUS_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeStatusTab === tab.value;
+              return (
+                <button
+                  key={String(tab.value)}
+                  onClick={() => handleStatusTab(tab.value)}
+                  className={[
+                    "flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-all",
+                    isActive
+                      ? (tab.activeCls || "bg-primary text-primary-foreground border-primary")
+                      : `bg-white ${tab.cls}`,
+                  ].join(" ")}
+                >
+                  {Icon && <Icon size={12} />}
+                  {tab.label}
+                </button>
+              );
+            })}
+            <div className="ml-auto flex items-center gap-1.5 flex-wrap">
               <span className="flex items-center gap-1 text-[10px] text-slate-400">
                 <IconCalendar size={11} /> Quick:
               </span>
@@ -245,39 +267,7 @@ export default function ThirdPartyPaymentAuditPage() {
                   {p.label}
                 </button>
               ))}
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="text-[10px] h-5 px-1.5">{activeCount} active</Badge>
-              )}
-              <div className="h-4 w-px bg-slate-200 mx-0.5" />
-              <Button size="sm" variant="outline" onClick={handleReset} className="h-7 text-xs gap-1 px-2">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={() => apply()} className="h-7 text-xs gap-1 px-2">
-                <IconFilter size={11} /> Apply
-              </Button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {STATUS_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeStatusTab === tab.value;
-              return (
-                <button
-                  key={String(tab.value)}
-                  onClick={() => handleStatusTab(tab.value)}
-                  className={[
-                    "flex items-center gap-1 text-[11px] font-semibold px-3 py-1 rounded-full border transition-all",
-                    isActive
-                      ? (tab.activeCls || "bg-primary text-primary-foreground border-primary")
-                      : `bg-white ${tab.cls}`,
-                  ].join(" ")}
-                >
-                  {Icon && <Icon size={12} />}
-                  {tab.label}
-                </button>
-              );
-            })}
           </div>
 
           <div className="rounded-xl shadow-sm border border-slate-200 bg-white overflow-visible">
@@ -296,6 +286,7 @@ export default function ThirdPartyPaymentAuditPage() {
                   ? <IconChevronUp size={13} className="text-slate-400" />
                   : <IconChevronDown size={13} className="text-slate-400" />}
               </button>
+              <FilterChips chips={chips} onRemove={removeChip} />
               <OrderListQuickSearch
                 value={quickSearch}
                 onValueChange={handleQuickSearchChange}
@@ -303,10 +294,12 @@ export default function ThirdPartyPaymentAuditPage() {
                 placeholder={channel === "b2b" ? "Quick Search (Order/Client/Receipt)" : "Quick Search (Order/Receipt/Customer/Keyword)"}
                 className="w-full sm:w-[320px] sm:ml-auto"
               />
+              <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
             </div>
 
             {filtersOpen && (
-              <div className="border-t border-slate-100 px-2.5 py-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
+              <div className="border-t border-slate-100 px-2.5 py-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
                 <DateField
                   label="Date From" name="start_date" value={filters.start_date || ""}
                   onChange={(e) => fc("start_date", e.target.value || null)}
@@ -399,30 +392,11 @@ export default function ThirdPartyPaymentAuditPage() {
                   onChange={(e) => fc("search", e.target.value || null)} placeholder="Cheque no., remarks…"
                 />
               </div>
+                <FilterDrawerFooter onReset={handleReset} onApply={() => { apply(); setFiltersOpen(false); }} />
+              </div>
             )}
           </div>
 
-          {chips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Filters:</span>
-              {chips.map(({ key, label, value }) => (
-                <button
-                  key={key}
-                  onClick={() => removeChip(key)}
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/8 border border-primary/20 text-primary/80 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-colors"
-                >
-                  {label}: <span className="font-semibold">{value}</span>
-                  <IconX size={9} />
-                </button>
-              ))}
-              <button
-                onClick={handleReset}
-                className="text-[10px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-400 hover:border-red-300 hover:text-red-500 transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
 
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
             {channel === "b2b" ? (

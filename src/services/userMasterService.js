@@ -7,6 +7,10 @@ export const exportUserMasters = (params = {}) =>
 
 export const getUserMaster = (id) => apiClient.get(`/user-master/${id}`).then((r) => r.data);
 
+/** SuperAdmin only. */
+export const getUserChangeHistory = (params) =>
+  apiClient.get('/user-master/change-history', { params }).then((r) => r.data);
+
 export const createUserMaster = (payload) => apiClient.post('/user-master/create', payload).then((r) => r.data);
 
 export const updateUserMaster = (id, payload) => apiClient.put(`/user-master/${id}`, payload).then((r) => r.data);

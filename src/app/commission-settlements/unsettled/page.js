@@ -11,6 +11,7 @@ import Input from "@/components/common/Input";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FilterChips, FilterResetIcon, FilterDrawerFooter } from "@/components/common/FilterCardParts";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -61,6 +62,7 @@ import {
   filtersForActiveCount,
 } from "../utils/roleFilters";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const PERMISSION_MODULE_KEY = "/commission-settlements/unsettled";
 
 const INITIAL_FILTERS = {
@@ -120,6 +122,8 @@ function findModuleByPermissionKey(modules, moduleKey) {
 }
 
 export default function CommissionUnsettledPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Pending commission", subtitle: "Accrued pending settlements \u00b7 Settle orders" });
   const { user, modulePermissions, fetchPermissionForModule } = useAuth();
   const permModule = useMemo(
     () => findModuleByPermissionKey(user?.modules || [], PERMISSION_MODULE_KEY),
@@ -151,7 +155,7 @@ export default function CommissionUnsettledPage() {
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [adjustRow, setAdjustRow] = useState(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
 
@@ -482,53 +486,33 @@ export default function CommissionUnsettledPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-full bg-slate-50 font-sans text-slate-900">
-        <div className="mx-auto max-w-[1440px] space-y-2.5 px-3 py-3 pb-8">
+        <div className="mx-auto max-w-[1440px] space-y-2 px-3 py-2">
           
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-primary/10 p-1.5">
-                <IconCurrencyRupee size={16} className="text-primary" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold leading-tight tracking-tight">Pending commission</h1>
-                <p className="text-[11px] text-slate-500">Accrued pending settlements · Settle orders</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeCount > 0 && (
-                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-                  {activeCount} active
-                </Badge>
-              )}
-              <Button size="sm" variant="outline" onClick={handleReset} className="h-7 gap-1 px-2 text-xs">
-                <IconRefresh size={11} /> Reset
-              </Button>
-              <Button size="sm" onClick={handleApply} className="h-7 gap-1 px-2 text-xs">
-                <IconFilter size={11} /> Apply
-              </Button>
-            </div>
-          </div>
 
           {/* Collapsible filters card */}
           <Card className="overflow-visible rounded-xl border-slate-200 bg-white shadow-sm">
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              className="flex w-full items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <IconFilter size={12} /> Filters
-                {activeCount > 0 && (
-                  <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                    {activeCount}
-                  </Badge>
-                )}
-              </span>
-              {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
-            </button>
+            <div className="flex items-center gap-1 pr-1.5">
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="flex min-w-0 flex-1 items-center justify-between rounded-xl px-3 py-2 transition-colors hover:bg-slate-50"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <IconFilter size={12} /> Filters
+                  {activeCount > 0 && (
+                    <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                      {activeCount}
+                    </Badge>
+                  )}
+                </span>
+                {filtersOpen ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+              </button>
+              <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
+            </div>
             {filtersOpen && (
-              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-3 py-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="border-t border-slate-100 px-3 py-2.5">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 <AutocompleteField
                   usePortal
                   name="beneficiary_user_id"
@@ -616,6 +600,8 @@ export default function CommissionUnsettledPage() {
                   value={filters.max_amount || ""}
                   onChange={(e) => fc("max_amount", e.target.value || "")}
                 />
+              </div>
+                <FilterDrawerFooter onReset={handleReset} onApply={() => { handleApply(); setFiltersOpen(false); }} />
               </div>
             )}
           </Card>

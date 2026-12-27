@@ -1,0 +1,22 @@
+/** Marketing lead filters kept in the URL, shared by Kanban, List and Export (`q` is separate). */
+export const MARKETING_LEAD_FILTER_KEYS = [
+  "lead_number",
+  "customer_name",
+  "mobile_number",
+  "branch_id",
+  "inquiry_source_id",
+  "status",
+  "priority",
+  "campaign_name",
+  "campaign_id",
+  "created_from",
+  "created_to",
+  "next_follow_up_from",
+  "next_follow_up_to",
+  "not_status",
+  "assigned_to",
+  "product_interest",
+  "lead_segment",
+  "pipeline_phase",
+  "pipeline_status",
+];

@@ -34,6 +34,9 @@ export const normalizeRoleName = (value) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
+/** Fixed to the SuperAdmin role; unlike the rbac.* settings it cannot be opened to other roles. */
+export const isSuperAdminRole = (user) => normalizeRoleName(user?.role?.name) === "superadmin";
+
 export const parseAllowedRoles = (configValue) => {
   if (configValue == null || configValue === "") return new Set();
   return new Set(

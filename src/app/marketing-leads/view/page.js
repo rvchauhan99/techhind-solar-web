@@ -27,6 +27,7 @@ import FacebookLeadDetailsSection, {
   isFacebookMarketingLead,
   hasFacebookSurvey,
 } from "@/components/marketing-leads/FacebookLeadDetailsSection";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -80,6 +81,8 @@ function priorityBadge(priority) {
 
 /** Top hero-style header banner */
 function LeadHeroBanner({ lead, onEdit }) {
+  // Customer name as breadcrumb; the hero card stays as record data.
+  usePageHeader({ crumb: lead?.customer_name || undefined, backHref: "/marketing-leads", backLabel: "Marketing Leads" });
   const isFb = isFacebookMarketingLead(lead);
   return (
     <div
@@ -207,10 +210,10 @@ function LeadInfoCard({ lead }) {
             Address
           </div>
           <InfoTile label="Address" value={lead.address} />
-          {(lead.city_name || lead.state_name || lead.pin_code || lead.country) && (
+          {(lead.city_name || lead.taluka || lead.district || lead.state_name || lead.pin_code || lead.country) && (
             <InfoTile
-              label="City / State / PIN"
-              value={[lead.city_name, lead.state_name, lead.pin_code, lead.country]
+              label="Village / Taluka / District / State / PIN"
+              value={[lead.city_name, lead.taluka, lead.district, lead.state_name, lead.pin_code, lead.country]
                 .filter(Boolean)
                 .join(", ")}
             />

@@ -31,6 +31,10 @@ export const updateSettings = (payload) =>
 export const getLiveLocations = () =>
   apiClient.get("/location-tracking/live").then(unwrap)
 
+/** Users the caller may filter by on Reports / Logs / Timesheet (screen's own listing scope). */
+export const getUserOptions = (module) =>
+  apiClient.get("/location-tracking/users/options", { params: { module } }).then(unwrap)
+
 export const getDailyReport = (params = {}) =>
   apiClient
     .get("/location-tracking/reports/daily", { params: normalizeReportParams(params) })
@@ -117,6 +121,7 @@ const locationTrackingService = {
   getSettings,
   updateSettings,
   getLiveLocations,
+  getUserOptions,
   getDailyReport,
   exportDailyReport,
   getTimesheetDashboard,

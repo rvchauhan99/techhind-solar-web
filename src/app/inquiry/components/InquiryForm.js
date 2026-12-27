@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import LoadingButton from "@/components/common/LoadingButton";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { toast } from "sonner";
-import AddressFields, { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import LocationHierarchyFields, { validateLocationHierarchy } from "@/components/common/LocationHierarchyFields";
 
 const channelPartnerMustDifferFromHandledBy = (handledBy, channelPartner) => {
     if (!channelPartner || channelPartner === "") return null;
@@ -73,7 +74,8 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
             try {
                 const [statesRes, citiesRes, constantsRes] = await Promise.all([
                     mastersService.getReferenceOptions("state.model"),
-                    mastersService.getReferenceOptions("city.model"),
+                    // Villages (~200k) are searched per taluka in LocationHierarchyFields, never loaded whole.
+                    Promise.resolve({ result: [] }),
                     mastersService.getConstants(),
                 ]);
                 setOptions({
@@ -153,6 +155,18 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
 
         loadDefaultState();
     }, [isEdit, formData.state_id]);
+
+    // Address chain sets several fields at once: functional update so none is lost.
+    const handleLocationChange = (e) => {
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+        setErrors((prev) => {
+            if (!prev[name]) return prev;
+            const updated = { ...prev };
+            delete updated[name];
+            return updated;
+        });
+    };
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -360,18 +374,13 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
             newErrors.state_id = "State is required";
         }
         if (india) {
-            if (!formData.city_id) {
-                newErrors.city_id = "City is required";
-            }
-        }
-        if (!formData.pin_code || String(formData.pin_code).trim() === "") {
+            // District, Taluka, Pincode required on new inquiries; old ones only when the address is changed.
+            Object.assign(newErrors, validateLocationHierarchy(formData, { isNew: !isEdit, initialValues: defaultValues }));
+        } else if (!formData.pin_code || String(formData.pin_code).trim() === "") {
             newErrors.pin_code = "Postal code is required";
         } else {
             const postal = validatePostalCode(formData.pin_code, formData.country);
             if (!postal.isValid) newErrors.pin_code = postal.message;
-        }
-        if (!formData.taluka || formData.taluka.trim() === "") {
-            newErrors.taluka = "Taluka is required";
         }
 
         if (Object.keys(newErrors).length > 0) {
@@ -577,53 +586,12 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
                             error={!!errors.email_id}
                             helperText={errors.email_id}
                         />
-                        <AddressFields
+                        <LocationHierarchyFields
                             values={formData}
-                            onChange={handleChange}
+                            onChange={handleLocationChange}
                             errors={errors}
-                            fieldNames={{
-                                country: "country",
-                                state_id: "state_id",
-                                state: "state_text",
-                                pincode: "pin_code",
-                            }}
-                            requiredState
-                            requiredPostal
-                        />
-                        <AutocompleteField
-                            name="city_id"
-                            label="City"
-                            options={options.cities.filter((c) => {
-                                if (!formData.state_id) return false;
-                                const cityStateId = typeof c.state_id === "string" ? parseInt(c.state_id, 10) : c.state_id;
-                                const selectedStateId = typeof formData.state_id === "string" ? parseInt(formData.state_id, 10) : formData.state_id;
-                                return cityStateId === selectedStateId;
-                            })}
-                            getOptionLabel={getOptionLabel}
-                            value={(() => {
-                                const filtered = options.cities.filter((c) => {
-                                    if (!formData.state_id) return false;
-                                    const cityStateId = typeof c.state_id === "string" ? parseInt(c.state_id, 10) : c.state_id;
-                                    const selectedStateId = typeof formData.state_id === "string" ? parseInt(formData.state_id, 10) : formData.state_id;
-                                    return cityStateId === selectedStateId;
-                                });
-                                return filtered.find((c) => c.id == formData.city_id) || (formData.city_id ? { id: formData.city_id } : null);
-                            })()}
-                            onChange={(e, newValue) => handleChange({ target: { name: "city_id", value: newValue?.id ?? "" } })}
-                            placeholder="Type to search..."
-                            error={!!errors.city_id}
-                            helperText={errors.city_id}
-                            disabled={!formData.state_id}
-                            required={isIndiaCountry(formData.country)}
-                        />
-                        <Input
-                            name="taluka"
-                            label="Taluka"
-                            value={formData.taluka || ""}
-                            onChange={handleChange}
-                            error={!!errors.taluka}
-                            helperText={errors.taluka}
-                            required
+                            requiredDistrict={!isEdit}
+                            requiredTaluka={!isEdit}
                         />
                         <Input
                             name="address"
@@ -637,12 +605,6 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
                             name="landmark_area"
                             label="Landmark / Area"
                             value={formData.landmark_area || ""}
-                            onChange={handleChange}
-                        />
-                        <Input
-                            name="district"
-                            label="District"
-                            value={formData.district || ""}
                             onChange={handleChange}
                         />
                 </FormGrid>

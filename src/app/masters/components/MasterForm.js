@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
+import { buildTermsTypeOptions, isMultiRowTermsType } from "@/constants/termsAndConditions";
 import CountrySelect, { DEFAULT_COUNTRY } from "@/components/common/CountrySelect";
 
 const REASON_TYPE_OPTIONS = [
@@ -111,7 +112,8 @@ export default function MasterForm({
   modelName = null,
   onCancel = null,
   viewMode = false, // If true, all inputs are disabled
-  requiredFields = [] // Array of field names that are required
+  requiredFields = [], // Array of field names that are required
+  termsTypeOptions = null, // Terms & Conditions master only: choices for "type"
 }) {
   // Initialize form data based on fields
   const getInitialFormData = () => {
@@ -253,7 +255,21 @@ export default function MasterForm({
       } else if (field && field.reference && (field.type === 'INTEGER' || field.type === 'DECIMAL' || field.type === 'FLOAT')) {
         // Convert to number for foreign key fields
         const numValue = value === '' ? null : Number(value);
-        setFormData((s) => ({ ...s, [name]: isNaN(numValue) ? value : numValue }));
+        // Changing a parent clears the cascading children that are filtered by it (e.g. State → District → Taluka).
+        const clearDependents = (s, parent, out = {}) => {
+          fields.forEach((f) => {
+            if (f.reference?.filterBy?.includes(parent) && s[f.name] != null && s[f.name] !== '' && !(f.name in out)) {
+              out[f.name] = null;
+              clearDependents(s, f.name, out);
+            }
+          });
+          return out;
+        };
+        setFormData((s) => {
+          const next = isNaN(numValue) ? value : numValue;
+          const cleared = String(s[name] ?? '') !== String(next ?? '') ? clearDependents(s, name) : {};
+          return { ...s, ...cleared, [name]: next };
+        });
       } else if (name === "config_key") {
         const nextKey = value;
         const becomesAllowlist =
@@ -449,6 +465,9 @@ export default function MasterForm({
     }
     
     // Pass file separately if it exists
+    fields.forEach((f) => {
+      if (f.readOnly) delete cleanedData[f.name]; // server-managed (government code, source)
+    });
     onSubmit(cleanedData, selectedFile);
   };
 
@@ -472,7 +491,7 @@ export default function MasterForm({
     const hasError = errors[fieldName];
     
     // Use fieldLabel without asterisk (Material-UI will add it automatically with required prop)
-    const displayLabel = MASTER_FIELD_LABEL_OVERRIDES[fieldName] ?? fieldLabel;
+    const displayLabel = field.label ?? MASTER_FIELD_LABEL_OVERRIDES[fieldName] ?? fieldLabel;
 
     // Skip internal fields
     if (['id', 'created_at', 'updated_at', 'deleted_at'].includes(fieldName)) {
@@ -482,7 +501,9 @@ export default function MasterForm({
     // Unique-key identity fields are locked on edit (create remains editable)
     const isEditingRecord = Boolean(defaultValues?.id);
     const isUniqueKeyLocked = isEditingRecord && field.immutableOnEdit === true;
-    const fieldDisabled = viewMode || isUniqueKeyLocked;
+    // Server-managed fields (e.g. government code, source): hidden on create, shown read-only on edit.
+    if (field.readOnly && !isEditingRecord && !viewMode) return null;
+    const fieldDisabled = viewMode || isUniqueKeyLocked || field.readOnly === true;
     const autocompleteHelper = hasError
       ? errors[fieldName]
       : isUniqueKeyLocked
@@ -516,6 +537,43 @@ export default function MasterForm({
           loading={approverUsersLoading}
         />
       );
+    }
+
+    if (modelName === "termsAndConditions.model" && fieldName === "type") {
+      const typeOptions = termsTypeOptions || buildTermsTypeOptions([fieldValue]);
+      return withIdentityLockHint(
+        fieldName,
+        isUniqueKeyLocked,
+        hasError,
+        <AutocompleteField
+          key={fieldName}
+          name={fieldName}
+          label={displayLabel}
+          options={typeOptions}
+          getOptionLabel={(o) => o?.label ?? o?.value ?? ""}
+          value={typeOptions.find((o) => o.value === fieldValue) || null}
+          onChange={(e, newValue) => {
+            const nextType = newValue?.value ?? "";
+            handleChange({ target: { name: fieldName, value: nextType } });
+            if (isMultiRowTermsType(nextType)) {
+              handleChange({ target: { name: "is_default", type: "checkbox", checked: false } });
+            }
+          }}
+          disabled={fieldDisabled}
+          required={isRequired && !viewMode && !isUniqueKeyLocked}
+          error={hasError}
+          helperText={autocompleteHelper}
+          placeholder="Select type..."
+        />
+      );
+    }
+
+    if (
+      modelName === "termsAndConditions.model" &&
+      fieldName === "is_default" &&
+      isMultiRowTermsType(formData.type)
+    ) {
+      return null;
     }
 
     if (isUserIdAllowlistConfig && fieldName === "value_type") {
@@ -603,21 +661,32 @@ export default function MasterForm({
         // Check if this is a reference field (foreign key) – async search
         if (field.reference) {
           const model = field.reference.model;
+          // Cascading reference (e.g. Taluka filtered by the District picked above).
+          const parentFilters = {};
+          (field.reference.filterBy || []).forEach((p) => {
+            if (formData[p] !== null && formData[p] !== undefined && formData[p] !== '') parentFilters[p] = formData[p];
+          });
+          const parentKey = Object.values(parentFilters).join('-');
+          // Strict hierarchy: stays disabled until every parent above it is picked.
+          const missingParent = (field.reference.filterBy || []).find((p) => parentFilters[p] === undefined);
+          const missingLabel = missingParent
+            ? (fields.find((f) => f.name === missingParent)?.label ?? missingParent.replace(/_id$/, '').replace(/^./, (c) => c.toUpperCase()))
+            : null;
           return (
             <AutocompleteField
-              key={fieldName}
+              key={`${fieldName}-${parentKey}`}
               name={fieldName}
               label={displayLabel}
-              asyncLoadOptions={(q) => getReferenceOptionsSearch(model, { q, limit: 20 })}
+              asyncLoadOptions={(q) => getReferenceOptionsSearch(model, { q, limit: 20, ...parentFilters })}
               referenceModel={model}
               getOptionLabel={getOptionLabel}
               value={fieldValue !== null && fieldValue !== undefined && fieldValue !== '' ? { id: fieldValue } : null}
               onChange={(e, newValue) => handleChange({ target: { name: fieldName, value: newValue?.id ?? newValue?.value ?? '' } })}
-              disabled={fieldDisabled}
+              disabled={fieldDisabled || Boolean(missingParent)}
               required={isRequired && !viewMode && !isUniqueKeyLocked}
               error={hasError}
               helperText={autocompleteHelper}
-              placeholder="Type to search..."
+              placeholder={missingParent ? `Select ${missingLabel} first` : "Type to search..."}
             />
           );
         }

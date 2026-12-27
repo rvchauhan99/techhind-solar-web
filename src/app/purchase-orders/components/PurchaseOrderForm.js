@@ -6,6 +6,7 @@ import {
     Typography,
     Alert,
     CircularProgress,
+    Drawer,
     IconButton,
     Table,
     TableBody,
@@ -16,6 +17,7 @@ import {
     Paper,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 import DeleteIcon from "@mui/icons-material/Delete";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
@@ -174,6 +176,24 @@ export default function PurchaseOrderForm({ defaultValues = {}, onSubmit, loadin
     const [deletingAttachment, setDeletingAttachment] = useState(false);
     const [uploadedFiles, setUploadedFiles] = useState([]);
     const fileInputRef = useRef(null);
+    const [pdfTerms, setPdfTerms] = useState([]);
+    const [pdfTermsOpen, setPdfTermsOpen] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        purchaseOrderService
+            .getPurchaseOrderPdfTerms(formData.bill_to_id)
+            .then((res) => {
+                const rows = res?.result ?? res?.data ?? [];
+                if (!cancelled) setPdfTerms(Array.isArray(rows) ? rows : []);
+            })
+            .catch(() => {
+                if (!cancelled) setPdfTerms([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [formData.bill_to_id]);
 
     useEffect(() => {
         if (defaultValues && Object.keys(defaultValues).length > 0) {
@@ -1060,6 +1080,19 @@ export default function PurchaseOrderForm({ defaultValues = {}, onSubmit, loadin
                                     rows={1}
                                 />
                             </div>
+                            {pdfTerms.length > 0 && (
+                                <div className="flex items-end pb-0.5">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 text-xs whitespace-nowrap"
+                                        onClick={() => setPdfTermsOpen(true)}
+                                    >
+                                        PDF terms ({pdfTerms.length})
+                                    </Button>
+                                </div>
+                            )}
                         </FormGrid>
                         </FormSection>
                     </div>
@@ -1564,6 +1597,33 @@ export default function PurchaseOrderForm({ defaultValues = {}, onSubmit, loadin
                     </LoadingButton>
                 </FormActions>
             </FormContainer>
+
+            <Drawer
+                anchor="right"
+                open={pdfTermsOpen}
+                onClose={() => setPdfTermsOpen(false)}
+                PaperProps={{ sx: { width: { xs: "100%", sm: 440 }, maxWidth: "92vw" } }}
+            >
+                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.5, py: 0.5, borderBottom: 1, borderColor: "divider" }}>
+                    <Typography variant="subtitle2" fontWeight={600}>
+                        Terms printed on the PDF
+                    </Typography>
+                    <IconButton size="small" aria-label="Close" onClick={() => setPdfTermsOpen(false)}>
+                        <CloseIcon fontSize="small" />
+                    </IconButton>
+                </Box>
+                <ol className="list-decimal space-y-1.5 overflow-auto py-2 pl-8 pr-3 text-xs">
+                    {pdfTerms.map((term, idx) => (
+                        <li key={idx} className="whitespace-pre-line break-words">
+                            {term.title ? <strong>{term.title}: </strong> : null}
+                            {term.content}
+                        </li>
+                    ))}
+                </ol>
+                <p className="px-3 pb-3 text-xs text-muted-foreground">
+                    Terms are managed in Masters → Terms &amp; Conditions. They are fixed on the PO when it is approved.
+                </p>
+            </Drawer>
 
             <AlertDialog open={deleteAttachmentDialogOpen} onOpenChange={(open) => { if (!open) { setDeleteAttachmentDialogOpen(false); setAttachmentToDelete(null); } }}>
                 <AlertDialogContent>

@@ -48,6 +48,8 @@ const AutocompleteField = forwardRef(function AutocompleteField(
 ) {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
+  /** Once true, input shows the typed query; until then an open field keeps showing the selected label. */
+  const [isSearching, setIsSearching] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -81,10 +83,12 @@ const AutocompleteField = forwardRef(function AutocompleteField(
           ? value?.id ?? value?.value
           : value;
 
-  const displayOptions = isAsyncMode ? asyncOptions : options;
+  const safeOptions = Array.isArray(options) ? options : [];
+  const safeAsyncOptions = Array.isArray(asyncOptions) ? asyncOptions : [];
+  const displayOptions = isAsyncMode ? safeAsyncOptions : safeOptions;
   const filterOptions = isAsyncMode
     ? displayOptions
-    : options.filter((opt) => {
+    : safeOptions.filter((opt) => {
         const q = String(inputValue).toLowerCase();
         if (!q) return true;
         const lbl = String(getOptionLabel(opt)).toLowerCase();
@@ -109,8 +113,8 @@ const AutocompleteField = forwardRef(function AutocompleteField(
     if (multiple) return;
     const id = valueId;
     const found =
-      options.find((o) => (o?.id ?? o?.value) == id) ??
-      asyncOptions.find((o) => (o?.id ?? o?.value) == id);
+      safeOptions.find((o) => (o?.id ?? o?.value) == id) ??
+      safeAsyncOptions.find((o) => (o?.id ?? o?.value) == id);
     if (found) {
       selectedOptionCacheRef.current = found;
     } else if (
@@ -120,7 +124,7 @@ const AutocompleteField = forwardRef(function AutocompleteField(
       // Fallback cache: use primitive id so label is never "[object Object]"
       selectedOptionCacheRef.current = { id: id, value: id, label: id != null ? String(id) : "" };
     }
-  }, [value, valueId, options, asyncOptions, multiple]);
+  }, [value, valueId, safeOptions, safeAsyncOptions, multiple]);
 
   // Reset resolve ref when value is cleared so we can resolve again if the same id is set later
   useEffect(() => {
@@ -183,8 +187,8 @@ const AutocompleteField = forwardRef(function AutocompleteField(
         : (typeof value === "object" && value !== null && (value?.name ?? value?.label ?? value?.username ?? value?.product_name ?? value?.source_name) != null
             ? getOptionLabel(value)
             : getOptionLabel(
-                options.find((o) => (o?.id ?? o?.value) == valueId) ??
-                  asyncOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
+                safeOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
+                  safeAsyncOptions.find((o) => (o?.id ?? o?.value) == valueId) ??
                   selectedOptionCacheRef.current
               ))
       : "";
@@ -336,6 +340,7 @@ const AutocompleteField = forwardRef(function AutocompleteField(
       const inDropdown = usePortal ? dropdownRef.current?.contains(e.target) : false;
       if (!inContainer && !inDropdown) {
         setInputValue("");
+        setIsSearching(false);
         setOpen(false);
         if (isAsyncMode) initialOptionsLoadedRef.current = false;
       }
@@ -357,9 +362,31 @@ const AutocompleteField = forwardRef(function AutocompleteField(
     } else {
       onChange?.({ target: { value: null } }, option);
       setInputValue("");
+      setIsSearching(false);
       setOpen(false);
       if (isAsyncMode) initialOptionsLoadedRef.current = false;
     }
+  };
+
+  /** When open with a selection, first printable/Backspace starts search without appending to the label. */
+  const beginSearchFromKey = (e) => {
+    if (multiple || isSearching || !displayValue) return false;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key.length === 1) {
+      e.preventDefault();
+      setIsSearching(true);
+      setInputValue(e.key);
+      setOpen(true);
+      return true;
+    }
+    if (e.key === "Backspace" || e.key === "Delete") {
+      e.preventDefault();
+      setIsSearching(true);
+      setInputValue("");
+      setOpen(true);
+      return true;
+    }
+    return false;
   };
 
   const handleKeyDown = (e) => {
@@ -389,6 +416,7 @@ const AutocompleteField = forwardRef(function AutocompleteField(
     } else if (e.key === "Escape") {
       setOpen(false);
       setInputValue("");
+      setIsSearching(false);
     }
   };
 
@@ -411,6 +439,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
         <li className="px-3 py-2 flex items-center justify-center">
           <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
         </li>
+      )}
+      {!isLoading && asyncError && (
+        <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
       )}
       {!isLoading &&
         !asyncError &&
@@ -526,23 +557,29 @@ const AutocompleteField = forwardRef(function AutocompleteField(
       <div className="relative">
         <Input
           ref={ref}
-          value={open ? inputValue : (defaultResolving ? "" : displayValue)}
+          value={
+            defaultResolving && !open
+              ? ""
+              : open && isSearching
+                ? inputValue
+                : displayValue
+          }
           onChange={(e) => {
+            setIsSearching(true);
             setInputValue(e.target.value);
             setOpen(true);
           }}
           onFocus={() => {
-            // When editing: do not close dropdown — onMouseDown already opened it for re-selection
-            if (isAsyncMode && valueId != null && inputValue === "") {
-              return;
-            }
             setOpen(true);
           }}
           onMouseDown={() => {
             // Allow opening dropdown by click when field has a value (so user can change selection)
-            if (valueId != null && !open && inputValue === "") setOpen(true);
+            if (valueId != null && !open && !isSearching) setOpen(true);
           }}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(e) => {
+            if (beginSearchFromKey(e)) return;
+            handleKeyDown(e);
+          }}
           placeholder={defaultResolving ? "" : placeholder}
           disabled={disabled}
           autoComplete="off"
@@ -561,6 +598,7 @@ const AutocompleteField = forwardRef(function AutocompleteField(
             onClick={(e) => {
               e.stopPropagation();
               setInputValue("");
+              setIsSearching(false);
               setOpen(false);
               selectedOptionCacheRef.current = null;
               if (isAsyncMode) {
@@ -598,6 +636,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
                   <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
                 </li>
               )}
+              {!isLoading && asyncError && (
+                <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
+              )}
               {!isLoading &&
                 !asyncError &&
                 filterOptions.map((opt, i) => (
@@ -634,6 +675,9 @@ const AutocompleteField = forwardRef(function AutocompleteField(
               <li className="px-3 py-2 flex items-center justify-center">
                 <span className="animate-spin size-4 border-2 border-primary border-t-transparent rounded-full" />
               </li>
+            )}
+            {!isLoading && asyncError && (
+              <li className="px-3 py-2 text-sm text-destructive">{asyncError}</li>
             )}
             {!isLoading &&
               !asyncError &&

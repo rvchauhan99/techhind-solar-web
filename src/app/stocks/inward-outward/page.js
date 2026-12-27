@@ -24,6 +24,7 @@ import StockMovementInsights from "./components/StockMovementInsights";
 import StockMovementCharts from "./components/StockMovementCharts";
 import StockMovementBreakdown from "./components/StockMovementBreakdown";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const INITIAL_FILTERS = {
   start_date: "",
   end_date: "",
@@ -132,13 +133,15 @@ function filtersToQuery(f) {
 }
 
 function StockInwardOutwardInner() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Stock Inward / Outward", subtitle: "Procurement \u00b7 Sales \u00b7 Transfers \u00b7 Shrinkage \u00b7 Commercial net" });
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const canDrill = useStockLedgerAccess();
   const [filters, setFilters] = useState(() => filtersFromSearchParams(searchParams));
   const [draft, setDraft] = useState(() => filtersFromSearchParams(searchParams));
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [payload, setPayload] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -215,20 +218,7 @@ function StockInwardOutwardInner() {
 
   return (
     <div className="flex flex-col gap-2 p-2 max-w-[1600px] mx-auto w-full">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-            <IconReportAnalytics size={16} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-bold text-slate-900 leading-tight">
-              Stock Inward / Outward
-            </h1>
-            <p className="text-[10px] text-slate-500 leading-tight">
-              Procurement · Sales · Transfers · Shrinkage · Commercial net
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-start justify-end gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] text-slate-400 mr-1">Quick:</span>
           {DATE_PRESETS.map((p) => (
