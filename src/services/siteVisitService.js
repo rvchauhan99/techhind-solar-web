@@ -186,6 +186,18 @@ export const create = (payload, files = {}) => {
 export const update = (id, payload = {}) =>
   apiClient.put(`/site-visit/${id}`, payload).then((r) => r.data);
 
+/** Where the customer's address points to: { address, approximate_location, pincode_area }. */
+export const getLocationHint = (inquiryId) =>
+  apiClient.get('/site-visit/location-hint', { params: { inquiry_id: inquiryId } }).then((r) => r.data?.result ?? r.data);
+
+/** Read a pasted Google Maps link or coordinates: { lat, lng, location_source }. */
+export const parseLocation = (input) =>
+  apiClient.get('/site-visit/parse-location', { params: { input } }).then((r) => r.data?.result ?? r.data);
+
+/** Completed visit only. body: { latitude, longitude, location_source } or { clear: true }. */
+export const correctLocation = (id, body) =>
+  apiClient.put(`/site-visit/${id}/location`, body).then((r) => r.data?.result ?? r.data);
+
 /** Get signed URL for site visit document/photo by bucket key. Returns url string. */
 export const getDocumentUrl = (path) =>
   apiClient.get('/site-visit/document-url', { params: { path } }).then((r) => r.data?.result?.url ?? r.data?.url ?? null);
@@ -196,6 +208,9 @@ export default {
   exportSiteVisits,
   create,
   update,
+  getLocationHint,
+  parseLocation,
+  correctLocation,
   getRoofTypes,
   getInquiries,
   getDocumentUrl,

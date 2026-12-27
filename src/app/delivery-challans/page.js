@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
     IconCircleCheck,
     IconFileDescription,
-    IconTrash,
 } from "@tabler/icons-react";
 import {
     AlertDialog,
@@ -190,22 +189,6 @@ export default function DeliveryChallanListPage() {
                                 <IconCircleCheck className="size-3.5" />
                             </Button>
                         )}
-
-                        {isDraftRow && (
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-7"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteForRow(row);
-                                }}
-                                title="Delete"
-                                aria-label="Delete"
-                            >
-                                <IconTrash className="size-3.5" />
-                            </Button>
-                        )}
                     </div>
                 );
             },
@@ -346,7 +329,9 @@ export default function DeliveryChallanListPage() {
         setSelectedIsReversed(false);
     };
 
+    // Stages where return / reverse are allowed (same as the API and mobile app).
     const allowedStageKeys = new Set([
+        "delivery",
         "assign_fabricator_and_installer",
         "fabrication",
         "installation",
@@ -414,32 +399,6 @@ export default function DeliveryChallanListPage() {
         const orderId = row?.order?.id;
         if (!orderId) return;
         router.push(`/confirm-orders/view?id=${orderId}`);
-    };
-
-    const handleDeleteForRow = async (row) => {
-        const challanId = row?.id;
-        if (!challanId) return;
-
-        const rowStageKey = normalizeStageKey(row?.order?.current_stage_key);
-        const isDraftRow = rowStageKey === "delivery";
-        if (!isDraftRow) return;
-
-        if (!window.confirm("Are you sure you want to delete this challan?")) return;
-
-        try {
-            await challanService.deleteChallan(challanId);
-            toastSuccess("Challan deleted successfully");
-            bumpTable();
-
-            if (selectedChallanId === challanId) {
-                handleCloseSidebar();
-            }
-
-            if (reverseDialogOpen) setReverseDialogOpen(false);
-        } catch (err) {
-            console.error("Failed to delete challan:", err);
-            toastError(err?.response?.data?.message || "Failed to delete challan");
-        }
     };
 
     const handleReverseConfirm = async () => {

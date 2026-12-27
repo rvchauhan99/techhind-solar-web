@@ -24,7 +24,6 @@ import {
   IconCloudDownload,
   IconPlugConnected,
   IconPlugConnectedX,
-  IconHome,
   IconChevronRight,
   IconChevronDown,
   IconAlertCircle,
@@ -40,6 +39,7 @@ import Select, { MenuItem } from "@/components/common/Select";
 import MultiSelect from "@/components/common/MultiSelect";
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import { IconUsers } from "@tabler/icons-react";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -820,6 +820,8 @@ function AccountSection({ account, onDisconnect, onConfigureForm }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function MetaSetupPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Meta Lead Ads Setup", subtitle: "Connect your Facebook accounts to automatically sync Lead Ads into Marketing Leads." });
   const router = useRouter();
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -886,16 +888,7 @@ export default function MetaSetupPage() {
     <ProtectedRoute>
       <div className="flex h-full flex-col overflow-y-auto">
         {/* ── Header ── */}
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4 shrink-0">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold">
-              <IconBrandFacebook className="h-6 w-6 text-[#1877F2]" />
-              Meta Lead Ads Setup
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Connect your Facebook accounts to automatically sync Lead Ads into Marketing Leads.
-            </p>
-          </div>
+        <div className="mb-3 flex flex-wrap items-start justify-end gap-4 shrink-0">
           <div className="flex items-center gap-2">
             <Button
               variant="default"
@@ -905,10 +898,6 @@ export default function MetaSetupPage() {
             >
               <IconPlus className="mr-2 h-4 w-4" />
               Connect Facebook Account
-            </Button>
-            <Button variant="ghost" onClick={() => router.push("/home")}>
-              <IconHome className="mr-2 h-4 w-4" />
-              Home
             </Button>
           </div>
         </div>

@@ -18,7 +18,8 @@ import FormGrid from "@/components/common/FormGrid";
 import { Button } from "@/components/ui/button";
 import LoadingButton from "@/components/common/LoadingButton";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
-import AddressFields, { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import { DEFAULT_COUNTRY, isIndiaCountry } from "@/components/common/AddressFields";
+import LocationHierarchyFields, { validateLocationHierarchy } from "@/components/common/LocationHierarchyFields";
 import { validatePostalCode } from "@/utils/validators";
 import { toastError } from "@/utils/toast";
 
@@ -162,9 +163,9 @@ export default function MarketingLeadForm(props) {
     if (!formData.branch_id) newErrors.branch_id = "Branch is required";
     if (!formData.state_id) newErrors.state_id = "State is required";
     if (india) {
-      if (!formData.city_id) newErrors.city_id = "City is required";
-    }
-    if (formData.pin_code && String(formData.pin_code).trim() !== "") {
+      // New leads: District, Taluka, Pincode required (Village optional). Old leads only when the address is changed.
+      Object.assign(newErrors, validateLocationHierarchy(formData, { isNew: !isEdit, initialValues: defaultValues }));
+    } else if (formData.pin_code && String(formData.pin_code).trim() !== "") {
       const postal = validatePostalCode(formData.pin_code, formData.country);
       if (!postal.isValid) newErrors.pin_code = postal.message;
     }
@@ -324,56 +325,13 @@ export default function MarketingLeadForm(props) {
               value={formData.alternate_mobile_number || ""}
               onChange={handleChange}
             />
-            <AddressFields
+            <LocationHierarchyFields
               values={formData}
               onChange={handleChange}
               errors={errors}
-              fieldNames={{
-                country: "country",
-                state_id: "state_id",
-                state: "state_text",
-                pincode: "pin_code",
-              }}
-              requiredState
-            />
-            <AutocompleteField
-              key={`city-${formData.state_id || "none"}`}
-              name="city_id"
-              label="City"
-              asyncLoadOptions={(q) => {
-                if (!formData.state_id) return Promise.resolve([]);
-                return getReferenceOptionsSearch("city.model", {
-                  q,
-                  limit: 40,
-                  state_id: formData.state_id,
-                });
-              }}
-              referenceModel="city.model"
-              getOptionLabel={getOptionLabel}
-              value={
-                formData.city_id
-                  ? { id: formData.city_id, name: formData.city_name }
-                  : null
-              }
-              onChange={(e, v) => {
-                setFormData((prev) => ({
-                  ...prev,
-                  city_id: v?.id ?? "",
-                  city_name: v?.name ?? v?.label ?? "",
-                }));
-                if (errors.city_id) {
-                  setErrors((prev) => {
-                    const copy = { ...prev };
-                    delete copy.city_id;
-                    return copy;
-                  });
-                }
-              }}
-              placeholder="Type to search..."
-              disabled={!formData.state_id}
-              required={isIndiaCountry(formData.country)}
-              error={!!errors.city_id}
-              helperText={errors.city_id}
+              requiredDistrict={!isEdit}
+              requiredTaluka={!isEdit}
+              requiredPincode={!isEdit}
             />
             <Input
               name="address"

@@ -64,7 +64,7 @@ function ReportsContent() {
     let cancelled = false
     ;(async () => {
       try {
-        const data = await locationTrackingService.getLiveLocations()
+        const data = await locationTrackingService.getUserOptions("reports")
         if (cancelled) return
         const opts = (Array.isArray(data?.users) ? data.users : []).map((u) => ({
           value: String(u.user_id),

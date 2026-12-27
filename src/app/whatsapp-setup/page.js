@@ -28,6 +28,7 @@ import {
 import { toastSuccess, toastError } from "@/utils/toast"
 import { WA, BUCKET_LABELS, TEMPLATE_DESCRIPTIONS } from "@/utils/whatsappLabels"
 import * as whatsappSetupService from "@/services/whatsappSetupService"
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -411,6 +412,8 @@ function LocalConnectCard({ onConnected }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function WhatsAppSetupPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: WA.setup.title, subtitle: "Connect your WhatsApp Business number. Enable and schedule the payment agent on Agent Master." });
   const [status, setStatus] = useState(null)
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
@@ -488,17 +491,6 @@ export default function WhatsAppSetupPage() {
     <ProtectedRoute>
       <div className="flex h-full flex-col overflow-y-auto">
         {/* Header */}
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-4 shrink-0">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold">
-              <IconBrandWhatsapp className="h-5 w-5 text-[#25D366]" />
-              {WA.setup.title}
-            </h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Connect your WhatsApp Business number. Enable and schedule the payment agent on Agent Master.
-            </p>
-          </div>
-        </div>
 
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-16 text-muted-foreground text-sm">

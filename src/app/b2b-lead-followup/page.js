@@ -7,11 +7,11 @@ import {
   IconPhoneCall,
   IconFileDescription,
   IconCalendar,
-  IconRefresh,
   IconExternalLink,
   IconSearch,
   IconX,
   IconChevronRight,
+  IconDownload,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,10 +30,12 @@ import AutocompleteField from "@/components/common/AutocompleteField";
 import b2bLeadFollowupService from "@/services/b2bLeadFollowupService";
 import b2bLeadService from "@/services/b2bLeadService";
 import AddCallDetailsForm from "@/app/b2b-leads/components/AddCallDetailsForm";
+import { FilterResetIcon } from "@/components/common/FilterCardParts";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import { formatDate } from "@/utils/dataTableUtils";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
 import {
   B2B_STATUS_OPTIONS,
@@ -98,8 +100,8 @@ const DATE_PRESETS = [
   },
   {
     label: "All",
-    // No date constraint; clear reminder_view so no chip noise
-    fn: () => ({ reminder_view: "", next_follow_up_from: "", next_follow_up_to: "" }),
+    // Sentinel so the default Today cannot come back; stripped before API
+    fn: () => ({ reminder_view: "all", next_follow_up_from: "", next_follow_up_to: "" }),
   },
 ];
 
@@ -129,6 +131,7 @@ function buildApiFilters(filters = {}) {
       const cleaned = value.map((v) => String(v).trim()).filter(Boolean);
       if (cleaned.length) result[key] = cleaned.join(",");
     } else if (value != null && String(value).trim() !== "") {
+      if (key === "reminder_view" && String(value).trim().toLowerCase() === "all") return;
       result[key] = value;
     }
   });
@@ -136,13 +139,14 @@ function buildApiFilters(filters = {}) {
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────
-export default function B2bLeadFollowupPage() {
+function B2bLeadFollowupPageInner() {
   const router = useRouter();
 
   // ── Filter / pagination state (URL-synced) ───────────────────────────
   const listingState = useListingQueryState({
     defaultLimit: 20,
     filterKeys: ALL_FILTER_KEYS.filter((k) => k !== "q"),
+    remember: true,
   });
   const {
     page,
@@ -151,7 +155,6 @@ export default function B2bLeadFollowupPage() {
     filters,
     setPage,
     setLimit,
-    setQ,
     setFilters,
   } = listingState;
 
@@ -165,8 +168,12 @@ export default function B2bLeadFollowupPage() {
     return merged;
   }, [filters, q]);
 
-  const [activePreset, setActivePreset] = useState(() =>
-    !filters.reminder_view || filters.reminder_view === "today" ? "Today" : null
+  const activePreset = useMemo(
+    () =>
+      DATE_PRESETS.find((preset) =>
+        Object.entries(preset.fn()).every(([key, value]) => activeFilters[key] === value)
+      )?.label ?? null,
+    [activeFilters]
   );
   const [extraDraft, setExtraDraft] = useState({
     company_name: "",
@@ -195,7 +202,6 @@ export default function B2bLeadFollowupPage() {
   const handlePreset = useCallback((preset) => {
     const vals = preset.fn();
     setFilters({ ...filters, ...vals, q });
-    setActivePreset(preset.label);
   }, [filters, q, setFilters]);
 
   const handleFilterApply = useCallback((panelValues) => {
@@ -209,10 +215,12 @@ export default function B2bLeadFollowupPage() {
       last_called_to: extraDraft.last_called_to || "",
       q: panelValues.q ?? q,
     };
+    // A picked Next-FU range must win over Today/Overdue/All (API checks reminder_view first)
+    if (panelValues.next_follow_up_from || panelValues.next_follow_up_to) {
+      next.reminder_view = "";
+    }
     setFilters(next);
-    if (panelValues.q != null) setQ(panelValues.q);
-    setActivePreset(null);
-  }, [extraDraft, filters, q, setFilters, setQ]);
+  }, [extraDraft, filters, q, setFilters]);
 
   const handleFilterClear = useCallback(() => {
     setExtraDraft({
@@ -223,9 +231,7 @@ export default function B2bLeadFollowupPage() {
       last_called_to: "",
     });
     setFilters({ ...EMPTY_PAGE_FILTERS, reminder_view: "today" });
-    setQ("");
-    setActivePreset("Today");
-  }, [setFilters, setQ]);
+  }, [setFilters]);
 
   const handleExtraChange = useCallback((key, value) => {
     setExtraDraft((prev) => ({ ...prev, [key]: value }));
@@ -263,7 +269,7 @@ export default function B2bLeadFollowupPage() {
   const handleExport = useCallback(async () => {
     setExporting(true);
     try {
-      const blob = await b2bLeadFollowupService.exportB2bLeadFollowups(buildApiFilters(filters));
+      const blob = await b2bLeadFollowupService.exportB2bLeadFollowups(buildApiFilters(activeFilters));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -278,7 +284,7 @@ export default function B2bLeadFollowupPage() {
     } finally {
       setExporting(false);
     }
-  }, [filters]);
+  }, [activeFilters]);
 
   // ── Global "Add Follow-Up" (select lead first) ────────────────────────
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -627,13 +633,8 @@ export default function B2bLeadFollowupPage() {
         fullWidth
         addButtonLabel="Add Follow-Up"
         onAddClick={handleOpenAddDialog}
-        exportButtonLabel="Export"
-        onExportClick={handleExport}
-        exportDisabled={exporting}
-      >
-        <div className="flex flex-col flex-1 min-h-0 gap-1">
-          {/* Quick date presets */}
-          <div className="flex items-center gap-1.5 flex-wrap px-0.5 pb-1">
+        actions={
+          <>
             <span className="flex items-center gap-1 text-[10px] text-slate-400 mr-0.5">
               <IconCalendar size={11} /> Quick:
             </span>
@@ -651,11 +652,14 @@ export default function B2bLeadFollowupPage() {
                 {p.label}
               </button>
             ))}
-            <div className="h-4 w-px bg-slate-200 mx-0.5" />
-            <Button size="sm" variant="outline" onClick={handleFilterClear} className="h-6 text-xs gap-1 px-2">
-              <IconRefresh size={11} /> Reset
+            <FilterResetIcon show onReset={handleFilterClear} />
+            <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="gap-1">
+              <IconDownload className="size-4" /> Export
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="flex flex-col flex-1 min-h-0 gap-1">
 
           {/* Filter panel */}
           <LeadListFilterPanel
@@ -855,5 +859,13 @@ export default function B2bLeadFollowupPage() {
         </Dialog>
       </ListingPageContainer>
     </ProtectedRoute>
+  );
+}
+
+export default function B2bLeadFollowupPage() {
+  return (
+    <ListingMemory path="/b2b-lead-followup">
+      <B2bLeadFollowupPageInner />
+    </ListingMemory>
   );
 }

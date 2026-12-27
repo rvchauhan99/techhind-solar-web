@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import moduleService from "@/services/moduleMasterService";
 import { useParams } from "next/navigation";
-import { Box, Typography, Button } from "@mui/material";
-import Link from "next/link";
+import { Box, Typography } from "@mui/material";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 export default function ModuleViewById() {
   const params = useParams();
   const id = params?.id;
   const [module, setModule] = useState(null);
+  usePageHeader({ crumb: module?.name || undefined, backHref: "/module-master", backLabel: "Modules" });
 
   useEffect(() => {
     if (!id) return;
@@ -29,7 +30,6 @@ export default function ModuleViewById() {
       <Box>
         {module ? (
           <div>
-            <Typography variant="h4">{module.name}</Typography>
             <Typography>
               <strong>Key:</strong> {module.key}
             </Typography>
@@ -49,14 +49,6 @@ export default function ModuleViewById() {
         ) : (
           <div>Loading...</div>
         )}
-        <Button
-          component={Link}
-          href="/module-master"
-          variant="outlined"
-          sx={{ mb: 2 }}
-        >
-          Back
-        </Button>
       </Box>
     </ProtectedRoute>
   );

@@ -126,6 +126,7 @@ export function getProjectDrivenResetPatch() {
         add_extra_materials: false,
         extra_materials: [],
         bom_substitutes_by_product_id: {},
+        bom_lines: [],
     };
 }
 
@@ -169,8 +170,10 @@ export function getInitialFormData(user, overrides = {}) {
         city_id: "",
         pin_code: "",
         taluka: "",
+        taluka_id: "",
         landmark_area: "",
         district: "",
+        district_id: "",
         country: "India",
         address: "",
         order_type_id: "",
@@ -267,6 +270,7 @@ export function getInitialFormData(user, overrides = {}) {
         add_extra_materials: false,
         extra_materials: [],
         bom_substitutes_by_product_id: {},
+        bom_lines: [],
         ...overrides,
     };
 }

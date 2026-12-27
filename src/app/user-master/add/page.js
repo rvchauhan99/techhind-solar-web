@@ -19,10 +19,10 @@ export default function AddUserPage() {
 
   useEffect(() => {
     roleService
-      .listRoleMasters()
+      .listRoleMasters({ page: 1, limit: 500 })
       .then((res) => {
-        const data = res?.data || res?.result?.data || res?.rows || [];
-        setRoles(data);
+        const rows = res?.result?.data || res?.data || res?.rows || [];
+        setRoles(Array.isArray(rows) ? rows : []);
       })
       .catch(() => setRoles([]));
 

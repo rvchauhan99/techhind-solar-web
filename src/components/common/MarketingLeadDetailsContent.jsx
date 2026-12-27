@@ -2,6 +2,7 @@
 
 import { formatDate } from "@/utils/dataTableUtils";
 import FacebookLeadDetailsSection from "@/components/marketing-leads/FacebookLeadDetailsSection";
+import LeadPipelineStatus from "@/components/marketing-leads/LeadPipelineStatus";
 
 function statusBadgeClass(status) {
   const s = String(status ?? "").toLowerCase();
@@ -69,6 +70,7 @@ export default function MarketingLeadDetailsContent({ lead, loading }) {
             >
               {l.status || "—"}
             </span>
+            <LeadPipelineStatus lead={l} emptyText={null} />
           </div>
         </div>
       </div>

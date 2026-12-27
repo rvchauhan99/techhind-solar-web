@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import {
-  IconBook2,
   IconFilter,
   IconChevronDown,
   IconChevronUp,
@@ -13,7 +12,6 @@ import {
   IconRefresh,
   IconCalendar,
   IconDownload,
-  IconArrowLeft,
   IconInfoCircle,
   IconX,
 } from "@tabler/icons-react";
@@ -31,6 +29,7 @@ import { FLOW_BUCKET_LABELS, STOCK_LEDGER_ROUTE } from "@/utils/stockLedgerLinks
 import { getSafeReturnPath } from "@/utils/listNavigation";
 import Loader from "@/components/common/Loader";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const PAGE_LIMIT = 25;
 const DEFAULT_EXPANDED = 3;
 
@@ -371,36 +370,12 @@ function StockLedgerReportInner() {
         ]
       : [];
 
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Stock Ledger", backHref: returnTo || undefined, backLabel: returnTo ? returnLabel(returnTo) : undefined, subtitle: isMulti ? "Product-wise passbook · Opening · Movements · Running balance" : "Passbook · Opening · Movements · Running balance" });
   return (
     <div className="min-h-full bg-slate-50 text-slate-900 font-sans">
-      <div className="mx-auto max-w-[1440px] px-2 py-2 pb-6 space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            {returnTo ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => router.push(returnTo)}
-                className="h-6 text-[10px] gap-1 px-1.5"
-              >
-                <IconArrowLeft size={10} /> {returnLabel(returnTo)}
-              </Button>
-            ) : null}
-            <div className="bg-emerald-500/10 p-1 rounded-lg">
-              <IconBook2 size={14} stroke={2} className="text-emerald-600" />
-            </div>
-            <div>
-              <h1 className="text-sm font-bold tracking-tight text-slate-900 leading-tight">
-                Stock Ledger
-              </h1>
-              <p className="text-[10px] text-slate-500">
-                {isMulti
-                  ? "Product-wise passbook · Opening · Movements · Running balance"
-                  : "Passbook · Opening · Movements · Running balance"}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 flex-wrap">
+      <div className="mx-auto max-w-[1440px] px-3 py-2 space-y-2">
+        <div className="flex items-center gap-1 flex-wrap">
             <span className="flex items-center gap-1 text-[9px] text-slate-400">
               <IconCalendar size={10} /> Quick:
             </span>
@@ -419,7 +394,7 @@ function StockLedgerReportInner() {
                 {p.label}
               </button>
             ))}
-            <div className="h-3 w-px bg-slate-200 mx-0.5" />
+            <div className="ml-auto" />
             <Button
               size="sm"
               variant="outline"
@@ -438,35 +413,6 @@ function StockLedgerReportInner() {
             >
               <IconDownload size={10} /> Excel
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleReset}
-              className="h-6 text-[10px] gap-1 px-1.5"
-            >
-              <IconRefresh size={10} /> Reset
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleApply}
-              title={
-                hasPendingChanges
-                  ? `${pendingChangeCount} filter change${pendingChangeCount === 1 ? "" : "s"} not applied yet — the report below still shows the previous filters`
-                  : "Apply filters"
-              }
-              className={`h-6 text-[10px] gap-1 px-1.5 ${
-                hasPendingChanges ? "ring-2 ring-amber-400 ring-offset-1" : ""
-              }`}
-            >
-              <IconFilter size={10} />
-              {hasPendingChanges ? "Apply changes" : "Apply"}
-              {hasPendingChanges ? (
-                <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[8px] font-bold text-amber-950">
-                  {pendingChangeCount}
-                </span>
-              ) : null}
-            </Button>
-          </div>
         </div>
 
         <Card className="overflow-hidden border-slate-200 shadow-none">
@@ -491,14 +437,41 @@ function StockLedgerReportInner() {
             {filtersOpen ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
           </button>
           {filtersOpen && (
-            <StockLedgerFilters
-              filters={filters}
-              onFiltersChange={setFilters}
-              productOption={productOption}
-              warehouseOption={warehouseOption}
-              onProductOptionChange={setProductOption}
-              onWarehouseOptionChange={setWarehouseOption}
-            />
+            <>
+              <StockLedgerFilters
+                filters={filters}
+                onFiltersChange={setFilters}
+                productOption={productOption}
+                warehouseOption={warehouseOption}
+                onProductOptionChange={setProductOption}
+                onWarehouseOptionChange={setWarehouseOption}
+              />
+              <div className="flex items-center justify-end gap-1.5 px-2 pb-2">
+                <Button size="sm" variant="ghost" onClick={handleReset} className="h-6 text-[10px] gap-1 px-1.5">
+                  <IconRefresh size={10} /> Reset
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => { handleApply(); setFiltersOpen(false); }}
+                  title={
+                    hasPendingChanges
+                      ? `${pendingChangeCount} filter change${pendingChangeCount === 1 ? "" : "s"} not applied yet — the report below still shows the previous filters`
+                      : "Apply filters"
+                  }
+                  className={`h-6 text-[10px] gap-1 px-1.5 ${
+                    hasPendingChanges ? "ring-2 ring-amber-400 ring-offset-1" : ""
+                  }`}
+                >
+                  <IconFilter size={10} />
+                  {hasPendingChanges ? "Apply changes" : "Apply"}
+                  {hasPendingChanges ? (
+                    <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[8px] font-bold text-amber-950">
+                      {pendingChangeCount}
+                    </span>
+                  ) : null}
+                </Button>
+              </div>
+            </>
           )}
           {chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 px-2 py-1">

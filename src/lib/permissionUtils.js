@@ -47,6 +47,43 @@ function routeMatchesPath(route, path) {
 }
 
 /**
+ * Lists that pages borrow for dropdowns and filters, with the page that owns each one
+ * (null = no page of its own). When one is refused, only the page that owns it is closed.
+ */
+const LOOKUP_APIS = [
+  ["/masters/reference-options", null],
+  ["/masters/constants", null],
+  ["/masters/state/default", null],
+  ["/masters/branch/default", null],
+  ["/masters/location", null],
+  ["/company/branches", "/company-profile"],
+  ["/company/warehouses", "/company-profile"],
+  ["/role-master", "/role-master"],
+  ["/user-master/list", "/user-master"],
+  ["/product", "/product"],
+  ["/supplier", "/supplier"],
+  ["/hrms/departments", "/hrms/departments"],
+  ["/hrms/designations", "/hrms/designations"],
+  ["/hrms/leave-types", "/hrms/leave-types"],
+  ["/hrms/positions", "/hrms/positions"],
+  ["/hrms/penalties", "/hrms/penalties"],
+];
+
+/**
+ * True when a GET is a borrowed dropdown list, not the open page's own data.
+ * @param {string} method
+ * @param {string} apiPath - request URL without the API base
+ * @param {string} pagePath - window.location.pathname
+ */
+export function isBorrowedLookup(method, apiPath, pagePath) {
+  if (String(method || "get").toLowerCase() !== "get") return false;
+  const path = normalizePath(String(apiPath || "").split("?")[0]);
+  const page = normalizePath(pagePath);
+  const lookup = LOOKUP_APIS.find(([api]) => routeMatchesPath(api, path));
+  return Boolean(lookup) && (lookup[1] == null || !routeMatchesPath(lookup[1], page));
+}
+
+/**
  * Pick the most specific allowed route that matches a path (longest route wins).
  * @param {string} pathname
  * @param {string[]} allowedRoutes

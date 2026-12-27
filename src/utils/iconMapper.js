@@ -70,6 +70,7 @@ import {
   IconBriefcase,
   IconBuildingCommunity,
   IconMap,
+  IconRoute,
   IconClock,
   IconCalendarEvent,
   IconChecklist,
@@ -91,6 +92,10 @@ import {
   IconTable,
   IconGridDots,
   IconClipboardList,
+  IconTargetArrow,
+  IconStack2,
+  IconWallet,
+  IconAdjustments,
 } from "@tabler/icons-react";
 
 const iconMap = {
@@ -217,6 +222,7 @@ const iconMap = {
   work: IconBriefcase,
   domain: IconBuildingCommunity,
   map: IconMap,
+  route: IconRoute,
   schedule: IconClock,
   event: IconCalendarEvent,
   task: IconChecklist,
@@ -255,6 +261,20 @@ const iconMap = {
   event_note: IconCalendarEvent,
   b2b_leads: IconUsersGroup,
   b2b_lead_followup: IconCalendarEvent,
+
+  // Sidebar rail domains (modules keyed nav_*, see API migration 20261130100000)
+  nav_home: IconLayoutDashboard,
+  nav_sales: IconTargetArrow,
+  nav_orders: IconPackage,
+  nav_b2b: IconBuildingStore,
+  nav_supply: IconStack2,
+  nav_finance: IconWallet,
+  nav_service: IconTool,
+  nav_people: IconUsersGroup,
+  nav_field: IconMapPin,
+  nav_reports: IconChartBar,
+  nav_admin: IconAdjustments,
+  hrms: IconUsersGroup,
 };
 
 /**
@@ -314,6 +334,7 @@ export const getAvailableIcons = () => {
     ["site_visit", "Site Visit", IconMapPin],
     ["followup", "Followup", IconUserPlus],
     ["map", "Map", IconMap],
+    ["route", "Route", IconRoute],
     ["leads", "Leads", IconMessageCircle],
     ["users", "Users", IconUsers],
     ["user", "User", IconUser],

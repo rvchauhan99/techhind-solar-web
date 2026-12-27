@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { getAccessToken } from "@/lib/authStorage";
 import Sidebar from "@/components/layout/Sidebar";
+import { NavProvider, MobilePageTitle } from "@/components/layout/nav/NavContext";
+import TopBar from "@/components/layout/nav/TopBar";
+import BranchSwitcher from "@/components/layout/nav/BranchSwitcher";
+import { BranchProvider, useBranch } from "@/context/BranchContext";
 import { Button } from "@/components/ui/button";
 import {
   IconMenu2,
@@ -58,12 +62,13 @@ export default function DashboardLayout({ children }) {
     !isMobile && sidebarCollapsed && sidebarHoverExpanded;
   const layoutSidebarExpanded = !sidebarCollapsed;
 
-  // Mobile drawer must never use the desktop icon-rail width (w-16)
+  // Dual-rail sidebar: rail (68px) + context panel (262px) = 330px. Collapsed = rail only.
+  // Mobile drawer must never use the desktop icon-rail width (w-17)
   const sidebarShellWidthClass = isMobile
-    ? "w-64 max-w-[85vw]"
+    ? "w-[330px] max-w-[90vw]"
     : layoutSidebarExpanded || isFloatingHover
-      ? "w-64"
-      : "w-16";
+      ? "w-[330px]"
+      : "w-17";
 
   const persistFocusFullscreen = useCallback((next) => {
     setFocusFullscreen(next);
@@ -193,6 +198,8 @@ export default function DashboardLayout({ children }) {
   }
 
   return (
+    <BranchProvider>
+    <NavProvider onNavigate={() => setSidebarOpen(false)}>
     <div className="bg-background relative flex h-screen overflow-hidden">
       {focusFullscreen && (
         <div className="fixed top-2 right-2 z-[1600] flex gap-1">
@@ -277,8 +284,8 @@ export default function DashboardLayout({ children }) {
           focusFullscreen
             ? "lg:pl-0"
             : layoutSidebarExpanded
-              ? "lg:pl-64"
-              : "lg:pl-16"
+              ? "lg:pl-[330px]"
+              : "lg:pl-17"
         }`}
       >
         {/* Mobile top bar */}
@@ -303,11 +310,14 @@ export default function DashboardLayout({ children }) {
                 Solar
               </span>
             </Link>
+            <MobilePageTitle className="text-muted-foreground min-w-0 truncate text-sm font-medium" />
+            <div className="ml-auto" />
+            <BranchSwitcher compact />
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="min-w-10! ml-auto"
+              className="min-w-10!"
               onClick={() => persistFocusFullscreen(true)}
               aria-label="Full screen"
               title="Full screen"
@@ -317,6 +327,14 @@ export default function DashboardLayout({ children }) {
           </div>
         )}
 
+        {!focusFullscreen && (
+          <TopBar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={handleToggleCollapse}
+            onEnterFocusFullscreen={() => persistFocusFullscreen(true)}
+          />
+        )}
+
         <main
           className={
             focusFullscreen
@@ -324,9 +342,17 @@ export default function DashboardLayout({ children }) {
               : "bg-content flex-1 overflow-y-auto py-2 lg:px-4"
           }
         >
-          {children}
+          <BranchKeyed>{children}</BranchKeyed>
         </main>
       </div>
     </div>
+    </NavProvider>
+    </BranchProvider>
   );
+}
+
+/** Remounts the page when the top-bar branch changes so its lists and dropdowns reload. */
+function BranchKeyed({ children }) {
+  const { branchVersion } = useBranch();
+  return <Fragment key={`branch-${branchVersion}`}>{children}</Fragment>;
 }

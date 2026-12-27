@@ -10,6 +10,8 @@ import siteVisitService from "@/services/siteVisitService"
 import { isVideoPath } from "@/lib/siteVisitMedia"
 import { toastError } from "@/utils/toast"
 import { formatDate } from "@/utils/dataTableUtils"
+import useModulePermission from "@/hooks/useModulePermission"
+import CorrectLocationDialog from "@/components/site-visit/CorrectLocationDialog"
 import {
   Dialog,
   DialogContent,
@@ -101,6 +103,9 @@ export const normalizeSiteVisitRecord = (input) => {
       next_reminder_date: input.next_reminder_date,
       site_latitude: input.site_latitude,
       site_longitude: input.site_longitude,
+      is_on_site: input.is_on_site,
+      location_source: input.location_source,
+      location_updated_at: input.location_updated_at,
       has_shadow_casting_object: input.has_shadow_casting_object,
       shadow_reduce_suggestion: input.shadow_reduce_suggestion,
       height_of_parapet: input.height_of_parapet,
@@ -150,6 +155,8 @@ export const normalizeSiteVisitRecord = (input) => {
     next_reminder_date: input.site_visit_next_reminder_date,
     site_latitude: input.site_visit_site_latitude,
     site_longitude: input.site_visit_site_longitude,
+    is_on_site: input.site_visit_is_on_site,
+    location_source: input.site_visit_location_source,
     has_shadow_casting_object: input.site_visit_has_shadow_casting_object,
     shadow_reduce_suggestion: input.site_visit_shadow_reduce_suggestion,
     height_of_parapet: input.site_visit_height_of_parapet,
@@ -230,6 +237,20 @@ const buildMediaSlides = (record) => {
   return slides
 }
 
+const LOCATION_SOURCE_LABELS = {
+  mobile_gps: "At the site (phone GPS)",
+  browser_gps: "At the site (GPS)",
+  map_pin: "Picked on map",
+  maps_link: "Google Maps link",
+  coordinates: "Coordinates entered",
+}
+
+const locationSourceLabel = (record, hasLocation) => {
+  if (!hasLocation) return "-"
+  const label = LOCATION_SOURCE_LABELS[record.location_source] || "Automatic (not confirmed)"
+  return record.location_updated_at ? `${label} · corrected ${formatDate(record.location_updated_at)}` : label
+}
+
 const mapsUrl = (lat, lng) => {
   const la = Number(lat)
   const lo = Number(lng)
@@ -248,6 +269,8 @@ export default function SiteVisitDetailsDrawer({
   const [resolved, setResolved] = useState(() => normalizeSiteVisitRecord(siteVisit))
   const [photoGallery, setPhotoGallery] = useState(null)
   const galleryOpenedRef = useRef(false)
+  const [correcting, setCorrecting] = useState(false)
+  const { can_update: canUpdateVisit } = useModulePermission("site_visit")
 
   useEffect(() => {
     setResolved(normalizeSiteVisitRecord(siteVisit))
@@ -278,6 +301,7 @@ export default function SiteVisitDetailsDrawer({
   useEffect(() => {
     if (!open) {
       setPhotoGallery(null)
+      setCorrecting(false)
       galleryOpenedRef.current = false
       return
     }
@@ -314,6 +338,7 @@ export default function SiteVisitDetailsDrawer({
       : "-"
 
   const locationLink = mapsUrl(resolved?.site_latitude, resolved?.site_longitude)
+  const canCorrectLocation = !!canUpdateVisit && resolved?.visit_status === "Visited"
 
   return (
     <>
@@ -435,21 +460,14 @@ export default function SiteVisitDetailsDrawer({
                 <DetailRow label="Earthing Cable / Location" value={safeValue(resolved?.earthing_cable_size_location)} />
               </div>
               <DetailRow
-                label="Latitude"
+                label="Site Location"
                 value={
-                  resolved?.site_latitude != null && Number(resolved.site_latitude) !== 0
-                    ? String(resolved.site_latitude)
-                    : "-"
+                  locationLink
+                    ? `${Number(resolved.site_latitude).toFixed(6)}, ${Number(resolved.site_longitude).toFixed(6)}`
+                    : "Not provided"
                 }
               />
-              <DetailRow
-                label="Longitude"
-                value={
-                  resolved?.site_longitude != null && Number(resolved.site_longitude) !== 0
-                    ? String(resolved.site_longitude)
-                    : "-"
-                }
-              />
+              <DetailRow label="Location Captured" value={locationSourceLabel(resolved, !!locationLink)} />
               {locationLink ? (
                 <div className="sm:col-span-2 py-0.5">
                   <a
@@ -462,6 +480,13 @@ export default function SiteVisitDetailsDrawer({
                     Open in Google Maps
                     <IconExternalLink className="size-3.5" />
                   </a>
+                </div>
+              ) : null}
+              {canCorrectLocation ? (
+                <div className="sm:col-span-2 py-0.5">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setCorrecting(true)}>
+                    Correct location
+                  </Button>
                 </div>
               ) : null}
             </div>
@@ -509,6 +534,23 @@ export default function SiteVisitDetailsDrawer({
           </div>
         )}
       </DetailsSidebar>
+
+      {correcting && resolved?.id ? (
+        <CorrectLocationDialog
+          visit={resolved}
+          onClose={() => setCorrecting(false)}
+          onSaved={(updated) => {
+            setCorrecting(false)
+            setResolved((prev) => ({
+              ...prev,
+              site_latitude: updated.site_latitude,
+              site_longitude: updated.site_longitude,
+              location_source: updated.location_source,
+              location_updated_at: updated.location_updated_at,
+            }))
+          }}
+        />
+      ) : null}
 
       <Dialog open={!!photoGallery} onOpenChange={(isOpen) => !isOpen && setPhotoGallery(null)}>
         <DialogContent className="!fixed !inset-0 !left-0 !top-0 !flex !h-[100dvh] !max-h-[100dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 !rounded-none border-none bg-black/95 p-0 gap-0 flex-col overflow-hidden text-white ring-0">

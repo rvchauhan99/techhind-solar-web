@@ -12,6 +12,7 @@ import { IconDownload, IconUpload, IconTable } from "@tabler/icons-react";
 import orderImportService from "@/services/orderImportService";
 import PaginatedTable from "@/components/common/PaginatedTable";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 function DownloadButton({ disabled, onClick, label, loading }) {
   return (
     <Button onClick={onClick} disabled={disabled || loading} size="sm" className="gap-2">
@@ -22,6 +23,8 @@ function DownloadButton({ disabled, onClick, label, loading }) {
 }
 
 export default function OrderImportPage() {
+  // Title lives in the global top bar (breadcrumb).
+  usePageHeader({ title: "Order Import", subtitle: "Upload CSV, run Dry Run (optional), review full row results, and download Excel output." });
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const importFileRef = useRef(null);
 
@@ -306,13 +309,7 @@ export default function OrderImportPage() {
   return (
     <ProtectedRoute>
       <Container className="flex flex-col py-4 w-full">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-bold">Order Import</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Upload CSV, run Dry Run (optional), review full row results, and download Excel output.
-            </p>
-          </div>
+        <div className="flex items-center justify-end mb-4">
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={downloadSample} disabled={running}>
               <IconDownload className="size-4" />

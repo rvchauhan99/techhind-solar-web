@@ -2,6 +2,18 @@
  * Helpers for BOM substitute display on quotation form / details.
  */
 
+const toEffect = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+};
+
+/** "+₹5,000" / "−₹3,000" / "no price change" */
+export function formatPriceEffect(amount) {
+    const n = toEffect(amount);
+    if (n === 0) return "no price change";
+    return `${n > 0 ? "+" : "−"}₹${Math.abs(n).toLocaleString("en-IN")}`;
+}
+
 export function normalizeSubstituteList(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
@@ -16,6 +28,7 @@ export function normalizeSubstituteList(raw) {
                 product_type_name: p.product_type_name || p.productType?.name || null,
                 product_make_name: p.product_make_name || p.productMake?.name || null,
                 capacity: p.capacity ?? null,
+                price_effect: toEffect(p.price_effect),
             };
         })
         .filter(Boolean);

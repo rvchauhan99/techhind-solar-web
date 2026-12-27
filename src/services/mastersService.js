@@ -189,3 +189,32 @@ export const removeMasterFile = (model, id, field) =>
   apiClient.delete(`/masters/${id}/file`, { params: { model, field } }).then((r) => r.data);
 
 export default { mastersList, getList, getUserMaster, createUserMaster, updateUserMaster, deleteUserMaster, deleteMaster, restoreMaster, createMaster, getMasterById, updateMaster, getReferenceOptions, getReferenceOptionsSearch, getReferenceOptionsForFilter, getReferenceOptionById, getConstants, getDefaultState, getDefaultBranch, downloadSampleCsv, exportMasterCsv, uploadMasterCsv, getFileUrl, removeMasterFile };
+
+// ── Location hierarchy: State → District → Taluka → Village → Pincode ──
+
+/** Pincodes of a village (city_id), else of a taluka / district. Returns [{ id, pincode }]. */
+export const getLocationPincodes = (params = {}) => {
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+  return apiClient
+    .get('/masters/location/pincodes', { params: clean })
+    .then((r) => r.data?.result ?? []);
+};
+
+/** What a pincode tells us: { found, state_id, district_id, talukas[], villages[] }. */
+export const lookupPincode = (pincode) =>
+  apiClient.get(`/masters/location/by-pincode/${encodeURIComponent(pincode)}`).then((r) => r.data?.result ?? null);
+
+/** Import a government LGD village-directory CSV (.csv or .csv.gz). */
+export const uploadLocationHierarchy = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiClient
+    .post('/masters/location-hierarchy/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 })
+    .then((r) => r.data);
+};
+
+export const downloadLocationHierarchySample = () =>
+  apiClient.get('/masters/location-hierarchy/sample-file', { responseType: 'blob' }).then((r) => r.data);
+
+/** Merge a duplicate district / taluka into another (records follow). */
+export const mergeLocation = (payload) => apiClient.post('/masters/location/merge', payload).then((r) => r.data);

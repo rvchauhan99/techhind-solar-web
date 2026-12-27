@@ -1,18 +1,18 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Box, Paper, Typography, Alert, CircularProgress, Grid } from "@mui/material";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
-import { Button } from "@/components/ui/button";
 import NewChallanForm from "@/app/confirm-orders/view/components/NewChallanForm";
 import CustomerProjectDetails from "@/app/confirm-orders/view/components/CustomerProjectDetails";
 import orderService from "@/services/orderService";
 import { toastError } from "@/utils/toast";
 import { COMPACT_SECTION_HEADER_CLASS } from "@/utils/formConstants";
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 
 function DeliveryExecutionViewContent() {
-  const router = useRouter();
+  usePageHeader({ title: "Delivery Challans", backHref: "/delivery-execution", backLabel: "Delivery Execution" });
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id");
   const [loading, setLoading] = useState(true);
@@ -81,9 +81,6 @@ function DeliveryExecutionViewContent() {
           >
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
               <div className={COMPACT_SECTION_HEADER_CLASS}>Delivery Challans</div>
-              <Button size="sm" variant="outline" onClick={() => router.push("/delivery-execution")}>
-                Back
-              </Button>
             </Box>
             <NewChallanForm orderId={orderId} />
           </Paper>

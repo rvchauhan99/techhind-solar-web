@@ -10,6 +10,11 @@ import DateField from "@/components/common/DateField";
 import companyService from "@/services/companyService";
 import mastersService from "@/services/mastersService";
 import MultiSelect from "@/components/common/MultiSelect";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  PIPELINE_PHASE_OPTIONS,
+  PIPELINE_STATUS_OPTIONS,
+} from "@/components/marketing-leads/LeadPipelineStatus";
 
 const FILTER_KEYS = [
   "q",
@@ -27,6 +32,8 @@ const FILTER_KEYS = [
   "next_follow_up_to",
   "not_status",
   "assigned_to",
+  "pipeline_phase",
+  "pipeline_status",
 ];
 
 const EMPTY_VALUES = Object.fromEntries(FILTER_KEYS.map((k) => [k, ""]));
@@ -38,6 +45,8 @@ const MULTI_SELECT_KEYS = [
   "inquiry_source_id",
   "assigned_to",
   "campaign_id",
+  "pipeline_phase",
+  "pipeline_status",
 ];
 
 function normalizeLocalValues(values = {}) {
@@ -49,7 +58,8 @@ function normalizeLocalValues(values = {}) {
     if (Array.isArray(raw)) {
       normalized[key] = raw;
     } else if (raw != null && raw !== "") {
-      normalized[key] = [String(raw)];
+      // The URL holds multi-select values as "a,b".
+      normalized[key] = String(raw).split(",").filter(Boolean);
     } else {
       normalized[key] = [];
     }
@@ -105,7 +115,13 @@ export default function LeadListFilterPanel({
   statusOptions = DEFAULT_STATUS_OPTIONS,
   /** Override priority MultiSelect options (e.g. B2B without hot). */
   priorityOptions = DEFAULT_PRIORITY_OPTIONS,
+  /** Show converted-lead progress filters (inquiry / order status). Marketing leads only. */
+  showPipelineFilters = false,
 }) {
+  const { user } = useAuth() || {};
+  const isSuperAdmin =
+    String(user?.role?.name || "").trim().toLowerCase() === "superadmin";
+
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
   const setOpen = useCallback(
@@ -130,10 +146,12 @@ export default function LeadListFilterPanel({
   useEffect(() => {
     setLoadingOptions(true);
     Promise.all([
-      companyService.listBranches().then((r) => {
-        const data = r?.result ?? r?.data ?? r;
-        return Array.isArray(data) ? data : [];
-      }),
+      companyService
+        .listBranchesForPicker({ isSuperAdmin })
+        .then((r) => {
+          const data = r?.result ?? r?.data ?? r;
+          return Array.isArray(data) ? data : [];
+        }),
       mastersService.getReferenceOptions("inquiry_source.model", { visibility: "all" }).then((r) => {
         const data = r?.result ?? r?.data ?? r;
         return Array.isArray(data) ? data : [];
@@ -148,15 +166,21 @@ export default function LeadListFilterPanel({
         setSourceOptions([]);
       })
       .finally(() => setLoadingOptions(false));
-  }, []);
+  }, [isSuperAdmin]);
 
   const handleChange = useCallback((key, value) => {
     setLocalValues((prev) => ({ ...prev, [key]: value ?? "" }));
   }, []);
 
-  const [quickSearch, setQuickSearch] = useState("");
+  const [quickSearch, setQuickSearch] = useState(values?.q || "");
   const [isSearching, setIsSearching] = useState(false);
   const debounceTimerRef = useRef(null);
+
+  // Show the applied search (after coming back, Clear). Not while the user is typing.
+  const appliedSearch = values?.q || "";
+  useEffect(() => {
+    if (!debounceTimerRef.current) setQuickSearch(appliedSearch);
+  }, [appliedSearch]);
 
   const handleQuickSearchChange = (val) => {
     setQuickSearch(val);
@@ -167,6 +191,7 @@ export default function LeadListFilterPanel({
     }
 
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       const nextValues = { ...localValues };
 
       // Clear previous specific quick search fields
@@ -207,6 +232,7 @@ export default function LeadListFilterPanel({
 
   const getAppliedFiltersSummary = () => {
     const labels = {
+      q: "Search",
       customer_name: "Name",
       mobile_number: "Mobile",
       campaign_id: "Campaign",
@@ -220,6 +246,8 @@ export default function LeadListFilterPanel({
       next_follow_up_to: "FU To",
       assigned_to: "Assigned",
       reminder_view: "Queue",
+      pipeline_phase: "Progress",
+      pipeline_status: "Progress Status",
     };
 
     return Object.entries(values || {})
@@ -373,6 +401,28 @@ export default function LeadListFilterPanel({
                     : []
               }
               onChange={(e) => handleChange("status", e.target.value)}
+            />
+          )}
+
+          {showPipelineFilters && (
+            <MultiSelect
+              name="pipeline_phase"
+              label="Progress (Converted)"
+              placeholder="Inquiry or Order"
+              options={PIPELINE_PHASE_OPTIONS}
+              value={Array.isArray(localValues.pipeline_phase) ? localValues.pipeline_phase : []}
+              onChange={(e) => handleChange("pipeline_phase", e.target.value)}
+            />
+          )}
+
+          {showPipelineFilters && (
+            <MultiSelect
+              name="pipeline_status"
+              label="Progress Status"
+              placeholder="All inquiry / order statuses"
+              options={PIPELINE_STATUS_OPTIONS}
+              value={Array.isArray(localValues.pipeline_status) ? localValues.pipeline_status : []}
+              onChange={(e) => handleChange("pipeline_status", e.target.value)}
             />
           )}
 

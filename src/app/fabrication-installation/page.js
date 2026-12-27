@@ -38,6 +38,7 @@ import {
     safeValue,
 } from "@/utils/orderFormatters";
 
+import { usePageHeader } from "@/components/layout/nav/NavContext";
 const COLUMNS = [
     {
         key: "pending_fabrication",
@@ -127,6 +128,8 @@ const buildFilterParams = (filters) =>
     );
 
 function FabricationInstallationPageContent() {
+    // Title lives in the global top bar (breadcrumb).
+    usePageHeader({ title: "Fabrication & Installation" });
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -372,9 +375,6 @@ function FabricationInstallationPageContent() {
         <div className="p-2 flex flex-col gap-2 h-dvh min-h-0 overflow-hidden">
             <Card className="rounded-xl shadow-sm border-slate-200 bg-white">
                 <div className="flex flex-col sm:flex-row items-center gap-2 px-2.5 py-1.5">
-                    <h1 className="text-base font-bold text-slate-900 whitespace-nowrap shrink-0">
-                        Fabrication & Installation
-                    </h1>
                     <OrderListQuickSearch
                         value={quickSearch}
                         onValueChange={handleQuickSearchChange}

@@ -25,7 +25,8 @@ import LoadingButton from "@/components/common/LoadingButton";
 import Alert from "@mui/material/Alert";
 import { toastError } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
-import AddressFields, { isIndiaCountry } from "@/components/common/AddressFields";
+import { isIndiaCountry } from "@/components/common/AddressFields";
+import LocationHierarchyFields from "@/components/common/LocationHierarchyFields";
 
 import { TECHNICAL_SECTIONS, DEFAULT_EXPANDED_ACCORDIONS, getProjectDrivenResetPatch } from "./quotationConfig";
 import { useQuotationState } from "./useQuotationState";
@@ -38,6 +39,9 @@ import {
 } from "./quotationCalculations";
 import TechnicalSection from "./TechnicalSection";
 import ExtraMaterialsSection from "./ExtraMaterialsSection";
+import SubstituteSelector from "./SubstituteSelector";
+import { buildSubstitutePatch, getTotalPriceEffect, isLineSwapped } from "./bomSubstituteSelection";
+import { formatPriceEffect } from "./bomSubstituteUtils";
 
 const COMPACT_FORM_SPACING = 0.5; // Tighter grid spacing
 
@@ -216,6 +220,21 @@ export default function QuotationForm({
             toastError(err?.response?.data?.message || err?.message || "Failed to load project details");
         }
     }, [patchForm]);
+
+    /** Use a substitute (or the standard item again) on a project BOM line. */
+    const handleSubstituteSelect = useCallback(
+        (line, productId) => {
+            const result = buildSubstitutePatch(formData, line, productId, options.products);
+            if (!result) return;
+            patchForm(result.patch);
+            if (result.fallback) {
+                const { key, product } = result.fallback;
+                bomProductsBySectionRef.current = { ...bomProductsBySectionRef.current, [key]: product };
+                setLastFetchedProductBySection((prev) => ({ ...prev, [key]: product }));
+            }
+        },
+        [formData, options.products, patchForm]
+    );
 
     /** Scheme / order type / state drive the project list — always wipe selected project + details. */
     const handleProjectFilterChange = useCallback(
@@ -458,6 +477,9 @@ export default function QuotationForm({
     };
 
     const projectPriceDisabled = !!formData.project_price_id;
+    const bomLines = projectPriceDisabled ? formData.bom_lines || [] : [];
+    const hasSwappedItem = bomLines.some(isLineSwapped);
+    const substituteEffect = getTotalPriceEffect(bomLines);
     // With base price enabled, project price stays editable (base is locked instead).
     const projectRateLocked = projectPriceDisabled && !basePriceEnabled;
     const baseTotalNum = Number(formData.base_total_value);
@@ -581,18 +603,12 @@ export default function QuotationForm({
                                 gap: COMPACT_FORM_SPACING,
                             }}
                         >
-                            <AddressFields
+                            <LocationHierarchyFields
                                 values={formData}
                                 onChange={handleAddressFieldChange}
                                 errors={errors}
-                                fieldNames={{
-                                    country: "country",
-                                    state_id: "state_id",
-                                    state: "state_text",
-                                    pincode: "pin_code",
-                                }}
-                                requiredState
-                                requiredPostal
+                                requiredDistrict={!defaultValues?.id}
+                                requiredTaluka={!defaultValues?.id}
                             />
                         </Box>
                     </Grid>
@@ -600,35 +616,7 @@ export default function QuotationForm({
                         <Input fullWidth label="Address" name="address" value={formData.address} onChange={handleChange} multiline rows={1} />
                     </Grid>
                     <Grid item size={{ xs: 12, md: 3 }}>
-                        <AutocompleteField
-                            name="city_id"
-                            label="City"
-                            asyncLoadOptions={(q) =>
-                                getReferenceOptionsSearch("city.model", {
-                                    q,
-                                    limit: 20,
-                                    ...(formData.state_id ? { state_id: formData.state_id } : {}),
-                                })
-                            }
-                            referenceModel="city.model"
-                            getOptionLabel={getOptionLabel}
-                            value={formData.city_id ? { id: formData.city_id } : null}
-                            onChange={(e, newValue) => handleChange({ target: { name: "city_id", value: newValue?.id ?? "" } })}
-                            placeholder="Type to search..."
-                            disabled={!formData.state_id}
-                            required={isIndiaCountry(formData.country)}
-                            error={!!errors.city_id}
-                            helperText={errors.city_id}
-                        />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
                         <Input fullWidth label="Landmark Area" name="landmark_area" value={formData.landmark_area} onChange={handleChange} />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth label="Taluka" name="taluka" value={formData.taluka} onChange={handleChange} required error={!!errors.taluka} helperText={errors.taluka} />
-                    </Grid>
-                    <Grid item size={{ xs: 12, md: 3 }}>
-                        <Input fullWidth label="District" name="district" value={formData.district} onChange={handleChange} />
                     </Grid>
                 </Grid>
 
@@ -701,6 +689,11 @@ export default function QuotationForm({
                             <Typography variant="subtitle2" fontWeight={600} fontSize="0.8rem">{section.title}</Typography>
                         </AccordionSummary>
                         <AccordionDetails sx={accordionDetailsStyles}>
+                            <SubstituteSelector
+                                lines={bomLines.filter((line) => line.sectionKey === section.key)}
+                                onSelect={handleSubstituteSelect}
+                                disabled={loadingOptions}
+                            />
                             <TechnicalSection
                                 section={section}
                                 formData={formData}
@@ -759,6 +752,15 @@ export default function QuotationForm({
                     <Grid item size={{ xs: 12, md: 3 }}>
                         <Input fullWidth type="number" inputProps={{ step: "1" }} label="Total Project Value" name="total_project_value" value={formData.total_project_value} onChange={handleTotalProjectValueChange} disabled={projectRateLocked} required error={!!errors.total_project_value} helperText={errors.total_project_value} sx={projectRateLocked ? lockedSx : undefined} />
                     </Grid>
+                    {hasSwappedItem && (
+                        <Grid item size={{ xs: 12 }}>
+                            <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                                {substituteEffect === 0
+                                    ? "Substitute items selected — no price change"
+                                    : `Price with standard items ${formatInr(Number(formData.total_project_value) - substituteEffect)} · Substitute items ${formatPriceEffect(substituteEffect)} · Total Project Value ${formatInr(formData.total_project_value)}`}
+                            </Typography>
+                        </Grid>
+                    )}
                     {basePriceEnabled && (
                         <>
                             <Grid item size={{ xs: 12, md: 3 }}>
@@ -781,7 +783,7 @@ export default function QuotationForm({
                                         {projectPriceDisabled
                                             ? isBelowBasePrice
                                                 ? "Project price is below base price — manager approval will be required."
-                                                : "Base price is locked from the project master. Project price at or above base price needs no approval."
+                                                : "Base price is set by the project master and selected substitutes. Project price at or above base price needs no approval."
                                             : "Project price is below base price."}
                                     </Typography>
                                 </Grid>

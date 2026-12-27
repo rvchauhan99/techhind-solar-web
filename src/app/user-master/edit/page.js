@@ -33,10 +33,10 @@ function EditUserContent() {
 
   useEffect(() => {
     roleService
-      .listRoleMasters()
+      .listRoleMasters({ page: 1, limit: 500 })
       .then((res) => {
-        const data = res?.data || res?.result?.data || res?.rows || [];
-        setRoles(data);
+        const rows = res?.result?.data || res?.data || res?.rows || [];
+        setRoles(Array.isArray(rows) ? rows : []);
       })
       .catch(() => setRoles([]));
 
@@ -59,8 +59,8 @@ function EditUserContent() {
     userService
       .getUserMaster(id)
       .then((res) => {
-        const payload = res?.data || res?.result || res;
-        setDefaultValues(payload);
+        const payload = res?.result || res?.data || res;
+        setDefaultValues(payload && typeof payload === "object" ? payload : null);
       })
       .catch((err) =>
         setServerError(err.response?.data?.message || err.message)

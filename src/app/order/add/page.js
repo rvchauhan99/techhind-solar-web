@@ -297,6 +297,9 @@ function AddOrderContent() {
             defaults.city_id = inquiryData.city_id ?? "";
             defaults.landmark_area = inquiryData.landmark_area;
             defaults.district = inquiryData.district;
+            defaults.district_id = inquiryData.district_id ?? "";
+            defaults.taluka = inquiryData.taluka;
+            defaults.taluka_id = inquiryData.taluka_id ?? "";
 
             // Assignment fields from inquiry
             defaults.inquiry_by = inquiryData.inquiry_by_id || inquiryData.inquiry_by;
@@ -359,7 +362,13 @@ function AddOrderContent() {
                 defaults.city_id = quotationData.city_id;
             }
             if (quotationData.landmark_area) defaults.landmark_area = quotationData.landmark_area;
-            if (quotationData.district) defaults.district = quotationData.district;
+            // District / Taluka travel together so the two never come from different records.
+            if (quotationData.district_id || quotationData.taluka_id || quotationData.district || quotationData.taluka) {
+                defaults.district = quotationData.district || "";
+                defaults.district_id = quotationData.district_id ?? "";
+                defaults.taluka = quotationData.taluka || "";
+                defaults.taluka_id = quotationData.taluka_id ?? "";
+            }
 
             // Override other fields from quotation if available
             if (quotationData.order_type_id) defaults.order_type_id = Number(quotationData.order_type_id);
