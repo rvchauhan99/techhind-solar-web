@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import FormSection from "@/components/common/FormSection";
+import ActionBy from "@/components/common/ActionBy";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -51,6 +52,11 @@ export function InterviewRecords({ schedules }) {
               {[formatDateTime(s.scheduled_at), capital(s.mode), s.panel].filter(Boolean).join(" · ")}
               {score != null ? ` · Score ${Number(score).toFixed(1)} of 5` : ""}
             </p>
+            {s.status === "cancelled" ? (
+              <ActionBy label="Cancelled by" by={s.updated_by_name} at={s.updated_at} className="flex flex-wrap gap-x-2" />
+            ) : (
+              <ActionBy label="Result by" by={s.evaluated_by_name} at={s.evaluated_at} className="flex flex-wrap gap-x-2" />
+            )}
             {s.feedback ? <p className="mt-1 whitespace-pre-wrap break-words">{s.feedback}</p> : null}
           </li>
         );

@@ -6,6 +6,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatusBadge from "@/components/common/StatusBadge";
+import { formatDateTime } from "@/utils/dateTime";
 import EmptyState from "@/components/common/EmptyState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { currentMonthKey } from "@/components/common/hrmsFilterDates";
@@ -120,8 +121,13 @@ export default function PayrollRunsPage() {
         field: "started_at",
         label: "Started",
         sortable: false,
-        render: (row) =>
-          row.started_at ? new Date(row.started_at).toLocaleString("en-IN") : "—",
+        render: (row) => formatDateTime(row.started_at),
+      },
+      {
+        field: "triggered_by_name",
+        label: "Started by",
+        sortable: false,
+        render: (row) => row.triggered_by_name || (row.trigger === "scheduled" ? "System" : "—"),
       },
     ],
     []

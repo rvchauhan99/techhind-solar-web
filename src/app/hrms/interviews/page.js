@@ -19,6 +19,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import EmptyState from "@/components/common/EmptyState";
+import ActionBy from "@/components/common/ActionBy";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -225,7 +226,10 @@ export default function HrmsInterviewsPage() {
         label: "Status",
         sortable: false,
         render: (row) => (
-          <Badge variant={statusVariant(row.status)}>{row.status_label || row.status}</Badge>
+          <div className="space-y-0.5">
+            <Badge variant={statusVariant(row.status)}>{row.status_label || row.status}</Badge>
+            {row.status === "cancelled" ? <ActionBy by={row.updated_by_name} at={row.updated_at} /> : null}
+          </div>
         ),
       },
       {
@@ -234,7 +238,10 @@ export default function HrmsInterviewsPage() {
         sortable: false,
         render: (row) =>
           row.result ? (
-            <Badge variant={resultVariant(row.result)}>{row.result_label || row.result}</Badge>
+            <div className="space-y-0.5">
+              <Badge variant={resultVariant(row.result)}>{row.result_label || row.result}</Badge>
+              <ActionBy by={row.evaluated_by_name} at={row.evaluated_at} />
+            </div>
           ) : (
             "—"
           ),

@@ -16,6 +16,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
+import { ApprovalLevel, LeaveStatus } from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -305,7 +306,19 @@ export default function HrmsLeaveReportPage() {
         field: "status",
         label: "Status",
         sortable: false,
-        render: (row) => <StatusBadge status={row.status} />,
+        render: (row) => <LeaveStatus row={row} />,
+      },
+      {
+        field: "l1",
+        label: "Manager (L1)",
+        sortable: false,
+        render: (row) => <ApprovalLevel row={row} level={1} />,
+      },
+      {
+        field: "l2",
+        label: "HR (L2)",
+        sortable: false,
+        render: (row) => <ApprovalLevel row={row} level={2} />,
       },
       {
         field: "reason",

@@ -14,6 +14,7 @@ import FormSectionNav from "@/components/common/FormSectionNav";
 import Input from "@/components/common/Input";
 import Checkbox from "@/components/common/Checkbox";
 import StatusBadge from "@/components/common/StatusBadge";
+import ActionBy from "@/components/common/ActionBy";
 import SalaryBreakup from "@/app/hrms/components/salary/SalaryBreakup";
 import SalaryNotice from "@/app/hrms/components/salary/SalaryNotice";
 import useSalaryPreview from "@/app/hrms/components/salary/useSalaryPreview";
@@ -312,6 +313,7 @@ export default function HrmsEmployeeAnnexurePage() {
                         <th className="px-3 py-2 text-right font-semibold">CTC</th>
                         <th className="px-3 py-2 text-right font-semibold">Take-home</th>
                         <th className="px-3 py-2 text-left font-semibold">Status</th>
+                        <th className="px-3 py-2 text-left font-semibold">Saved by</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -324,12 +326,18 @@ export default function HrmsEmployeeAnnexurePage() {
                             <td className="px-3 py-2 text-right tabular-nums">{rupees(t.ctc)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{rupees(t.net)}</td>
                             <td className="px-3 py-2"><StatusBadge status={row.status} /></td>
+                            <td className="px-3 py-2">
+                              <ActionBy label="" by={row.created_by_name} at={row.created_at} />
+                              {row.status === "active" && row.updated_by ? (
+                                <ActionBy label="Changed by" by={row.updated_by_name} at={row.updated_at} className="mt-1" />
+                              ) : null}
+                            </td>
                           </tr>
                         );
                       })}
                       {!history.length ? (
                         <tr>
-                          <td colSpan={5} className="px-3 py-3 text-muted-foreground">No salary saved yet.</td>
+                          <td colSpan={6} className="px-3 py-3 text-muted-foreground">No salary saved yet.</td>
                         </tr>
                       ) : null}
                     </tbody>

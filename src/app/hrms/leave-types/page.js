@@ -14,6 +14,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
+import { formatDateTime } from "@/utils/dateTime";
 import EmptyState from "@/components/common/EmptyState";
 import Loader from "@/components/common/Loader";
 import useModulePermission from "@/hooks/useModulePermission";
@@ -401,17 +402,17 @@ export default function HrmsLeaveTypesPage() {
         </Dialog>
 
         <Dialog open={!!historyTarget} onOpenChange={(open) => !open && setHistoryTarget(null)}>
-          <DialogContent>
+          <DialogContent className="sm:max-w-2xl">
             <DialogTitle>History — {historyTarget?.title}</DialogTitle>
             <div className="max-h-80 overflow-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                    <th className="py-2">When</th>
-                    <th className="py-2">Days per year</th>
-                    <th className="py-2">Credited</th>
-                    <th className="py-2">Status</th>
-                    <th className="py-2">By</th>
+                    <th className="py-2 pr-3">When</th>
+                    <th className="py-2 pr-3">Days per year</th>
+                    <th className="py-2 pr-3">Credited</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">By</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -431,11 +432,11 @@ export default function HrmsLeaveTypesPage() {
                   )}
                   {historyRows.map((h) => (
                     <tr key={h.id} className="border-b border-border/60">
-                      <td className="py-2">{h.created_at ? new Date(h.created_at).toLocaleString() : "—"}</td>
-                      <td className="py-2">{yearlyDays(h)}</td>
-                      <td className="py-2">{h.rules ? creditText(h.rules, yearlyDays(h)) : "—"}</td>
-                      <td className="py-2"><StatusBadge status={h.status} /></td>
-                      <td className="py-2">{h.changed_by ?? "—"}</td>
+                      <td className="py-2 pr-3">{formatDateTime(h.created_at)}</td>
+                      <td className="py-2 pr-3">{yearlyDays(h)}</td>
+                      <td className="py-2 pr-3">{h.rules ? creditText(h.rules, yearlyDays(h)) : "—"}</td>
+                      <td className="py-2 pr-3"><StatusBadge status={h.status} /></td>
+                      <td className="py-2 pr-3">{h.changed_by_name || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
