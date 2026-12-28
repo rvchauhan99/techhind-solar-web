@@ -7,7 +7,13 @@ import { CircularProgress, Stack, Typography } from "@mui/material";
  * first-load spinner, empty state (only after loading finished), load-more spinner, failure note.
  * `col` is the per-column state from `useKanbanColumns`.
  */
-export default function KanbanColumnFooter({ col, colKey, title, emptyLabel = "No leads" }) {
+export default function KanbanColumnFooter({
+  col,
+  colKey,
+  title,
+  emptyLabel = "No leads",
+  failedLabel = "Could not load leads.",
+}) {
   return (
     <>
       {col.loading && (
@@ -49,7 +55,7 @@ export default function KanbanColumnFooter({ col, colKey, title, emptyLabel = "N
           color="error"
           sx={{ display: "block", textAlign: "center", py: 0.5 }}
         >
-          Could not load leads.
+          {failedLabel}
         </Typography>
       )}
     </>
