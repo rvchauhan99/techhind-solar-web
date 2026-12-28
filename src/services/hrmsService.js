@@ -495,6 +495,25 @@ export const acceptCandidateOffer = (id, payload = {}) =>
 export const generateCandidateOfferLetter = (id, payload = {}) =>
   apiClient.post(`/hrms/candidates/${id}/offer-letter/generate`, payload).then((r) => r.data);
 
+/** A refused file request answers with JSON inside a blob: read it, so its message can be shown. */
+const pdfRequest = (request) =>
+  request
+    .then((r) => r.data)
+    .catch(async (err) => {
+      if (err?.response?.data instanceof Blob) {
+        err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
+      }
+      throw err;
+    });
+
+/** The letter with the typed salary and date. Nothing is sent and the candidate does not move. */
+export const previewCandidateOfferLetter = (id, payload = {}) =>
+  pdfRequest(apiClient.post(`/hrms/candidates/${id}/offer-letter/preview`, payload, { responseType: "blob" }));
+
+/** The stored letter, as it was sent. */
+export const downloadCandidateOfferLetter = (id) =>
+  pdfRequest(apiClient.get(`/hrms/candidates/${id}/offer-letter/download`, { responseType: "blob" }));
+
 export const getCandidateOnboardingChecklist = (id) =>
   apiClient.get(`/hrms/candidates/${id}/onboarding-checklist`).then((r) => r.data);
 
@@ -523,6 +542,9 @@ export const updateInterview = (id, payload) =>
 
 export const cancelInterview = (id) =>
   apiClient.patch(`/hrms/interviews/${id}/cancel`).then((r) => r.data);
+
+export const skipInterviewRound2 = (candidateId, reason) =>
+  apiClient.post("/hrms/interviews/skip-round-2", { candidate_id: Number(candidateId), reason }).then((r) => r.data);
 
 export const evaluateInterview = (id, payload) =>
   apiClient.post(`/hrms/interviews/${id}/evaluate`, payload).then((r) => r.data);
@@ -931,6 +953,8 @@ const hrmsService = {
   uploadCandidateResume,
   acceptCandidateOffer,
   generateCandidateOfferLetter,
+  previewCandidateOfferLetter,
+  downloadCandidateOfferLetter,
   getCandidateOnboardingChecklist,
   patchCandidateOnboardingChecklist,
   getInterviewMeta,
@@ -940,6 +964,7 @@ const hrmsService = {
   createInterview,
   updateInterview,
   cancelInterview,
+  skipInterviewRound2,
   evaluateInterview,
   deleteInterview,
   cloneHolidayYear,

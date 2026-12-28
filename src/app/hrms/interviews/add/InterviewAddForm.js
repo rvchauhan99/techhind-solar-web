@@ -71,6 +71,7 @@ export default function InterviewAddForm() {
               candidateId={candidate.id}
               round={candidate.round}
               canEdit={Boolean(perm.can_create)}
+              canSkip={Boolean(perm.can_update)}
               onDone={async () => router.push(`/hrms/candidates/${candidate.id}`)}
             />
           ) : null}

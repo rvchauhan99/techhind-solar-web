@@ -15,6 +15,7 @@ import {
   formatMoney,
   capital,
 } from "../../candidateView";
+import OfferLetterLinks from "./OfferLetterLinks";
 
 const LINK = buttonVariants({ variant: "outline", size: "sm" });
 const RESULT_LOOK = { pass: ["Passed", "success"], fail: ["Failed", "destructive"], hold: ["On hold", "accent"] };
@@ -65,6 +66,19 @@ export function InterviewRecords({ schedules }) {
   );
 }
 
+function SkippedRound({ candidate }) {
+  return (
+    <div className="rounded-md border border-border px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">Round 2</span>
+        <Badge variant="accent">Skipped</Badge>
+      </div>
+      <ActionBy label="Skipped by" by={candidate.round2_skipped_by_name} at={candidate.round2_skipped_at} className="flex flex-wrap gap-x-2" />
+      {candidate.round2_skip_reason ? <p className="mt-1 whitespace-pre-wrap break-words">{candidate.round2_skip_reason}</p> : null}
+    </div>
+  );
+}
+
 /** A finished step: everything readable, nothing editable. */
 export default function CompletedStep({ step, candidate, onBack, backLabel }) {
   const offerRows = [
@@ -75,7 +89,12 @@ export default function CompletedStep({ step, candidate, onBack, backLabel }) {
     <FormSection variant="card" title={step.label} description="Completed and locked">
       {step.key === "application" ? <Rows rows={filledRows(candidate, APPLICATION_ROWS)} /> : null}
       {step.key === "screening" ? <Rows rows={filledRows(candidate, SCREENING_ROWS)} /> : null}
-      {step.key === "interview" ? <InterviewRecords schedules={candidate.interview_schedules} /> : null}
+      {step.key === "interview" ? (
+        <div className="space-y-2">
+          <InterviewRecords schedules={candidate.interview_schedules} />
+          {candidate.round2_skipped_at ? <SkippedRound candidate={candidate} /> : null}
+        </div>
+      ) : null}
       {step.key === "decision" ? <Rows rows={filledRows(candidate, DECISION_ROWS)} /> : null}
       {step.key === "offer" ? <Rows rows={offerRows} /> : null}
       {step.key === "joining" ? (
@@ -90,11 +109,7 @@ export default function CompletedStep({ step, candidate, onBack, backLabel }) {
             Open resume
           </a>
         ) : null}
-        {step.key === "offer" && candidate.offer_letter_url ? (
-          <a className={LINK} href={candidate.offer_letter_url} target="_blank" rel="noopener noreferrer">
-            Open offer letter
-          </a>
-        ) : null}
+        {step.key === "offer" ? <OfferLetterLinks candidate={candidate} /> : null}
         {step.key === "joining" && candidate.employee_id ? (
           <Link className={LINK} href={`/hrms/employees/${candidate.employee_id}`}>
             Open employee

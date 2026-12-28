@@ -19,6 +19,28 @@ export const TECHNICAL_SECTIONS = [
     { key: "additionalDescriptions", typeNames: [], title: "Additional Descriptions" },
 ];
 
+/**
+ * Sections in the sequence of their product types' display order (Product Type master).
+ * A section takes the lowest order of its types; unknown types come after, sections without types last.
+ * @param {Array<{ name?: string, display_order?: number }>} productTypes - types that are in use
+ */
+export function sortTechnicalSections(productTypes, sections = TECHNICAL_SECTIONS) {
+    const typeOrderMap = {};
+    (productTypes || []).forEach((type) => {
+        const name = type?.name?.toLowerCase();
+        if (name != null && type.display_order != null) {
+            const order = Number(type.display_order);
+            if (typeOrderMap[name] === undefined || order < typeOrderMap[name]) typeOrderMap[name] = order;
+        }
+    });
+    const fallbackOrder = 999;
+    return [...sections].sort((a, b) => {
+        const orderA = a.typeNames.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...a.typeNames.map((t) => typeOrderMap[t] ?? fallbackOrder));
+        const orderB = b.typeNames.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...b.typeNames.map((t) => typeOrderMap[t] ?? fallbackOrder));
+        return orderA - orderB;
+    });
+}
+
 export const TECHNICAL_REMARK_SECTION_KEYS = TECHNICAL_SECTIONS.map((section) => section.key);
 
 export function getInitialTechnicalRemarks(overrides = {}) {

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import Input from "@/components/common/Input";
 import AutocompleteField from "@/components/common/AutocompleteField";
-import { getReferenceOptionsSearch } from "@/services/mastersService";
+import { getReferenceOptionsForFilter, getReferenceOptionsSearch } from "@/services/mastersService";
 import productService from "@/services/productService";
 import billOfMaterialService from "@/services/billOfMaterialService";
 import { formatProductAutocompleteLabel } from "@/utils/productAutocompleteLabel";
@@ -13,8 +13,20 @@ import FormSection from "@/components/common/FormSection";
 import FormGrid from "@/components/common/FormGrid";
 import Loader from "@/components/common/Loader";
 import { Button } from "@/components/ui/button";
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
+import { cn } from "@/lib/utils";
+import { groupBomByCategory } from "./bomCategories";
+
+const EMPTY_DETAIL = {
+  product_type_id: "",
+  product_id: "",
+  quantity: "",
+  description: "",
+  substitute_product_ids: [],
+  substitute_products: [],
+  substitute_price_effects: {},
+};
 
 /** Substitutes of a BOM line as [{ id, label }]. */
 function getLineSubstitutes(detail, allProducts) {
@@ -37,7 +49,7 @@ function toPriceEffectPayload(detail) {
   return effects;
 }
 
-function SubstitutePriceEffects({ idPrefix, substitutes, effects, onChange }) {
+function SubstitutePriceEffects({ idPrefix, substitutes, effects, onChange, disabled = false }) {
   return (
     <div className="space-y-1">
       {substitutes.map((sub) => (
@@ -53,6 +65,7 @@ function SubstitutePriceEffects({ idPrefix, substitutes, effects, onChange }) {
             value={effects?.[sub.id] ?? ""}
             onChange={(e) => onChange(sub.id, e.target.value)}
             onWheel={(e) => e.currentTarget.blur()}
+            disabled={disabled}
           />
         </label>
       ))}
@@ -77,20 +90,18 @@ export default function BillOfMaterialForm({
   const [errors, setErrors] = useState({});
   const [bomDetailErrors, setBomDetailErrors] = useState({});
 
-  const [currentDetail, setCurrentDetail] = useState({
-    product_type_id: "",
-    product_id: "",
-    quantity: "",
-    description: "",
-    substitute_product_ids: [],
-    substitute_products: [],
-    substitute_price_effects: {},
-  });
+  const [currentDetail, setCurrentDetail] = useState(EMPTY_DETAIL);
   const [currentDetailErrors, setCurrentDetailErrors] = useState({});
+  /** Index of the added product that is open in the fields above the table; null when adding a new one. */
+  const [editingIndex, setEditingIndex] = useState(null);
+  const detailFieldsRef = useRef(null);
 
   const [options, setOptions] = useState({
+    /** Active products by type, for the pickers. */
     products: {},
+    /** Also the inactive ones: a BOM can still hold them. */
     allProducts: [],
+    productTypes: [],
   });
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [optionsReady, setOptionsReady] = useState(false);
@@ -102,14 +113,17 @@ export default function BillOfMaterialForm({
       setLoadingOptions(true);
       setOptionsReady(false);
       try {
-        const productsRes = await productService.getProducts({ limit: 10000, visibility: "active" });
+        const [productsRes, productTypes] = await Promise.all([
+          productService.getProducts({ limit: 10000, visibility: "all" }),
+          getReferenceOptionsForFilter("product_type.model", { limit: null }).catch(() => []),
+        ]);
         const productsPayload = productsRes?.result || productsRes;
         const allProducts = productsPayload?.data || [];
 
         const productsByType = {};
         (allProducts || []).forEach((product) => {
           const typeId = product.product_type_id;
-          if (typeId != null) {
+          if (typeId != null && product.is_active !== false) {
             if (!productsByType[typeId]) productsByType[typeId] = [];
             productsByType[typeId].push(product);
           }
@@ -118,6 +132,7 @@ export default function BillOfMaterialForm({
         setOptions({
           products: productsByType,
           allProducts: allProducts || [],
+          productTypes: productTypes || [],
         });
       } catch (err) {
         console.error("Failed to load form options", err);
@@ -181,6 +196,11 @@ export default function BillOfMaterialForm({
     }
   }, [defaultValues, optionsReady, options.allProducts]);
 
+  const categories = useMemo(
+    () => groupBomByCategory(formData.bom_detail, options),
+    [formData.bom_detail, options]
+  );
+
   const getProductName = (productTypeId, productId) => {
     const products = options.products[productTypeId] || [];
     const product = products.find((p) => String(p.id) === String(productId));
@@ -192,7 +212,9 @@ export default function BillOfMaterialForm({
     const allProducts = options.allProducts || [];
     const filtered = allProducts.filter(
       (product) =>
-        product.product_type_id != null && String(product.product_type_id) === String(productTypeId)
+        product.is_active !== false &&
+        product.product_type_id != null &&
+        String(product.product_type_id) === String(productTypeId)
     );
     setOptions((prev) => ({
       ...prev,
@@ -251,13 +273,45 @@ export default function BillOfMaterialForm({
     }
   };
 
-  const handleAddBomDetail = (e) => {
+  const closeCurrentDetail = () => {
+    setCurrentDetail(EMPTY_DETAIL);
+    setCurrentDetailErrors({});
+    setEditingIndex(null);
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.bom_detail;
+      return next;
+    });
+  };
+
+  const handleEditBomDetail = (index) => {
+    const detail = formData.bom_detail[index];
+    setCurrentDetail({
+      product_type_id: detail.product_type_id ?? "",
+      product_id: Number(detail.product_id),
+      quantity: detail.quantity,
+      description: detail.description || "",
+      substitute_product_ids: detail.substitute_product_ids || [],
+      substitute_products: detail.substitute_products || [],
+      substitute_price_effects: { ...(detail.substitute_price_effects || {}) },
+    });
+    setCurrentDetailErrors({});
+    setEditingIndex(index);
+    detailFieldsRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  /** Add the product in the fields, or put it back on its own row when it is being edited. */
+  const handleSaveBomDetail = (e) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
+    const editedDetail = editingIndex != null ? formData.bom_detail[editingIndex] : null;
+    const otherDetails = formData.bom_detail.filter((_, i) => i !== editingIndex);
+    // An inactive product is not in the product list, so its type is unknown; its qty can still be changed.
+    const isSameProduct = editedDetail != null && Number(editedDetail.product_id) === Number(currentDetail.product_id);
     const validationErrors = {};
-    if (!currentDetail.product_type_id) {
+    if (!currentDetail.product_type_id && !isSameProduct) {
       validationErrors.product_type_id = "Product Type is required";
     }
     if (!currentDetail.product_id) {
@@ -275,7 +329,7 @@ export default function BillOfMaterialForm({
     }
 
     const productId = Number(currentDetail.product_id);
-    const isProductAlreadyAdded = formData.bom_detail.some(
+    const isProductAlreadyAdded = otherDetails.some(
       (detail) => Number(detail.product_id) === productId
     );
 
@@ -286,9 +340,14 @@ export default function BillOfMaterialForm({
       return;
     }
 
-    const primaryIds = new Set(
-      formData.bom_detail.map((d) => Number(d.product_id)).filter(Number.isFinite)
-    );
+    if (otherDetails.some((d) => (d.substitute_product_ids || []).some((id) => Number(id) === productId))) {
+      setCurrentDetailErrors({
+        product_id: "Product is already a substitute of another product on this BOM",
+      });
+      return;
+    }
+
+    const primaryIds = new Set(otherDetails.map((d) => Number(d.product_id)).filter(Number.isFinite));
     primaryIds.add(productId);
 
     const substituteProducts = Array.isArray(currentDetail.substitute_products)
@@ -319,45 +378,26 @@ export default function BillOfMaterialForm({
     const selectedProduct = (options.products[currentDetail.product_type_id] || []).find(
       (p) => String(p.id) === String(currentDetail.product_id)
     );
-    const productName = selectedProduct ? selectedProduct.product_name : "";
+    const savedDetail = {
+      product_id: productId,
+      quantity: Number(currentDetail.quantity),
+      description: currentDetail.description || null,
+      product_name: selectedProduct?.product_name ?? (isSameProduct ? editedDetail.product_name : ""),
+      product_type_id: currentDetail.product_type_id ? Number(currentDetail.product_type_id) : null,
+      substitute_product_ids: substituteIds,
+      substitute_products: substituteProducts.filter((p) => substituteIds.includes(Number(p.id))),
+      substitute_price_effects: currentDetail.substitute_price_effects || {},
+    };
 
+    // The row keeps its place: saved quotations remember a chosen substitute by the position of its row.
     setFormData((prev) => ({
       ...prev,
-      bom_detail: [
-        ...prev.bom_detail,
-        {
-          product_id: Number(currentDetail.product_id),
-          quantity: Number(currentDetail.quantity),
-          description: currentDetail.description || null,
-          product_name: productName,
-          product_type_id: Number(currentDetail.product_type_id),
-          substitute_product_ids: substituteIds,
-          substitute_products: substituteProducts.filter((p) =>
-            substituteIds.includes(Number(p.id))
-          ),
-          substitute_price_effects: currentDetail.substitute_price_effects || {},
-        },
-      ],
+      bom_detail:
+        editingIndex != null
+          ? prev.bom_detail.map((detail, i) => (i === editingIndex ? savedDetail : detail))
+          : [...prev.bom_detail, savedDetail],
     }));
-
-    if (errors.bom_detail) {
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors.bom_detail;
-        return newErrors;
-      });
-    }
-
-    setCurrentDetail({
-      product_type_id: "",
-      product_id: "",
-      quantity: "",
-      description: "",
-      substitute_product_ids: [],
-      substitute_products: [],
-      substitute_price_effects: {},
-    });
-    setCurrentDetailErrors({});
+    closeCurrentDetail();
   };
 
   const handleLinePriceEffectChange = (index, productId, value) => {
@@ -406,6 +446,11 @@ export default function BillOfMaterialForm({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    if (editingIndex != null) {
+      setErrors({ bom_detail: "A product is still being edited. Press Update or Cancel on it, then save." });
+      return;
+    }
 
     const validationErrors = {};
     if (!formData.bom_name || formData.bom_name.trim() === "") {
@@ -630,7 +675,7 @@ export default function BillOfMaterialForm({
         </FormGrid>
 
         <FormSection title="BOM Details">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 mb-2">
+          <div ref={detailFieldsRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 mb-2">
             <AutocompleteField
               name="product_type_id"
               label="Product Type"
@@ -651,7 +696,10 @@ export default function BillOfMaterialForm({
               required
               options={options.products[currentDetail.product_type_id] || []}
               getOptionLabel={(p) => formatProductAutocompleteLabel(p)}
-              value={(options.products[currentDetail.product_type_id] || []).find((p) => p.id === currentDetail.product_id) || (currentDetail.product_id ? { id: currentDetail.product_id } : null)}
+              value={
+                options.allProducts.find((p) => Number(p.id) === Number(currentDetail.product_id)) ||
+                (currentDetail.product_id ? { id: currentDetail.product_id } : null)
+              }
               onChange={(e, newValue) => handleCurrentDetailChange("product_id", newValue?.id ?? "")}
               placeholder="Type to search..."
               disabled={!currentDetail.product_type_id}
@@ -704,11 +752,16 @@ export default function BillOfMaterialForm({
               error={!!currentDetailErrors.substitute_product_ids}
               helperText={currentDetailErrors.substitute_product_ids || "Optional; pick one or more"}
             />
-            <div className="flex items-end">
-              <Button type="button" variant="default" size="sm" onClick={handleAddBomDetail} className="w-full h-10">
-                <IconPlus className="size-4 mr-1.5" />
-                Add
+            <div className="flex items-end gap-2">
+              <Button type="button" variant="default" size="sm" onClick={handleSaveBomDetail} className="flex-1 h-10">
+                {editingIndex != null ? <IconCheck className="size-4 mr-1.5" /> : <IconPlus className="size-4 mr-1.5" />}
+                {editingIndex != null ? "Update" : "Add"}
               </Button>
+              {editingIndex != null && (
+                <Button type="button" variant="outline" size="sm" onClick={closeCurrentDetail} className="flex-1 h-10">
+                  Cancel
+                </Button>
+              )}
             </div>
           </div>
 
@@ -754,48 +807,78 @@ export default function BillOfMaterialForm({
                       <th className="text-left font-medium p-2 w-20">Qty</th>
                       <th className="text-left font-medium p-2">Substitutes &amp; price effect (₹)</th>
                       <th className="text-left font-medium p-2">Description</th>
-                      <th className="text-right font-medium p-2 w-14">Actions</th>
+                      <th className="text-right font-medium p-2 w-20">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {formData.bom_detail.map((detail, index) => {
-                      const substitutes = getLineSubstitutes(detail, options.allProducts);
-                      return (
-                        <tr key={index} className="border-b border-border last:border-0 hover:bg-muted/20">
-                          <td className="p-2 align-middle">
-                            {detail.product_name ||
-                              getProductName(detail.product_type_id, detail.product_id)}
-                          </td>
-                          <td className="p-2 align-middle">{detail.quantity}</td>
-                          <td className="p-2 align-middle text-xs">
-                            {substitutes.length === 0 ? (
-                              <span className="text-muted-foreground">-</span>
-                            ) : (
-                              <SubstitutePriceEffects
-                                idPrefix={`line-${index}`}
-                                substitutes={substitutes}
-                                effects={detail.substitute_price_effects}
-                                onChange={(productId, value) => handleLinePriceEffectChange(index, productId, value)}
-                              />
+                  {categories.map((category) => (
+                    <tbody key={category.key} className="last:[&>tr:last-child]:border-0">
+                      <tr className="border-b border-border bg-muted/60">
+                        <th scope="rowgroup" colSpan={5} className="border-l-4 border-primary px-2 py-1.5 text-left font-semibold">
+                          {category.title}{" "}
+                          <span className="text-xs font-normal text-muted-foreground">({category.rows.length})</span>
+                        </th>
+                      </tr>
+                      {category.rows.map(({ detail, index, typeName }) => {
+                        const substitutes = getLineSubstitutes(detail, options.allProducts);
+                        return (
+                          <tr
+                            key={index}
+                            className={cn(
+                              "border-b border-border hover:bg-muted/20",
+                              index === editingIndex && "bg-primary/10 hover:bg-primary/10"
                             )}
-                          </td>
-                          <td className="p-2 align-middle">{detail.description || "-"}</td>
-                          <td className="p-2 text-right align-middle">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-8 text-destructive hover:text-destructive"
-                              onClick={() => handleRemoveBomDetail(index)}
-                              aria-label="Remove row"
-                            >
-                              <IconTrash className="size-4" />
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+                          >
+                            <td className="p-2 align-middle">
+                              {detail.product_name ||
+                                getProductName(detail.product_type_id, detail.product_id)}
+                              {typeName && <span className="block text-xs text-muted-foreground">{typeName}</span>}
+                            </td>
+                            <td className="p-2 align-middle">{detail.quantity}</td>
+                            <td className="p-2 align-middle text-xs">
+                              {substitutes.length === 0 ? (
+                                <span className="text-muted-foreground">-</span>
+                              ) : (
+                                <SubstitutePriceEffects
+                                  idPrefix={`line-${index}`}
+                                  substitutes={substitutes}
+                                  effects={detail.substitute_price_effects}
+                                  onChange={(productId, value) => handleLinePriceEffectChange(index, productId, value)}
+                                  disabled={index === editingIndex}
+                                />
+                              )}
+                            </td>
+                            <td className="p-2 align-middle">{detail.description || "-"}</td>
+                            <td className="p-2 text-right align-middle whitespace-nowrap">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                onClick={() => handleEditBomDetail(index)}
+                                disabled={editingIndex != null}
+                                aria-label="Edit row"
+                                title="Edit"
+                              >
+                                <IconPencil className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8 text-destructive hover:text-destructive"
+                                onClick={() => handleRemoveBomDetail(index)}
+                                disabled={editingIndex != null}
+                                aria-label="Remove row"
+                                title="Remove"
+                              >
+                                <IconTrash className="size-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  ))}
                 </table>
               </div>
             </div>

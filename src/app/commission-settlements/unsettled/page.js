@@ -35,6 +35,8 @@ import commissionSettlementService from "@/services/commissionSettlementService"
 import { getReferenceOptionsSearch } from "@/services/mastersService";
 import SettlementByUserSummary from "../components/SettlementByUserSummary";
 import CommissionAdjustDialog from "../components/CommissionAdjustDialog";
+import MissingCommissionDialog from "../components/MissingCommissionDialog";
+import { orderStageLabel } from "@/utils/commissionEntryStage";
 import {
   fmtMoney,
   fmtSignedMoney,
@@ -158,6 +160,7 @@ export default function CommissionUnsettledPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [adjustRow, setAdjustRow] = useState(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [missingOpen, setMissingOpen] = useState(false);
 
   const fc = (key, val) => setFilters((p) => ({ ...p, [key]: val }));
   const activeCount = useMemo(
@@ -387,6 +390,19 @@ export default function CommissionUnsettledPage() {
       },
       { field: "id", label: "ID", sortable: false, width: 64, render: (row) => row.id },
       { field: "order_number", label: "Order", sortable: false, render: (row) => formatOrderNumberFromRow(row, { emptyFallback: "-" }) },
+      {
+        field: "order_stage",
+        label: "Order stage",
+        sortable: false,
+        render: (row) => (
+          <span
+            className="text-[11px] text-muted-foreground"
+            title={row.entry_stage ? `Entered at: ${orderStageLabel(row.entry_stage)}` : undefined}
+          >
+            {orderStageLabel(row.order_stage) || "-"}
+          </span>
+        ),
+      },
       { field: "beneficiary_name", label: "User", sortable: false, render: (row) => row.beneficiary_name || "-" },
       { field: "role", label: "Role", sortable: false, render: (row) => roleLabel(row.role) || "-" },
       {
@@ -682,6 +698,9 @@ export default function CommissionUnsettledPage() {
               })}
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              <Button size="sm" variant="outline" className="h-8" onClick={() => setMissingOpen(true)}>
+                Missing entries
+              </Button>
               {currentPerm.can_create && (
                 <Button
                   size="sm"
@@ -863,6 +882,13 @@ export default function CommissionUnsettledPage() {
             ) : null}
           </DialogContent>
         </Dialog>
+
+        <MissingCommissionDialog
+          open={missingOpen}
+          canAdd={currentPerm.can_create || currentPerm.can_update}
+          onClose={() => setMissingOpen(false)}
+          onAdded={() => setTableKey((k) => k + 1)}
+        />
 
         <CommissionAdjustDialog
           open={adjustOpen}

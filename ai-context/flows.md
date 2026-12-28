@@ -11,6 +11,7 @@
 2. Follow-up and qualification details are managed.
 3. User opens quotation module and creates quotation from inquiry context.
 4. BOM lines with substitutes show "Select Item" (`src/app/quotation/components/quotation/SubstituteSelector.jsx`, `bomSubstituteSelection.js`). The screen previews the price; the API recalculates it from the BOM.
+   The Bill of Material form groups its rows with the quotation form's sections and sequence (`sortTechnicalSections` in `quotationConfig.js`, `bill-of-material/components/bomCategories.js`). Display only: never re-order `bom_detail`, saved quotations point to a line by its position.
 5. Quotation moves through edit/review/approval states.
 6. Quotation PDF calls use a 120 s timeout (`quotationService.js`); the shared client default is 30 s.
 
