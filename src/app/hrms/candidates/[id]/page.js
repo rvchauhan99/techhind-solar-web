@@ -52,6 +52,7 @@ function CurrentStep({ candidate, perm, interviewPerm, onDone, onDeclined }) {
         defaultLink={candidate.meet_link}
         onHold={onHold}
         canEdit={Boolean(interviewPerm.can_create)}
+        canSkip={Boolean(interviewPerm.can_update)}
         onDone={onDone}
       />
     );
@@ -201,7 +202,7 @@ export default function HrmsCandidatePage() {
               ) : null}
             </header>
 
-            <StepBar steps={pipeline.steps} selected={past?.key} onHold={onHold} onPick={pick} notice={notice} />
+            <StepBar steps={pipeline.steps} round2Skipped={Boolean(candidate.round2_skipped_at)} selected={past?.key} onHold={onHold} onPick={pick} notice={notice} />
 
             {onHold ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#f37021]/40 bg-[#f37021]/5 px-3 py-2 text-sm">

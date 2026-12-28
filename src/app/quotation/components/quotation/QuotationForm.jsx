@@ -28,7 +28,7 @@ import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { isIndiaCountry } from "@/components/common/AddressFields";
 import LocationHierarchyFields from "@/components/common/LocationHierarchyFields";
 
-import { TECHNICAL_SECTIONS, DEFAULT_EXPANDED_ACCORDIONS, getProjectDrivenResetPatch } from "./quotationConfig";
+import { sortTechnicalSections, DEFAULT_EXPANDED_ACCORDIONS, getProjectDrivenResetPatch } from "./quotationConfig";
 import { useQuotationState } from "./useQuotationState";
 import { mapBomResponseToForm } from "./useProjectBomMapper";
 import {
@@ -406,23 +406,10 @@ export default function QuotationForm({
         }).catch(() => { });
     }, [defaultValues, formData.branch_id, patchForm]);
 
-    const sortedTechnicalSections = useMemo(() => {
-        const products = options.products || [];
-        const typeOrderMap = {};
-        products.forEach((p) => {
-            const name = p.productType?.name?.toLowerCase();
-            if (name != null && p.productType?.display_order != null) {
-                const order = Number(p.productType.display_order);
-                if (typeOrderMap[name] === undefined || order < typeOrderMap[name]) typeOrderMap[name] = order;
-            }
-        });
-        const fallbackOrder = 999;
-        return [...TECHNICAL_SECTIONS].sort((a, b) => {
-            const orderA = a.typeNames.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...a.typeNames.map((t) => typeOrderMap[t] ?? fallbackOrder));
-            const orderB = b.typeNames.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...b.typeNames.map((t) => typeOrderMap[t] ?? fallbackOrder));
-            return orderA - orderB;
-        });
-    }, [options.products]);
+    const sortedTechnicalSections = useMemo(
+        () => sortTechnicalSections((options.products || []).map((p) => p.productType)),
+        [options.products]
+    );
 
     const fallbackBySection = lastFetchedProductBySection;
     const totals = useMemo(() => calculateTotals(formData), [formData]);

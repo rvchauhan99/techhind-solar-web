@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/utils/toast";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { buildTermsTypeOptions, isMultiRowTermsType } from "@/constants/termsAndConditions";
+import { getEntryStageConfig } from "@/utils/commissionEntryStage";
 import CountrySelect, { DEFAULT_COUNTRY } from "@/components/common/CountrySelect";
 
 const REASON_TYPE_OPTIONS = [
@@ -149,6 +150,8 @@ export default function MasterForm({
     ? getUserIdAllowlistMeta(formData.config_key)
     : null;
   const isUserIdAllowlistConfig = !!allowlistMeta;
+  const entryStageConfig =
+    modelName === "platform_config.model" ? getEntryStageConfig(formData.config_key) : null;
 
   const hydrateApproverUsers = useCallback(async (rawValue) => {
     const ids = parseUserIdArray(rawValue);
@@ -538,6 +541,33 @@ export default function MasterForm({
         />
       );
     }
+
+    // Platform Config: order stage at which a commission entry goes into Unsettled
+    if (entryStageConfig && fieldName === "config_value") {
+      return (
+        <AutocompleteField
+          key={fieldName}
+          name={fieldName}
+          label={`${entryStageConfig.label}: order stage`}
+          options={entryStageConfig.options}
+          getOptionLabel={(o) => o?.label ?? ""}
+          value={entryStageConfig.options.find((o) => o.value === fieldValue) || null}
+          onChange={(e, newValue) =>
+            handleChange({ target: { name: fieldName, value: newValue?.value ?? "" } })
+          }
+          disabled={viewMode}
+          required={isRequired && !viewMode}
+          error={hasError}
+          helperText={
+            hasError
+              ? errors[fieldName]
+              : "The commission goes into Unsettled when an order completes this stage."
+          }
+          placeholder="Select stage..."
+        />
+      );
+    }
+    if (entryStageConfig && fieldName === "value_type") return null;
 
     if (modelName === "termsAndConditions.model" && fieldName === "type") {
       const typeOptions = termsTypeOptions || buildTermsTypeOptions([fieldValue]);

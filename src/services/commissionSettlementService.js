@@ -8,6 +8,12 @@ export const listPendingLedger = (params) =>
 export const listUnsettledLedger = (params) =>
   apiClient.get(`${base}/ledger/unsettled`, { params }).then((r) => r.data);
 
+export const listMissingEntries = (scope) =>
+  apiClient.get(`${base}/ledger/missing`, { params: { scope } }).then((r) => r.data?.result ?? null);
+
+export const addMissingEntries = (scope, entries) =>
+  apiClient.post(`${base}/ledger/missing`, { scope, entries }).then((r) => r.data?.result ?? null);
+
 export const listApprovedLedger = (params) =>
   apiClient.get(`${base}/ledger/approved`, { params }).then((r) => r.data);
 
@@ -91,6 +97,8 @@ export const downloadCommissionLedgerReportCsv = (params) =>
 export default {
   listPendingLedger,
   listUnsettledLedger,
+  listMissingEntries,
+  addMissingEntries,
   listApprovedLedger,
   getApprovedLedgerSummary,
   previewPayout,

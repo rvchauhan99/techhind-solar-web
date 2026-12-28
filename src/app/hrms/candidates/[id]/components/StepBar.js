@@ -11,7 +11,7 @@ const LOOKS = {
 };
 
 /** The six steps. Done steps open read-only; a locked step says what has to be completed first. */
-export default function StepBar({ steps, selected, onHold, onPick, notice }) {
+export default function StepBar({ steps, round2Skipped, selected, onHold, onPick, notice }) {
   return (
     <div>
       <nav aria-label="Hiring steps" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -35,7 +35,13 @@ export default function StepBar({ steps, selected, onHold, onPick, notice }) {
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{step.label}</span>
-                <span className="block text-xs">{step.state === "current" && onHold ? "On hold" : look.note}</span>
+                <span className="block text-xs">
+                  {step.state === "current" && onHold
+                    ? "On hold"
+                    : step.key === "interview" && step.state === "done" && round2Skipped
+                      ? "Done · Round 2 skipped"
+                      : look.note}
+                </span>
               </span>
             </button>
           );

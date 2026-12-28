@@ -35,3 +35,7 @@
 1. Read `ai-context/architecture.md`, `ai-context/modules.md`, `ai-context/flows.md`, and `ai-context/rules.md`.
 2. Identify impacted frontend module and route(s).
 3. Open only required source files for implementation.
+
+## Resume Auto-fill Rule
+- Name, email and mobile are read from a resume in the browser by `src/utils/resumeAutofill.js` (`readResumeDetails(file)`): no API call. It loads `pdfjs-dist` only when a PDF is picked; keep that import dynamic. Never regex the raw file bytes: PDF and DOCX text is compressed.
+- Auto-fill must not overwrite what the user typed. Single file pickers use `MultiFileField` with `single`.
