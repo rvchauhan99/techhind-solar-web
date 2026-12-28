@@ -4,15 +4,17 @@ import { useRef } from "react";
 import { IconPaperclip, IconX } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { toastError } from "@/utils/toast";
 
 /**
- * Pick several files (images / PDF by default) before saving.
+ * Pick files (images / PDF by default) before saving. With `single`, one file: picking again replaces it.
  *
  * @param {File[]} files - Files picked so far
  * @param {function(File[]): void} onChange
  * @param {number} [maxFiles] - How many files may be picked in total
  * @param {number} [maxMb] - Size limit per file
+ * @param {string} [error] - Shown in place of helperText
  */
 export default function MultiFileField({
   label = "Files",
@@ -23,6 +25,10 @@ export default function MultiFileField({
   accept = ".jpg,.jpeg,.png,.webp,.pdf",
   helperText = null,
   disabled = false,
+  single = false,
+  required = false,
+  error = null,
+  labelClassName = "mb-1 text-xs",
 }) {
   const inputRef = useRef(null);
 
@@ -40,6 +46,10 @@ export default function MultiFileField({
         valid.push(f);
       }
     }
+    if (single) {
+      if (valid.length) onChange?.(valid.slice(0, 1));
+      return;
+    }
     const next = [...files, ...valid];
     if (next.length > maxFiles) toastError(`At most ${maxFiles} files`);
     onChange?.(next.slice(0, maxFiles));
@@ -47,11 +57,14 @@ export default function MultiFileField({
 
   return (
     <div>
-      <Label className="mb-1 block text-xs">{label}</Label>
+      <Label className={cn("block", labelClassName)}>
+        {label}
+        {required ? <span className="ml-0.5 text-destructive">*</span> : null}
+      </Label>
       <input
         ref={inputRef}
         type="file"
-        multiple
+        multiple={!single}
         accept={accept}
         className="hidden"
         onChange={handlePick}
@@ -62,10 +75,11 @@ export default function MultiFileField({
           type="button"
           size="sm"
           variant="outline"
-          disabled={disabled || files.length >= maxFiles}
+          disabled={disabled || (!single && files.length >= maxFiles)}
+          className={error ? "border-destructive" : undefined}
           onClick={() => inputRef.current?.click()}
         >
-          <IconPaperclip size={14} /> Choose files
+          <IconPaperclip size={14} /> {single ? (files.length ? "Replace file" : "Choose file") : "Choose files"}
         </Button>
         {files.map((f, i) => (
           <span
@@ -84,7 +98,9 @@ export default function MultiFileField({
           </span>
         ))}
       </div>
-      {helperText ? <p className="mt-1 text-xs text-muted-foreground">{helperText}</p> : null}
+      {error || helperText ? (
+        <p className={cn("mt-1 text-xs", error ? "text-destructive" : "text-muted-foreground")}>{error || helperText}</p>
+      ) : null}
     </div>
   );
 }
