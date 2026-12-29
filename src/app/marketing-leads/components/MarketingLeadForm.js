@@ -163,8 +163,11 @@ export default function MarketingLeadForm(props) {
     if (!formData.branch_id) newErrors.branch_id = "Branch is required";
     if (!formData.state_id) newErrors.state_id = "State is required";
     if (india) {
-      // New leads: District, Taluka, Pincode required (Village optional). Old leads only when the address is changed.
-      Object.assign(newErrors, validateLocationHierarchy(formData, { isNew: !isEdit, initialValues: defaultValues }));
+      // District, Taluka, Village and Pincode are optional on a lead; a typed pincode must be valid.
+      Object.assign(
+        newErrors,
+        validateLocationHierarchy(formData, { isNew: !isEdit, initialValues: defaultValues, required: false })
+      );
     } else if (formData.pin_code && String(formData.pin_code).trim() !== "") {
       const postal = validatePostalCode(formData.pin_code, formData.country);
       if (!postal.isValid) newErrors.pin_code = postal.message;
@@ -329,9 +332,9 @@ export default function MarketingLeadForm(props) {
               values={formData}
               onChange={handleChange}
               errors={errors}
-              requiredDistrict={!isEdit}
-              requiredTaluka={!isEdit}
-              requiredPincode={!isEdit}
+              requiredDistrict={false}
+              requiredTaluka={false}
+              requiredPincode={false}
             />
             <Input
               name="address"
