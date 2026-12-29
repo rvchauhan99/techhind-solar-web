@@ -68,6 +68,8 @@ export function mapBomResponseToForm(response) {
     // Initialize all BOM-driven fields from shared project reset
     Object.assign(formPatch, getProjectDrivenResetPatch(), {
         project_price_id: datas.id ?? "",
+        project_price_option_id: datas.project_option?.id ?? "",
+        project_option_snapshot: datas.project_option ?? null,
         price_per_kw: datas.price_per_kwa != null ? roundToPaise(datas.price_per_kwa) : "",
         // Base price (floor) from master; locked on the quotation while a project is selected.
         base_price_per_kw:
@@ -226,6 +228,10 @@ export function mapBomResponseToForm(response) {
         }
     }
 
+    // Without a panel among the items (project option) the capacity is that of the project.
+    if (!(Number(project_capacity) > 0) && datas.project_option) {
+        project_capacity = Number(datas.project_capacity || 0).toFixed(3);
+    }
     formPatch.project_capacity = project_capacity;
 
     // Prefer master total (rupee-rounded) so quotation matches project price exactly.

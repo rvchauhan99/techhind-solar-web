@@ -78,7 +78,8 @@ export function buildBomLinesFromProject(bomDetails) {
             const subs = (item?.substitute_products || []).filter((p) => p?.id != null);
             if (!main?.id || subs.length === 0) return null;
             return toLine({
-                index,
+                // With a project option some lines are left out; the server sends the position in the full BOM.
+                index: item.bom_line_index ?? index,
                 originalId: main.id,
                 productId: main.id,
                 quantity: item.quantity,

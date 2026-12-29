@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import projectPriceService from "@/services/projectPriceService";
+import { getReferenceOptionsSearch } from "@/services/mastersService";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import PaginationControls from "@/components/common/PaginationControls";
@@ -96,6 +97,14 @@ export default function ProjectPricePage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [priceToDelete, setPriceToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [projectOptions, setProjectOptions] = useState([]);
+
+  useEffect(() => {
+    getReferenceOptionsSearch("project_option.model", { limit: 200 })
+      .then((list) => setProjectOptions((list || []).map((o) => ({ id: o.id, name: o.name ?? o.label }))))
+      .catch(() => setProjectOptions([]));
+  }, []);
+  const usesOptions = projectOptions.length > 0;
 
   const columnFilterValues = useMemo(() => ({ ...filters }), [filters]);
   const handleColumnFilterChange = useCallback(
@@ -305,6 +314,16 @@ export default function ProjectPricePage() {
           },
         ]
         : []),
+      ...(usesOptions
+        ? [
+          {
+            field: "price_options",
+            label: "Options",
+            sortable: false,
+            render: (row) => (row.price_options?.length ? row.price_options.map((o) => o.name).join(", ") : "-"),
+          },
+        ]
+        : []),
       {
         field: "system_warranty",
         label: "System Warranty",
@@ -370,7 +389,7 @@ export default function ProjectPricePage() {
         ),
       },
     ],
-    [handleOpenEditModal, handleOpenSidebar, basePriceEnabled]
+    [handleOpenEditModal, handleOpenSidebar, basePriceEnabled, usesOptions]
   );
 
   const fetcher = useMemo(
@@ -443,6 +462,27 @@ export default function ProjectPricePage() {
             </p>
           </>
         )}
+        {r.price_options?.length > 0 && (
+          <>
+            <p className="text-xs font-semibold text-muted-foreground">Project Options</p>
+            {r.price_options.map((o) => (
+              <div key={o.id} className="rounded-md border border-border p-2 text-sm">
+                <p className="font-medium">{o.name}</p>
+                <p>
+                  {`₹${Number(o.total_project_value).toLocaleString()}`}
+                  {basePriceEnabled && o.base_total_value != null
+                    ? ` (base ₹${Number(o.base_total_value).toLocaleString()})`
+                    : ""}
+                </p>
+                {o.special_items.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Special items: {o.special_items.map((i) => `${i.product_name} × ${Number(i.quantity)}`).join(", ")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </>
+        )}
         <p className="text-xs font-semibold text-muted-foreground">System Warranty</p>
         <p className="text-sm">{r.system_warranty ?? "-"}</p>
         <p className="text-xs font-semibold text-muted-foreground">Locked</p>
@@ -504,6 +544,7 @@ export default function ProjectPricePage() {
             </DialogHeader>
             <div className="flex-1 min-h-0 overflow-y-auto">
               <ProjectPriceForm
+              projectOptions={projectOptions}
               onSubmit={handleSubmit}
               loading={submitting}
               serverError={serverError}
@@ -527,6 +568,7 @@ export default function ProjectPricePage() {
               <div className="flex-1 min-h-0 overflow-y-auto">
                 <ProjectPriceForm
                   defaultValues={selectedRecord}
+                  projectOptions={projectOptions}
                   onSubmit={handleSubmit}
                   loading={submitting}
                   serverError={serverError}

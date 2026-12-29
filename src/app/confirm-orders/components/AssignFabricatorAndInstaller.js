@@ -802,7 +802,13 @@ export default function AssignFabricatorAndInstaller({
                 </div>
             </FormSection>
 
-            {(canPreviewCommission() || commissionLines.length > 0) && (
+            {orderData?.exclude_installation_commission && (
+                <Alert severity="info" className="mt-3">
+                    No fabrication / installation commission on this order (project option: {orderData.project_option_name}).
+                </Alert>
+            )}
+
+            {!orderData?.exclude_installation_commission && (canPreviewCommission() || commissionLines.length > 0) && (
                 <FormSection
                     title={
                         <span className="inline-flex items-center gap-2">

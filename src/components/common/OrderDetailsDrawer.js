@@ -192,6 +192,9 @@ export default function OrderDetailsDrawer({
                         <DetailRow label="Capacity (kW)" value={safeValue(resolvedOrder?.capacity)} />
                         <DetailRow label="Existing PV (kW)" value={safeValue(resolvedOrder?.existing_pv_capacity)} />
                         <DetailRow label="Scheme" value={safeValue(resolvedOrder?.project_scheme_name)} />
+                        {resolvedOrder?.project_option_name && (
+                            <DetailRow label="Project Option" value={resolvedOrder.project_option_name} />
+                        )}
                     </div>
 
                     <SectionTitle>Discom Details</SectionTitle>

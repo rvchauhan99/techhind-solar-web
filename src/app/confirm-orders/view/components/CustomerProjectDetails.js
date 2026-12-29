@@ -174,6 +174,17 @@ export default function CustomerProjectDetails({ orderData }) {
           {orderData?.project_scheme_name || "N/A"}
         </Typography>
 
+        {orderData?.project_option_name && (
+          <>
+            <Typography variant="body2" color="text.secondary" mt={2}>
+              Project Option:
+            </Typography>
+            <Typography variant="body1" fontWeight="bold">
+              {orderData.project_option_name}
+            </Typography>
+          </>
+        )}
+
         <Typography variant="body2" color="text.secondary" mt={2}>
           Application:
         </Typography>
