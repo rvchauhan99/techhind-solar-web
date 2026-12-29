@@ -40,6 +40,12 @@ export const createMaster = (payload, model, file = null) => {
 
 export const getMasterById = (id, model) => apiClient.get(`/masters/${id}`, { params: { model } }).then((r) => r.data);
 
+/** What saving a commission entry stage would add: { count, orders, amount, role_label, stage }. */
+export const previewCommissionEntryStage = (configKey, configValue) =>
+  apiClient
+    .get("/masters/commission-entry-stage/preview", { params: { config_key: configKey, config_value: configValue } })
+    .then((r) => r.data?.result ?? null);
+
 export const updateMaster = (id, payload, model, file = null) => {
   if (file) {
     const formData = new FormData();
@@ -188,7 +194,7 @@ export const getFileUrl = (model, id) =>
 export const removeMasterFile = (model, id, field) =>
   apiClient.delete(`/masters/${id}/file`, { params: { model, field } }).then((r) => r.data);
 
-export default { mastersList, getList, getUserMaster, createUserMaster, updateUserMaster, deleteUserMaster, deleteMaster, restoreMaster, createMaster, getMasterById, updateMaster, getReferenceOptions, getReferenceOptionsSearch, getReferenceOptionsForFilter, getReferenceOptionById, getConstants, getDefaultState, getDefaultBranch, downloadSampleCsv, exportMasterCsv, uploadMasterCsv, getFileUrl, removeMasterFile };
+export default { mastersList, getList, getUserMaster, createUserMaster, updateUserMaster, deleteUserMaster, deleteMaster, restoreMaster, createMaster, getMasterById, updateMaster, previewCommissionEntryStage, getReferenceOptions, getReferenceOptionsSearch, getReferenceOptionsForFilter, getReferenceOptionById, getConstants, getDefaultState, getDefaultBranch, downloadSampleCsv, exportMasterCsv, uploadMasterCsv, getFileUrl, removeMasterFile };
 
 // ── Location hierarchy: State → District → Taluka → Village → Pincode ──
 

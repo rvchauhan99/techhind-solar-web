@@ -17,6 +17,7 @@ import { Button as ThemeButton } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
@@ -38,6 +39,8 @@ import { toastSuccess, toastError } from "@/utils/toast";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 import { buildTermsTypeOptions, termsTypeLabel } from "@/constants/termsAndConditions";
+import { entryStageValueLabel, getEntryStageConfig, orderStageLabel } from "@/utils/commissionEntryStage";
+import { formatRupeesInteger } from "@/utils/orderFormatters";
 const VISIBILITY_OPTIONS = [
     { value: "active", label: "Yes" },
     { value: "inactive", label: "No" },
@@ -205,6 +208,7 @@ export default function MastersPage() {
 
     // Delete / Activate confirmation
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+    const [entryStageConfirm, setEntryStageConfirm] = useState(null);
     const [deleteTargetRow, setDeleteTargetRow] = useState(null);
     const [activateConfirmOpen, setActivateConfirmOpen] = useState(false);
     const [activateTargetRow, setActivateTargetRow] = useState(null);
@@ -432,6 +436,13 @@ export default function MastersPage() {
                                         </span>
                                     );
                                 }
+                                if (
+                                    field.name === "config_value" &&
+                                    master?.model_name === PLATFORM_CONFIG_MODEL &&
+                                    getEntryStageConfig(row.config_key)
+                                ) {
+                                    return entryStageValueLabel(row.config_key, value);
+                                }
                                 if (type === 'BOOLEAN') return value ? 'Yes' : 'No';
                                 if (['DATE', 'DATEONLY', 'TIMESTAMP'].includes(type)) return new Date(value).toLocaleDateString();
                                 return String(value);
@@ -617,7 +628,35 @@ export default function MastersPage() {
         setServerError(null);
     };
 
-    const handleSubmit = async (payload, file = null) => {
+    /** Commission entry stage: show what saving will add to Unsettled first. Any other row is saved at once. */
+    const confirmEntryStage = async (configKey, configValue, save) => {
+        if (master.model_name !== PLATFORM_CONFIG_MODEL || !getEntryStageConfig(configKey)) return save();
+        setSubmitting(true);
+        setServerError(null);
+        try {
+            const preview = await mastersService.previewCommissionEntryStage(configKey, configValue);
+            if (preview?.count > 0 || preview?.waiting > 0) setEntryStageConfirm({ ...preview, save });
+            else await save();
+        } catch (err) {
+            setServerError(err.response?.data?.message || err.message || 'Failed to check running orders');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const savedMessage = (response) => {
+        const added = (response?.result ?? response)?.commission_entries_added;
+        if (!added?.count) return 'Record updated successfully';
+        return `Saved. ${added.count} commission ${added.count === 1 ? 'entry' : 'entries'} added to Unsettled.`;
+    };
+
+    const handleSubmit = (payload, file = null) =>
+        confirmEntryStage(payload.config_key, payload.config_value, () => createRecord(payload, file));
+
+    const handleUpdateSubmit = (payload, file = null) =>
+        confirmEntryStage(selectedRecord?.config_key, payload.config_value, () => updateRecord(payload, file));
+
+    const createRecord = async (payload, file = null) => {
         if (!master.model_name) {
             setServerError('Model is required');
             return;
@@ -627,7 +666,8 @@ export default function MastersPage() {
         setServerError(null);
 
         try {
-            await mastersService.createMaster(payload, master.model_name, file);
+            const response = await mastersService.createMaster(payload, master.model_name, file);
+            if ((response?.result ?? response)?.commission_entries_added) toastSuccess(savedMessage(response));
             handleCloseAddModal();
             setTableKey(prev => prev + 1);
         } catch (err) {
@@ -637,7 +677,7 @@ export default function MastersPage() {
         }
     };
 
-    const handleUpdateSubmit = async (payload, file = null) => {
+    const updateRecord = async (payload, file = null) => {
         if (!master.model_name || !selectedRecord?.id) {
             setServerError('Model and record ID are required');
             return;
@@ -651,8 +691,8 @@ export default function MastersPage() {
         setServerError(null);
 
         try {
-            await mastersService.updateMaster(selectedRecord.id, payload, master.model_name, file);
-            toastSuccess('Record updated successfully');
+            const response = await mastersService.updateMaster(selectedRecord.id, payload, master.model_name, file);
+            toastSuccess(savedMessage(response));
             handleCloseEditModal();
             setTableKey((prev) => prev + 1);
         } catch (err) {
@@ -1087,7 +1127,12 @@ export default function MastersPage() {
 
             {/* Edit Master Dialog (allow_edit masters only) */}
             <Dialog open={showEditModal} onOpenChange={(open) => { if (!open) handleCloseEditModal(); }}>
-                <DialogContent className={cn(DIALOG_FORM_MEDIUM, "gap-2 p-4")} showCloseButton={true}>
+                <DialogContent
+                    className={cn(DIALOG_FORM_MEDIUM, "gap-2 p-4")}
+                    showCloseButton={true}
+                    // The stage list opens on focus and would cover the Update button.
+                    onOpenAutoFocus={(e) => { if (getEntryStageConfig(selectedRecord?.config_key)) e.preventDefault(); }}
+                >
                     <DialogHeader className="gap-0 pb-1">
                         <DialogTitle>Edit {master.name}</DialogTitle>
                     </DialogHeader>
@@ -1113,6 +1158,52 @@ export default function MastersPage() {
                             />
                         )}
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Commission entry stage: running orders already past the stage. Opens over the edit form, so it has to be the
+                same Dialog: that one blocks clicks on an AlertDialog. */}
+            <Dialog open={!!entryStageConfirm} onOpenChange={(open) => { if (!open) setEntryStageConfirm(null); }}>
+                <DialogContent showCloseButton={false} className="sm:max-w-md">
+                    {entryStageConfirm && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>
+                                    {entryStageConfirm.count > 0 ? 'Add entries for running orders?' : 'Save this stage?'}
+                                </DialogTitle>
+                                {entryStageConfirm.count > 0 && (
+                                    <DialogDescription>
+                                        {entryStageConfirm.orders} running {entryStageConfirm.orders === 1 ? 'order has' : 'orders have'} already
+                                        passed {orderStageLabel(entryStageConfirm.stage)} without a {entryStageConfirm.role_label} commission entry.
+                                        Saving adds {entryStageConfirm.count === 1 ? 'it' : 'them'} to Unsettled now, ₹{formatRupeesInteger(entryStageConfirm.amount)} in
+                                        total. Entries that are already in stay as they are.
+                                    </DialogDescription>
+                                )}
+                                {entryStageConfirm.waiting > 0 && (
+                                    <DialogDescription>
+                                        {entryStageConfirm.waiting} running {entryStageConfirm.waiting === 1 ? 'order is' : 'orders are'} not fully
+                                        delivered yet. {entryStageConfirm.waiting === 1 ? 'Its entry is' : 'Their entries are'} added when the
+                                        delivery is complete, or at the latest when the order is completed.
+                                    </DialogDescription>
+                                )}
+                            </DialogHeader>
+                            <div className="flex justify-end gap-2">
+                                <ThemeButton size="sm" variant="outline" disabled={submitting} onClick={() => setEntryStageConfirm(null)}>
+                                    Cancel
+                                </ThemeButton>
+                                <ThemeButton
+                                    size="sm"
+                                    disabled={submitting}
+                                    onClick={async () => {
+                                        await entryStageConfirm.save();
+                                        setEntryStageConfirm(null);
+                                    }}
+                                >
+                                    {entryStageConfirm.count > 0 ? `Save and add ${entryStageConfirm.count}` : 'Save'}
+                                </ThemeButton>
+                            </div>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
 

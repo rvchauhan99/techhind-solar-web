@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -49,18 +49,38 @@ import {
   getPrimaryPhone,
 } from "@/utils/orderFormatters";
 import { printPlanningBomByOrderId } from "@/utils/challanPrintUtils";
+import useKanbanColumns, { KANBAN_PAGE_SIZE } from "@/hooks/useKanbanColumns";
+import KanbanColumnFooter from "@/components/common/KanbanColumnFooter";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
+/** `deliveryStatus`: the only delivery status a column can hold, so other status filters skip its request. */
 const COLUMNS = [
-  { key: "pending", title: "Pending", headerBg: "#dc2626", chipBg: "#b91c1c" },
-  { key: "partial", title: "Partial Delivered", headerBg: "#eab308", chipBg: "#ca8a04" },
+  {
+    key: "pending",
+    title: "Pending",
+    deliveryStatus: "pending",
+    headerBg: "#dc2626",
+    chipBg: "#b91c1c",
+    cardBorder: "#0ea5e9",
+  },
+  {
+    key: "partial",
+    title: "Partial Delivered",
+    deliveryStatus: "partial",
+    headerBg: "#eab308",
+    chipBg: "#ca8a04",
+    cardBorder: "#f59e0b",
+  },
   {
     key: "team_assignment_pending",
     title: "Team Assignment Pending",
+    deliveryStatus: "complete",
     headerBg: "#7c3aed",
     chipBg: "#6d28d9",
+    cardBorder: "#7c3aed",
   },
 ];
+const COLUMN_KEYS = COLUMNS.map((c) => c.key);
 
 const deliveryStatusColor = (status) => {
   const s = (status || "").toLowerCase();
@@ -75,27 +95,6 @@ const priorityColor = (priority) => {
   if (p.includes("medium")) return "warning";
   if (p.includes("low")) return "success";
   return "default";
-};
-
-const toDateTime = (value, fallback) => {
-  const ts = value ? new Date(value).getTime() : Number.NaN;
-  return Number.isFinite(ts) ? ts : fallback;
-};
-
-const sortOrdersForColumn = (list, key) => {
-  const rows = [...(list || [])];
-  if (key === "team_assignment_pending") {
-    return rows.sort(
-      (a, b) =>
-        toDateTime(b.last_challan_date, toDateTime(b.planned_delivery_date, 0)) -
-        toDateTime(a.last_challan_date, toDateTime(a.planned_delivery_date, 0))
-    );
-  }
-  return rows.sort(
-    (a, b) =>
-      toDateTime(a.planned_delivery_date, Number.MAX_SAFE_INTEGER) -
-      toDateTime(b.planned_delivery_date, Number.MAX_SAFE_INTEGER)
-  );
 };
 
 const initialFilters = {
@@ -127,12 +126,141 @@ const isTeamAssignmentPending = (order) => {
   return stageKey === "assign_fabricator_and_installer" && deliveryStatus === "complete";
 };
 
+/** Memoised so typing in search or opening a menu does not redraw every card on the board. */
+const DeliveryOrderCard = memo(function DeliveryOrderCard({
+  order: o,
+  columnKey,
+  borderColor,
+  printing,
+  printDisabled,
+  onOpenDetails,
+  onOpenMenu,
+  onPrintPickingList,
+}) {
+  return (
+    <Paper
+      variant="outlined"
+      sx={{
+        p: 1,
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.6,
+        borderLeft: "4px solid",
+        borderLeftColor: borderColor,
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+        <OrderNumberLink value={o.order_number || "-"} onClick={() => onOpenDetails(o)} />
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+          <Chip
+            size="small"
+            label={o.planned_priority || "No Priority"}
+            color={priorityColor(o.planned_priority)}
+            sx={{ height: 20, fontSize: "0.68rem" }}
+          />
+          <Chip
+            size="small"
+            label={
+              o.delivery_status === "complete"
+                ? "Complete"
+                : o.delivery_status === "partial"
+                  ? "Partial"
+                  : "Pending"
+            }
+            color={deliveryStatusColor(o.delivery_status)}
+            sx={{ height: 20, fontSize: "0.68rem" }}
+          />
+          <Tooltip title="More actions">
+            <IconButton
+              size="small"
+              sx={{ flex: "0 0 auto", p: 0.25 }}
+              onClick={(e) => onOpenMenu(e, o)}
+            >
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      <Box>
+        <Typography variant="body2" sx={{ fontWeight: 600 }} title={o.customer_name || "-"}>
+          {o.customer_name || "-"}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Contact: {getPrimaryPhone(o)}
+          {o.company_name ? ` • ${o.company_name}` : ""}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} title={compactAddress(o)}>
+          Address: {compactAddress(o)}
+        </Typography>
+      </Box>
+
+      <Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Order Date: {formatDate(o.order_date)}
+          {o.consumer_no ? ` • Consumer: ${o.consumer_no}` : ""}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Project: {formatCurrency(o.project_cost)} • Paid: {formatCurrency(o.total_paid)}
+        </Typography>
+        <Typography
+          variant="caption"
+          sx={{ display: "block", color: o.outstanding_balance > 0 ? "error.main" : "success.main", fontWeight: 600 }}
+        >
+          Outstanding: {formatCurrency(o.outstanding_balance)}
+        </Typography>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block" }}
+          title={
+            [o.solar_panel_name, o.inverter_name].filter(Boolean).join(" · ") || undefined
+          }
+        >
+          Panel: {o.solar_panel_name || "—"} · Inverter: {o.inverter_name || "—"}
+        </Typography>
+      </Box>
+
+      <Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Delivery Date: {formatDate(o.planned_delivery_date)}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Warehouse: {o.planned_warehouse_name || "-"}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Shipped {o.total_shipped || 0} / {o.total_required || 0} (Pending {o.total_pending || 0})
+        </Typography>
+        {columnKey === "team_assignment_pending" && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+            Last Challan: {formatDate(o.last_challan_date)} • Count: {o.challan_count || 0}
+          </Typography>
+        )}
+        <PlannerRemarksSnippet text={o.planned_remarks} />
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={
+            printing ? (
+              <CircularProgress size={14} color="inherit" />
+            ) : (
+              <LocalPrintshopIcon fontSize="small" />
+            )
+          }
+          disabled={printDisabled}
+          onClick={() => onPrintPickingList(o)}
+          sx={{ mt: 0.5, py: 0.25, fontSize: "0.72rem", textTransform: "none" }}
+        >
+          Print Picking List
+        </Button>
+      </Box>
+    </Paper>
+  );
+});
+
 export default function DeliveryExecutionPage() {
   // Title lives in the global top bar (breadcrumb).
   usePageHeader({ title: "Delivery Execution & Team Planning" });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [orders, setOrders] = useState([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -164,30 +292,36 @@ export default function DeliveryExecutionPage() {
     debounceRef.current = setTimeout(() => setAppliedQ(val.trim()), 350);
   }, []);
 
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const sharedParams = appliedQ
-        ? { q: appliedQ }
-        : buildFilterParams(appliedDrawerFilters);
-      const res = await orderService.getDeliveryExecutionOrders(sharedParams);
-      const data = res?.result || res || [];
-      setOrders(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error("Failed to load delivery execution orders:", err);
-      const msg =
-        err?.response?.data?.message || err?.message || "Failed to load delivery execution orders";
-      setError(msg);
-      toastError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedDrawerFilters, appliedQ]);
+  const activeFilters = useMemo(
+    () => (appliedQ ? { q: appliedQ } : buildFilterParams(appliedDrawerFilters)),
+    [appliedDrawerFilters, appliedQ]
+  );
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const fetchPage = useCallback(
+    async (colKey, page) => {
+      const column = COLUMNS.find((c) => c.key === colKey);
+      const status = activeFilters.delivery_status;
+      if (status && status !== column.deliveryStatus) return null;
+      const { items, total, pages, meta } = await orderService.getDeliveryExecutionColumnPage({
+        ...activeFilters,
+        column: colKey,
+        page,
+        limit: KANBAN_PAGE_SIZE,
+      });
+      return { items, total, pages, extra: { kw: Number(meta?.total_capacity || 0) } };
+    },
+    [activeFilters]
+  );
+
+  const { cols, refreshColumns, handleColumnScroll, bindColumnEl } = useKanbanColumns({
+    columnKeys: COLUMN_KEYS,
+    fetchPage,
+    resetSignal: activeFilters,
+    errorMessage: "Failed to load delivery execution orders",
+  });
+  const boardEmpty = COLUMN_KEYS.every(
+    (k) => !cols[k].loading && !cols[k].failed && cols[k].total === 0
+  );
 
   useEffect(() => {
     if (!assignTeamDrawerOpen || !assignTeamOrderId) {
@@ -222,7 +356,7 @@ export default function DeliveryExecutionPage() {
   };
 
   const handleAssignTeamSuccess = () => {
-    fetchData();
+    refreshColumns();
     if (selectedOrder?.id === assignTeamOrderId) {
       setSelectedOrder(null);
       setDetailsOpen(false);
@@ -249,24 +383,7 @@ export default function DeliveryExecutionPage() {
     setAppliedQ("");
   };
 
-  const activeFilterCount = appliedQ
-    ? 1
-    : Object.keys(buildFilterParams(appliedDrawerFilters)).length;
-
-  const grouped = COLUMNS.reduce((acc, col) => {
-    acc[col.key] = [];
-    return acc;
-  }, {});
-
-  orders.forEach((o) => {
-    if (isTeamAssignmentPending(o)) {
-      grouped.team_assignment_pending.push(o);
-      return;
-    }
-    const key = o.kanban_status || "pending";
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(o);
-  });
+  const activeFilterCount = Object.keys(activeFilters).length;
 
   const handleCreateChallan = (orderId) => {
     router.push(
@@ -274,10 +391,10 @@ export default function DeliveryExecutionPage() {
     );
   };
 
-  const handleOpenDetails = (order) => {
+  const handleOpenDetails = useCallback((order) => {
     setSelectedOrder(order);
     setDetailsOpen(true);
-  };
+  }, []);
 
   const handleCloseDetails = () => {
     setDetailsOpen(false);
@@ -303,21 +420,24 @@ export default function DeliveryExecutionPage() {
     }
   };
 
-  const handlePrintPickingList = async (order) => {
-    if (!order?.id || printingPickingListOrderId != null) return;
-    setPrintingPickingListOrderId(order.id);
-    try {
-      await printPlanningBomByOrderId(order.id);
-    } finally {
-      setPrintingPickingListOrderId(null);
-    }
-  };
+  const handlePrintPickingList = useCallback(
+    async (order) => {
+      if (!order?.id || printingPickingListOrderId != null) return;
+      setPrintingPickingListOrderId(order.id);
+      try {
+        await printPlanningBomByOrderId(order.id);
+      } finally {
+        setPrintingPickingListOrderId(null);
+      }
+    },
+    [printingPickingListOrderId]
+  );
 
-  const handleMenuOpen = (event, order) => {
+  const handleMenuOpen = useCallback((event, order) => {
     event.stopPropagation();
     setMenuAnchor(event.currentTarget);
     setMenuOrder(order);
-  };
+  }, []);
 
   const handleMenuClose = () => {
     setMenuAnchor(null);
@@ -371,7 +491,7 @@ export default function DeliveryExecutionPage() {
       toastSuccess("Delivery marked as complete");
       setForceCompleteDialogOpen(false);
       setForceCompleteOrder(null);
-      await fetchData();
+      await refreshColumns();
     } catch (err) {
       const msg =
         err?.response?.data?.message || err?.message || "Failed to mark delivery as complete";
@@ -433,19 +553,9 @@ export default function DeliveryExecutionPage() {
         </div>
       </Card>
 
-      {loading && (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <CircularProgress />
-        </Box>
-      )}
-
-      {!loading && error && <Alert severity="error">{error}</Alert>}
-
-      {!loading && !error && orders.length === 0 && (
+      {boardEmpty ? (
         <Alert severity="info">No delivery execution orders assigned to your warehouses.</Alert>
-      )}
-
-      {!loading && !error && orders.length > 0 && (
+      ) : (
         <Box
           sx={{
             flex: 1,
@@ -458,13 +568,12 @@ export default function DeliveryExecutionPage() {
             alignItems: "stretch",
           }}
         >
-          {COLUMNS.map((col) => {
-            const list = sortOrdersForColumn(grouped[col.key] || [], col.key);
-            const totalCapacity = list.reduce((sum, row) => sum + (Number(row.capacity) || 0), 0);
+          {COLUMNS.map((column) => {
+            const col = cols[column.key];
 
             return (
               <Paper
-                key={col.key}
+                key={column.key}
                 sx={{
                   minWidth: 340,
                   maxWidth: 400,
@@ -480,7 +589,7 @@ export default function DeliveryExecutionPage() {
               >
                 <Box
                   sx={{
-                    bgcolor: col.headerBg,
+                    bgcolor: column.headerBg,
                     color: "#fff",
                     px: 1.25,
                     py: 0.85,
@@ -490,18 +599,18 @@ export default function DeliveryExecutionPage() {
                   }}
                 >
                   <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {col.title}
+                    {column.title}
                   </Typography>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Typography variant="caption" sx={{ opacity: 0.95 }}>
-                      {formatKw(totalCapacity)} kW
+                      {col.loading ? "…" : `${formatKw(col.extra?.kw || 0)} kW`}
                     </Typography>
                     <Chip
                       size="small"
-                      label={list.length}
+                      label={col.loading ? "…" : col.total}
                       sx={{
                         height: 20,
-                        bgcolor: col.chipBg,
+                        bgcolor: column.chipBg,
                         color: "#fff",
                         fontWeight: 700,
                         "& .MuiChip-label": { px: 1 },
@@ -511,6 +620,9 @@ export default function DeliveryExecutionPage() {
                 </Box>
 
                 <Box
+                  ref={(el) => bindColumnEl(column.key, el)}
+                  onScroll={(e) => handleColumnScroll(column.key, e)}
+                  data-testid={`delivery-column-${column.key}`}
                   sx={{
                     p: 1,
                     display: "flex",
@@ -521,139 +633,26 @@ export default function DeliveryExecutionPage() {
                     overflowY: "auto",
                   }}
                 >
-                  {list.length === 0 && (
-                    <Paper variant="outlined" sx={{ p: 1.5 }}>
-                      <Typography variant="caption" color="text.secondary">
-                        No records in {col.title.toLowerCase()}.
-                      </Typography>
-                    </Paper>
-                  )}
-
-                  {list.map((o) => (
-                    <Paper
+                  {col.items.map((o) => (
+                    <DeliveryOrderCard
                       key={o.id}
-                      variant="outlined"
-                      sx={{
-                        p: 1,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 0.6,
-                        borderLeft: "4px solid",
-                        borderLeftColor:
-                          col.key === "pending"
-                            ? "#0ea5e9"
-                            : col.key === "partial"
-                              ? "#f59e0b"
-                              : "#7c3aed",
-                      }}
-                    >
-                      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-                        <OrderNumberLink value={o.order_number || "-"} onClick={() => handleOpenDetails(o)} />
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                          <Chip
-                            size="small"
-                            label={o.planned_priority || "No Priority"}
-                            color={priorityColor(o.planned_priority)}
-                            sx={{ height: 20, fontSize: "0.68rem" }}
-                          />
-                          <Chip
-                            size="small"
-                            label={
-                              o.delivery_status === "complete"
-                                ? "Complete"
-                                : o.delivery_status === "partial"
-                                  ? "Partial"
-                                  : "Pending"
-                            }
-                            color={deliveryStatusColor(o.delivery_status)}
-                            sx={{ height: 20, fontSize: "0.68rem" }}
-                          />
-                          <Tooltip title="More actions">
-                            <IconButton
-                              size="small"
-                              sx={{ flex: "0 0 auto", p: 0.25 }}
-                              onClick={(e) => handleMenuOpen(e, o)}
-                            >
-                              <MoreVertIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </Box>
-                      </Box>
-
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }} title={o.customer_name || "-"}>
-                          {o.customer_name || "-"}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Contact: {getPrimaryPhone(o)}
-                          {o.company_name ? ` • ${o.company_name}` : ""}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} title={compactAddress(o)}>
-                          Address: {compactAddress(o)}
-                        </Typography>
-                      </Box>
-
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                          Order Date: {formatDate(o.order_date)}
-                          {o.consumer_no ? ` • Consumer: ${o.consumer_no}` : ""}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Project: {formatCurrency(o.project_cost)} • Paid: {formatCurrency(o.total_paid)}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{ display: "block", color: o.outstanding_balance > 0 ? "error.main" : "success.main", fontWeight: 600 }}
-                        >
-                          Outstanding: {formatCurrency(o.outstanding_balance)}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ display: "block" }}
-                          title={
-                            [o.solar_panel_name, o.inverter_name].filter(Boolean).join(" · ") || undefined
-                          }
-                        >
-                          Panel: {o.solar_panel_name || "—"} · Inverter: {o.inverter_name || "—"}
-                        </Typography>
-                      </Box>
-
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                          Delivery Date: {formatDate(o.planned_delivery_date)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                          Warehouse: {o.planned_warehouse_name || "-"}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                          Shipped {o.total_shipped || 0} / {o.total_required || 0} (Pending {o.total_pending || 0})
-                        </Typography>
-                        {col.key === "team_assignment_pending" && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                            Last Challan: {formatDate(o.last_challan_date)} • Count: {o.challan_count || 0}
-                          </Typography>
-                        )}
-                        <PlannerRemarksSnippet text={o.planned_remarks} />
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={
-                            printingPickingListOrderId === o.id ? (
-                              <CircularProgress size={14} color="inherit" />
-                            ) : (
-                              <LocalPrintshopIcon fontSize="small" />
-                            )
-                          }
-                          disabled={printingPickingListOrderId != null}
-                          onClick={() => handlePrintPickingList(o)}
-                          sx={{ mt: 0.5, py: 0.25, fontSize: "0.72rem", textTransform: "none" }}
-                        >
-                          Print Picking List
-                        </Button>
-                      </Box>
-                    </Paper>
+                      order={o}
+                      columnKey={column.key}
+                      borderColor={column.cardBorder}
+                      printing={printingPickingListOrderId === o.id}
+                      printDisabled={printingPickingListOrderId != null}
+                      onOpenDetails={handleOpenDetails}
+                      onOpenMenu={handleMenuOpen}
+                      onPrintPickingList={handlePrintPickingList}
+                    />
                   ))}
+                  <KanbanColumnFooter
+                    col={col}
+                    colKey={column.key}
+                    title={column.title}
+                    emptyLabel={`No records in ${column.title.toLowerCase()}.`}
+                    failedLabel="Could not load orders."
+                  />
                 </Box>
               </Paper>
             );

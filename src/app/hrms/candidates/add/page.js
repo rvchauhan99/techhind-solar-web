@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
@@ -12,43 +12,14 @@ import FormField from "@/components/common/FormField";
 import Input from "@/components/common/Input";
 import Textarea from "@/components/common/Textarea";
 import AutocompleteField from "@/components/common/AutocompleteField";
+import MultiFileField from "@/components/common/MultiFileField";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { unwrap } from "@/lib/apiUnwrap";
-import { toastSuccess, toastErrorFromApi, toastInfo } from "@/utils/toast";
+import { toastSuccess, toastErrorFromApi, toastInfo, toastWarning } from "@/utils/toast";
+import { readResumeDetails } from "@/utils/resumeAutofill";
 import * as hrmsService from "@/services/hrmsService";
 
-function extractFromResumeText(text) {
-  const out = {};
-  if (!text) return out;
-  const email = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  if (email) out.email = email[0];
-  const mobile = text.match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
-  if (mobile) out.mobile = mobile[0].replace(/\D/g, "").slice(-10);
-  const nameLine = text
-    .split(/\n/)
-    .map((l) => l.trim())
-    .find((l) => l && l.length < 60 && /^[A-Za-z][A-Za-z .'-]+$/.test(l));
-  if (nameLine) {
-    const parts = nameLine.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      out.first_name = parts[0];
-      out.last_name = parts.slice(1).join(" ");
-    }
-  }
-  return out;
-}
-
-async function readResumeAutofill(file) {
-  const name = String(file.name || "").toLowerCase();
-  if (name.endsWith(".txt") || file.type.startsWith("text/")) {
-    const text = await file.text();
-    return extractFromResumeText(text);
-  }
-  // Best-effort: read binary as latin1 and regex email/phone (works for many PDFs)
-  const buf = await file.arrayBuffer();
-  const text = new TextDecoder("latin1").decode(buf);
-  return extractFromResumeText(text);
-}
+const RESUME_FIELDS = { first_name: "first name", last_name: "last name", email: "email", mobile: "mobile" };
 
 export default function HrmsCandidateAddPage() {
   const router = useRouter();
@@ -66,35 +37,51 @@ export default function HrmsCandidateAddPage() {
   });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  const pickedResume = useRef(null);
+  const autofilled = useRef({}); // what the last resume filled in, so another resume can replace it
 
   const setField = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
     if (errors[key]) setErrors((p) => ({ ...p, [key]: undefined }));
   };
 
-  const onResumePick = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  const onResumePick = async ([file]) => {
+    setResumeFile(file || null);
+    pickedResume.current = file || null;
+    setReading(!!file);
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toastInfo("Resume must be 2MB or smaller");
-      return;
-    }
-    setResumeFile(file);
+    setErrors((p) => ({ ...p, resume: undefined }));
+
+    let found = {};
     try {
-      const filled = await readResumeAutofill(file);
-      setForm((f) => ({
-        ...f,
-        first_name: filled.first_name || f.first_name,
-        last_name: filled.last_name || f.last_name,
-        email: filled.email || f.email,
-        mobile: filled.mobile || f.mobile,
-      }));
-      if (filled.email || filled.mobile || filled.first_name) {
-        toastInfo("Resume fields auto-filled where detected");
-      }
+      found = await readResumeDetails(file);
     } catch (_) {
-      /* ignore OCR failures */
+      /* damaged or password protected: the user fills the fields */
+    }
+    if (pickedResume.current !== file) return; // another file was picked meanwhile
+    setReading(false);
+
+    // Never touch what the user typed; replace only what an earlier resume filled in
+    const before = autofilled.current;
+    autofilled.current = found;
+    const keys = Object.keys(RESUME_FIELDS);
+    setForm((f) => {
+      const next = { ...f };
+      keys.forEach((k) => {
+        if (!f[k].trim() || f[k] === before[k]) next[k] = found[k] || "";
+      });
+      return next;
+    });
+    setErrors((p) => ({ ...p, ...Object.fromEntries(keys.filter((k) => found[k]).map((k) => [k, undefined])) }));
+
+    const missing = keys.filter((k) => !found[k]).map((k) => RESUME_FIELDS[k]);
+    if (missing.length === keys.length) {
+      toastWarning("No details could be read from this resume. Please fill them in.");
+    } else if (missing.length) {
+      toastInfo(`Details filled from the resume. Not found: ${missing.join(", ")}.`);
+    } else {
+      toastSuccess("Name, email and mobile filled from the resume. Please check them.");
     }
   };
 
@@ -229,23 +216,19 @@ export default function HrmsCandidateAddPage() {
                   />
                 </FormField>
                 <FormField className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-foreground">
-                    Upload Resume <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx,application/pdf"
-                    className="block w-full text-sm"
+                  <MultiFileField
+                    label="Upload Resume"
+                    single
+                    required
+                    accept=".pdf,.doc,.docx"
+                    maxMb={2}
+                    files={resumeFile ? [resumeFile] : []}
                     onChange={onResumePick}
+                    disabled={saving}
+                    error={errors.resume}
+                    helperText={reading ? "Reading the resume…" : "PDF, DOC or DOCX, up to 2 MB. Name, email and mobile are filled from it."}
+                    labelClassName="mb-1.5 text-sm font-medium"
                   />
-                  {resumeFile ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{resumeFile.name}</p>
-                  ) : null}
-                  {errors.resume ? (
-                    <p className="mt-1 text-xs text-destructive">{errors.resume}</p>
-                  ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">PDF/DOC/DOCX, max 2MB</p>
-                  )}
                 </FormField>
                 <FormField className="sm:col-span-2">
                   <Textarea

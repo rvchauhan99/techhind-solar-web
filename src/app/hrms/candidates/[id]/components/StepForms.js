@@ -17,6 +17,7 @@ import { getReferenceOptionsSearch } from "@/services/mastersService";
 import * as hrmsService from "@/services/hrmsService";
 import StepPanel from "../../components/StepPanel";
 import { FIELD_EXPERIENCE, JOIN_TIMELINES, formatDate, formatMoney } from "../../candidateView";
+import OfferLetterLinks, { DownloadLetterButton } from "./OfferLetterLinks";
 
 const LINK = buttonVariants({ variant: "outline", size: "sm" });
 const YES_NO = [["yes", "Yes"], ["no", "No"]];
@@ -336,11 +337,19 @@ export function SendOfferStep({ candidate, revise = false, onHold, canEdit, onDo
       onHold={onHold}
       canEdit={canEdit}
       extra={
-        onCancel ? (
-          <Button type="button" variant="outline" size="lg" onClick={onCancel}>Back</Button>
-        ) : editing ? null : (
-          <Button type="button" variant="outline" size="lg" onClick={() => setEditing(true)}>Change salary or date</Button>
-        )
+        <>
+          <DownloadLetterButton
+            candidate={candidate}
+            size="lg"
+            disabled={Boolean(missing || busy)}
+            getPdf={() => hrmsService.previewCandidateOfferLetter(candidate.id, { letter_type: "offer_letter", ...f.body() })}
+          />
+          {onCancel ? (
+            <Button type="button" variant="outline" size="lg" onClick={onCancel}>Back</Button>
+          ) : editing ? null : (
+            <Button type="button" variant="outline" size="lg" onClick={() => setEditing(true)}>Change salary or date</Button>
+          )}
+        </>
       }
     >
       {editing ? (
@@ -356,6 +365,11 @@ export function SendOfferStep({ candidate, revise = false, onHold, canEdit, onDo
       {candidate.email ? (
         <Checkbox name="email_offer" label={`Email the letter to ${candidate.email}`} checked={email} onCheckedChange={setEmail} />
       ) : null}
+      <p className="text-xs text-muted-foreground">
+        {email
+          ? "Download only saves the letter on this computer. It is emailed when you press the main button."
+          : "No email will be sent. Download the letter, give it to the candidate, then press the main button to go to the next step."}
+      </p>
       <FormSection variant="card" title="Letter already made outside the system?" collapsible defaultOpen={false}>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
@@ -430,9 +444,9 @@ export function OfferAnswerStep({ candidate, onHold, canEdit, onDone, onDeclined
       }
     >
       <OfferSummary candidate={candidate} />
-      {candidate.offer_letter_url ? (
-        <a className={LINK} href={candidate.offer_letter_url} target="_blank" rel="noopener noreferrer">Open offer letter</a>
-      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <OfferLetterLinks candidate={candidate} />
+      </div>
     </StepPanel>
   );
 }

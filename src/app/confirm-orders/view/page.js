@@ -212,6 +212,30 @@ const PipelineStages = ({ currentStageKey, stages = STAGES, stagesStatus = {}, o
     );
 };
 
+/** One line: order number, customer, mobile. The mobile wraps out of the fixed height when it does not fit. */
+const OrderIdentity = ({ order }) => (
+    <Box sx={{ flex: "1 1 240px", minWidth: 0, height: 24, lineHeight: "24px", overflow: "hidden", display: "flex", flexWrap: "wrap", columnGap: 2 }}>
+        <Typography
+            noWrap
+            title={order?.customer_name || undefined}
+            sx={{ maxWidth: "100%", fontSize: "0.95rem", fontWeight: 600, lineHeight: "24px" }}
+        >
+            <Box component="span" sx={{ color: "primary.main", mr: 1.5 }}>{order?.order_number || "-"}</Box>
+            {order?.customer_name || "-"}
+        </Typography>
+        {order?.mobile_number ? (
+            <Typography
+                component="a"
+                href={`tel:${order.mobile_number}`}
+                noWrap
+                sx={{ fontSize: "0.9rem", lineHeight: "24px", color: "text.secondary", "&:hover": { textDecoration: "underline" } }}
+            >
+                {order.mobile_number}
+            </Typography>
+        ) : null}
+    </Box>
+);
+
 // --- Main Page ---
 
 export default function ConfirmedOrderViewPage() {
@@ -693,7 +717,8 @@ function ConfirmedOrderViewPageContent() {
 
     return (
         <Box>
-            <Box px={1} py={0.5} display="flex" justifyContent="flex-end" alignItems="center">
+            <Box px={1} py={0.5} display="flex" flexWrap="wrap" justifyContent="flex-end" alignItems="center" columnGap={2} rowGap={0.5}>
+                <OrderIdentity order={orderData} />
                 <Stack direction="row" spacing={1}>
                     <Button
                         variant="outlined"
