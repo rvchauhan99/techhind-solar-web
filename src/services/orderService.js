@@ -1,4 +1,5 @@
 import apiClient from "./apiClient";
+import { normalizePagedResponse } from "@/utils/pagedResponse";
 
 export const getOrders = (params = {}) =>
     apiClient.get("/order", { params }).then((r) => r.data);
@@ -50,6 +51,10 @@ export const getPendingDeliveryOrders = () =>
 
 export const getDeliveryExecutionOrders = (params = {}) =>
     apiClient.get("/order/delivery-execution", { params }).then((r) => r.data);
+
+/** One page of a Delivery Execution board column. `params`: `{ column, page, limit, ...filters }`. */
+export const getDeliveryExecutionColumnPage = async (params = {}) =>
+    normalizePagedResponse(await getDeliveryExecutionOrders(params), params.limit);
 
 export const getFabricationInstallationOrders = (params = {}) =>
     apiClient.get("/order/fabrication-installation", { params }).then((r) => (r.data && "result" in r.data ? r.data.result : r.data));
@@ -149,6 +154,7 @@ export default {
     getInverters,
     getPendingDeliveryOrders,
     getDeliveryExecutionOrders,
+    getDeliveryExecutionColumnPage,
     getFabricationInstallationOrders,
     getFabricationByOrderId,
     saveFabrication,

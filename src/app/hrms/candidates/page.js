@@ -40,6 +40,15 @@ const DASHBOARD_GROUPS = {
 
 const BAR = { done: "bg-[#00823b]", current: "bg-[#1b365d]", rejected: "bg-red-600", locked: "bg-slate-200" };
 
+function Round2Skipped({ row, className }) {
+  if (!row.round2_skipped_at) return null;
+  return (
+    <Badge variant="secondary" className={className} title={row.round2_skip_reason || undefined}>
+      Round 2 skipped
+    </Badge>
+  );
+}
+
 function StepProgress({ row }) {
   const p = row.pipeline;
   return (
@@ -53,6 +62,7 @@ function StepProgress({ row }) {
           <span key={s.key} className={cn("h-1.5 flex-1 rounded-full", BAR[s.state])} />
         ))}
       </div>
+      <Round2Skipped row={row} className="mt-1" />
     </div>
   );
 }
@@ -384,6 +394,7 @@ function HrmsCandidatesPageContent() {
                             >
                               <span className="block text-sm font-medium text-foreground">{fullName(row)}</span>
                               <span className="block truncate text-xs text-muted-foreground">{row.position_title || "No position"}</span>
+                              <Round2Skipped row={row} className="mt-1" />
                               <span className="mt-1 flex items-center justify-between gap-2 text-xs">
                                 <span className="font-medium text-[#00823b]">{row.pipeline.next_action.label}</span>
                                 <Waiting row={row} />

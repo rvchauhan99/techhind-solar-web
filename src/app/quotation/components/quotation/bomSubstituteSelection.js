@@ -6,7 +6,7 @@
  */
 import { computeProjectCapacityFromPanel, rateFromTotalAndCapacity } from "./quotationCalculations";
 
-const TYPE_TO_SECTION = {
+export const TYPE_TO_SECTION = {
     structure: "structure",
     panel: "panel",
     inverter: "inverter",
@@ -43,7 +43,7 @@ const TYPE_TO_FIELDS = {
     la: { prefix: "la", makes: true, fallback: "la" },
 };
 
-const normType = (v) => (v || "").toString().toLowerCase().trim().replace(/\s+/g, " ");
+export const normType = (v) => (v || "").toString().toLowerCase().trim().replace(/\s+/g, " ");
 const toEffect = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const isBlank = (v) => v === "" || v === null || v === undefined;
 

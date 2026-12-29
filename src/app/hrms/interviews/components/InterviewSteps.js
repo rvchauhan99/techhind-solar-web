@@ -29,8 +29,8 @@ const SCORES = [
   ["1", "1 - Poor"],
 ];
 
-/** Schedule a round, or change the time of `schedule` when it is given. */
-export function ScheduleRound({ candidateId, round, schedule = null, defaultLink = "", onHold, canEdit, onDone, onCancel }) {
+/** Schedule a round, or change the time of `schedule` when it is given. `canSkip`: round 2 may be skipped. */
+export function ScheduleRound({ candidateId, round, schedule = null, defaultLink = "", onHold, canEdit, canSkip, onDone, onCancel }) {
   const [form, setForm] = useState({
     scheduled_at: schedule?.scheduled_at || "",
     mode: schedule?.mode || "in_person",
@@ -41,6 +41,7 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
   const [panel, setPanel] = useState([]);
   const [oldPanel, setOldPanel] = useState(schedule?.panel || "");
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   // Show the saved interviewers by name; very old interviews only have the typed text.
@@ -89,61 +90,95 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
     }
   };
 
+  const skip = async (reason) => {
+    setBusy(true);
+    try {
+      await hrmsService.skipInterviewRound2(candidateId, reason);
+      toastSuccess("Round 2 skipped");
+      setAsk(null);
+      await onDone();
+    } catch (err) {
+      toastErrorFromApi(err, "Could not skip round 2");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <StepPanel
-      title={schedule ? `Change interview round ${round}` : `Schedule interview round ${round}`}
-      help="Choose the time and the interviewer. The candidate stays here until the result is saved."
-      button={schedule ? "Save changes" : `Schedule round ${round}`}
-      onNext={save}
-      busy={busy}
-      missing={missing}
-      onHold={onHold}
-      canEdit={canEdit}
-      extra={
-        onCancel ? (
-          <Button type="button" variant="outline" size="lg" onClick={onCancel}>
-            Back
-          </Button>
-        ) : null
-      }
-    >
-      <FormGrid cols={2}>
-        <FormField>
-          <DateTimeField label="Date and time" name="scheduled_at" value={form.scheduled_at} onChange={set("scheduled_at")} required />
-        </FormField>
-        <FormField>
-          <AutocompleteField
-            label="Interviewer"
-            name="panel"
-            multiple
-            required
-            placeholder={oldPanel || "Type a name…"}
-            asyncLoadOptions={(q) => hrmsService.searchHrmsEmployees(q)}
-            getOptionLabel={(o) => o?.label ?? o?.name ?? ""}
-            value={panel}
-            onChange={(_e, list) => setPanel(Array.isArray(list) ? list : [])}
-          />
-        </FormField>
-        <FormField>
-          <Select label="Mode" name="mode" clearable={false} value={form.mode} onChange={set("mode")}>
-            {MODES.map(([value, label]) => (
-              <MenuItem key={value} value={value}>{label}</MenuItem>
-            ))}
-          </Select>
-        </FormField>
-        <FormField>
-          <Input label="Duration (minutes)" name="duration_minutes" type="number" value={form.duration_minutes} onChange={set("duration_minutes")} />
-        </FormField>
-        {form.mode === "video" ? (
-          <FormField className="md:col-span-2">
-            <Input label="Meeting link" name="meet_link" value={form.meet_link} onChange={set("meet_link")} placeholder="https://…" />
+    <>
+      <StepPanel
+        title={schedule ? `Change interview round ${round}` : `Schedule interview round ${round}`}
+        help="Choose the time and the interviewer. The candidate stays here until the result is saved."
+        button={schedule ? "Save changes" : `Schedule round ${round}`}
+        onNext={save}
+        busy={busy}
+        missing={missing}
+        onHold={onHold}
+        canEdit={canEdit}
+        extra={
+          onCancel ? (
+            <Button type="button" variant="outline" size="lg" onClick={onCancel}>
+              Back
+            </Button>
+          ) : canSkip && Number(round) === 2 && !schedule ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={busy}
+              onClick={() =>
+                setAsk({
+                  title: "Skip interview round 2?",
+                  text: "The candidate goes straight to Final decision. The record shows that round 2 was skipped. This cannot be undone.",
+                  button: "Skip round 2",
+                  run: skip,
+                })
+              }
+            >
+              Skip round 2
+            </Button>
+          ) : null
+        }
+      >
+        <FormGrid cols={2}>
+          <FormField>
+            <DateTimeField label="Date and time" name="scheduled_at" value={form.scheduled_at} onChange={set("scheduled_at")} required />
           </FormField>
-        ) : null}
-        <FormField className="md:col-span-2">
-          <Textarea label="Notes for the interviewer" name="notes" value={form.notes} onChange={set("notes")} rows={2} />
-        </FormField>
-      </FormGrid>
-    </StepPanel>
+          <FormField>
+            <AutocompleteField
+              label="Interviewer"
+              name="panel"
+              multiple
+              required
+              placeholder={oldPanel || "Type a name…"}
+              asyncLoadOptions={(q) => hrmsService.searchHrmsEmployees(q)}
+              getOptionLabel={(o) => o?.label ?? o?.name ?? ""}
+              value={panel}
+              onChange={(_e, list) => setPanel(Array.isArray(list) ? list : [])}
+            />
+          </FormField>
+          <FormField>
+            <Select label="Mode" name="mode" clearable={false} value={form.mode} onChange={set("mode")}>
+              {MODES.map(([value, label]) => (
+                <MenuItem key={value} value={value}>{label}</MenuItem>
+              ))}
+            </Select>
+          </FormField>
+          <FormField>
+            <Input label="Duration (minutes)" name="duration_minutes" type="number" value={form.duration_minutes} onChange={set("duration_minutes")} />
+          </FormField>
+          {form.mode === "video" ? (
+            <FormField className="md:col-span-2">
+              <Input label="Meeting link" name="meet_link" value={form.meet_link} onChange={set("meet_link")} placeholder="https://…" />
+            </FormField>
+          ) : null}
+          <FormField className="md:col-span-2">
+            <Textarea label="Notes for the interviewer" name="notes" value={form.notes} onChange={set("notes")} rows={2} />
+          </FormField>
+        </FormGrid>
+      </StepPanel>
+      <ReasonDialog ask={ask} busy={busy} onClose={() => setAsk(null)} />
+    </>
   );
 }
 
