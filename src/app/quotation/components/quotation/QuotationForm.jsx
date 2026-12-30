@@ -269,7 +269,7 @@ export default function QuotationForm({
             return;
         }
         let cancelled = false;
-        quotationService.getAllProjectPrices(formData.project_scheme_id, formData.state_id, formData.order_type_id).then((r) => {
+        quotationService.getAllProjectPrices(formData.project_scheme_id, formData.state_id, formData.order_type_id, formData.inquiry_id).then((r) => {
             if (cancelled) return;
             const projectPrices = r?.result ?? [];
             setOptions((prev) => ({ ...prev, projectPrices }));
@@ -279,7 +279,7 @@ export default function QuotationForm({
         return () => { cancelled = true; };
         // Omit project_price_id — selecting a project must not refetch/clear the list.
         // eslint-disable-next-line react-hooks/exhaustive-deps -- project_price_id intentionally excluded
-    }, [formData.project_scheme_id, formData.state_id, formData.order_type_id]);
+    }, [formData.project_scheme_id, formData.state_id, formData.order_type_id, formData.inquiry_id]);
 
     const handlePricePerKwChange = useCallback((e) => {
         const value = e.target.value === undefined ? "" : e.target.value;

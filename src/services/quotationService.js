@@ -30,8 +30,11 @@ export const managerApproveQuotation = (id, payload = {}) =>
 export const managerRejectQuotation = (id, payload = {}) =>
     apiClient.put(`/quotation/${id}/manager-reject`, payload).then((r) => r.data);
 
-export const getAllProjectPrices = (schemeId, stateId, orderTypeId) =>
-    apiClient.post("/quotation/project-price", { schemeId, stateId, orderTypeId }).then((r) => r.data);
+/** @param {number|string} [inquiryId] a company can limit project options to inquiries with a channel partner */
+export const getAllProjectPrices = (schemeId, stateId, orderTypeId, inquiryId) =>
+    apiClient
+        .post("/quotation/project-price", { schemeId, stateId, orderTypeId, inquiryId: inquiryId || null })
+        .then((r) => r.data);
 
 export const getProjectPriceBomDetails = (payload) =>
     apiClient.post(`/quotation/project-price-bom-details`, payload).then((r) => r.data);
