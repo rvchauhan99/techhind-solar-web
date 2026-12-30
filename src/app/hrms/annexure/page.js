@@ -22,8 +22,8 @@ import AnnexureFilterPanel from "./components/AnnexureFilterPanel";
 const MODULE_KEY = "hrms_annexure";
 
 const IMPORT_GUIDELINES = [
-  "Download the sample CSV. It lists every active employee with their current monthly gross.",
-  "Type the new gross_per_month. Amounts left blank are calculated by Salary Rules; amounts you type are kept.",
+  "Download the sample CSV. It lists every active employee with their current monthly CTC (or gross, if your Salary Rules use the gross).",
+  "Type the new ctc_per_month or gross_per_month, not both. Amounts left blank are calculated by Salary Rules; amounts you type are kept.",
   "pf_applies: Yes or No. Leave it blank to keep the employee's present setting.",
   "Keep emp_code and the header row as they are; employee_name is only for reference.",
   "Take-home, CTC and yearly amounts are always calculated.",

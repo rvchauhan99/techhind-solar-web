@@ -34,6 +34,7 @@ import {
 } from "@/services/mastersService";
 import { unwrap } from "@/lib/apiUnwrap";
 import { formatToUpperCase } from "@/utils/validators";
+import { num } from "@/app/hrms/components/salary/salaryFields";
 import EmployeeSalarySection from "./EmployeeSalarySection";
 import { applyChange, internshipEnd, isAuto, IFSC_PATTERN, WARNINGS } from "./employeeFormAuto";
 
@@ -54,7 +55,7 @@ const EMPTY = {
   emp_code: "", status: "pending", employee_type: "1", name: "", email: "", mobile_number: "",
   password: "", role_id: "", branch_ids: [], department_id: "", designation_id: "", manager_employee_id: "",
   joining_date: "", designation_date: "", probation_months: "", probation_end_date: "", resignation_date: "",
-  current_gross_salary: "", salary_effective_month: "", gender: "", personal_email: "", personal_mobile: "",
+  ctc_per_month: "", current_gross_salary: "", salary_effective_month: "", gender: "", personal_email: "", personal_mobile: "",
   brith_date: "", blood_group: "", address: "", state_id: "", city_id: "", profile_image: "", notes: "", college_name: "", college_course: "",
   intern_duration: "", stipend: "", uan_no: "", pf_no: "", employee_esic: "", sc_applicable: false,
   aadhar_no: "", name_as_per_aadhar: "", pan_no: "", bank_name: "", ac_holder_name: "", ac_number: "",
@@ -221,7 +222,10 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
       probation_months: toNum(form.probation_months),
       probation_end_date: form.probation_end_date || null,
       resignation_date: form.resignation_date || null,
-      current_gross_salary: toNum(form.current_gross_salary),
+      // Either the CTC or the gross is typed; the server works out the gross from the CTC.
+      ...(num(form.ctc_per_month) > 0 && !isIntern
+        ? { ctc_per_month: num(form.ctc_per_month) }
+        : { current_gross_salary: toNum(form.current_gross_salary) }),
       salary_effective_month: form.salary_effective_month || null,
       gender: form.gender || null,
       personal_email: form.personal_email || null,
@@ -336,7 +340,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
             </FormField>
             {mode === "add" && form.status === "active" && (
               <FormField>
-                <Input label="Password (optional)" name="password" type="password" value={form.password} onChange={(e) => setField("password", e.target.value)} helperText="Defaults to Admin@123 if blank" />
+                <Input label="Password (optional)" name="password" type="password" value={form.password} onChange={(e) => setField("password", e.target.value)} helperText="Defaults to Admin@123 if blank. The employee sets a new password at first login." />
               </FormField>
             )}
             <FormField>
@@ -493,6 +497,7 @@ export default function EmployeeForm({ mode = "add", employeeId = null, initial 
           initial={initial}
           employeeId={employeeId}
           locked={salaryLocked}
+          byCtc={defaults.salary_basis !== "gross"}
           onChange={change}
           onEsi={setEsiApplies}
         />

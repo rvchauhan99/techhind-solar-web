@@ -201,10 +201,11 @@ export function useQuotationState({ user, defaultValues = {} }) {
         setFormData((prev) => ({ ...prev, ...patch }));
     }, []);
 
-    const validate = useCallback(() => {
+    const validate = useCallback(({ optionRequired = false } = {}) => {
         const validationErrors = validateQuotation(formData, {
             isNew: !defaultValues?.id,
             initialValues: defaultValues,
+            optionRequired,
         });
         setErrors(validationErrors);
         return validationErrors;
