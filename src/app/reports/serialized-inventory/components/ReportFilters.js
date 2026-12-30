@@ -17,7 +17,7 @@ const SERIAL_STATUSES = [
   { value: "BLOCKED", label: "Blocked" },
 ];
 
-export default function ReportFilters({ filters, onFiltersChange, onApply, onReset }) {
+export default function ReportFilters({ filters, onFiltersChange }) {
   const soLabels = useB2bSalesOrderLabels();
   const issuedAgainstOptions = useMemo(
     () => [
