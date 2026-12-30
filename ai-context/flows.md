@@ -12,6 +12,8 @@
 3. User opens quotation module and creates quotation from inquiry context.
 4. BOM lines with substitutes show "Select Item" (`src/app/quotation/components/quotation/SubstituteSelector.jsx`, `bomSubstituteSelection.js`). The screen previews the price; the API recalculates it from the BOM.
    The Bill of Material form groups its rows with the quotation form's sections and sequence (`sortTechnicalSections` in `quotationConfig.js`, `bill-of-material/components/bomCategories.js`). Display only: never re-order `bom_detail`, saved quotations point to a line by its position.
+   Item Kits (`src/app/item-kit`) reuse `BillOfMaterialForm` with `isItemKit`; in a BOM they are added through `ItemKitPicker.jsx` / `itemKitLinks.js`. Kit parts show only when the company has a kit (`hasItemKits`). `BomImpactList.jsx` is the tick list for both the kit update and Replace Item.
+   Project options (with/without structure, excluded commissions, combinations) are priced in `project-price/components/ProjectPriceOptions.jsx` and chosen in the quotation form. Changing the option reloads items and price from the API. Orders show `project_option_name`; the option master form is part of `masters/components/MasterForm.js`.
 5. Quotation moves through edit/review/approval states.
 6. Quotation PDF calls use a 120 s timeout (`quotationService.js`); the shared client default is 30 s.
 

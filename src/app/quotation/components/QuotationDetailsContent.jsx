@@ -276,6 +276,7 @@ export default function QuotationDetailsContent({ quotation, loading }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0">
         <DetailRow label="Order Type" value={r.orderType?.name} />
         <DetailRow label="Project Scheme" value={r.projectScheme?.name} />
+        {r.project_option_snapshot && <DetailRow label="Project Option" value={r.project_option_snapshot.name} />}
         <DetailRow label="Project Capacity" value={r.project_capacity != null ? `${r.project_capacity} kW` : null} />
       </div>
 

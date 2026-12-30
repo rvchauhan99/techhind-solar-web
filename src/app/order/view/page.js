@@ -1521,6 +1521,9 @@ function OrderViewPageContent() {
                                             </Box>
                                         </Box>
                                         <InfoRow label="Scheme" value={orderData?.project_scheme_name || "N/A"} />
+                                        {orderData?.project_option_name && (
+                                            <InfoRow label="Project Option" value={orderData.project_option_name} />
+                                        )}
                                         <InfoRow label="Application" value={orderData?.application_no || "N/A"} />
                                         <InfoRow label="Registration Date" value={orderData?.date_of_registration_gov ? moment(orderData.date_of_registration_gov).format("DD-MM-YYYY") : "N/A"} />
                                         <InfoRow label="Discom" value={orderData?.discom_name || "N/A"} />

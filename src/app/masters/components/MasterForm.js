@@ -19,6 +19,7 @@ import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { buildTermsTypeOptions, isMultiRowTermsType } from "@/constants/termsAndConditions";
 import { getEntryStageConfig } from "@/utils/commissionEntryStage";
 import CountrySelect, { DEFAULT_COUNTRY } from "@/components/common/CountrySelect";
+import { PROJECT_OPTION_ITEM_RULES } from "@/constants/projectOptions";
 
 const REASON_TYPE_OPTIONS = [
   { value: "payment_rejection", label: "Payment Rejection" },
@@ -51,6 +52,42 @@ const MASTER_FIELD_LABEL_OVERRIDES = {
   allow_in_extra_materials: "Allow in extra materials",
   sort_order: "Sort order",
 };
+
+const optionName = (o) => o?.label ?? o?.name ?? "";
+
+/** Several values of another master. The record holds ids only, so the names are looked up. */
+function MultiReferenceField({ model, ids, onChange, ...props }) {
+  const [names, setNames] = useState({});
+  const remember = (list) =>
+    setNames((prev) => ({ ...prev, ...Object.fromEntries((list || []).map((o) => [o.id ?? o.value, optionName(o)])) }));
+  const missing = ids.filter((id) => !(id in names)).join(",");
+
+  useEffect(() => {
+    if (!missing) return undefined;
+    let cancelled = false;
+    Promise.all(missing.split(",").map((id) => getReferenceOptionById(model, id).catch(() => null))).then((found) => {
+      if (cancelled) return;
+      remember(missing.split(",").map((id, i) => found[i] || { id, label: `#${id}` }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [model, missing]);
+
+  return (
+    <AutocompleteField
+      {...props}
+      multiple
+      asyncLoadOptions={(q) => getReferenceOptionsSearch(model, { q, limit: 20 })}
+      getOptionLabel={(o) => optionName(o) || names[o?.id] || ""}
+      value={ids.map((id) => ({ id, label: names[id] }))}
+      onChange={(e, list) => {
+        remember((list || []).filter(optionName));
+        onChange((list || []).map((o) => o.id ?? o.value));
+      }}
+    />
+  );
+}
 
 const USER_ID_ALLOWLIST_CONFIGS = {
   "po_inward.import.allowed_approver_user_ids": {
@@ -630,18 +667,17 @@ export default function MasterForm({
     // Multiselect (custom) – async search
     if (field.isMultiSelect && field.reference) {
       const model = field.reference.model;
+      // "All items" needs no item types.
+      if (modelName === "project_option.model" && formData.item_rule === "all") return null;
       const arr = Array.isArray(fieldValue) ? fieldValue : [];
-      const valueObjs = arr.map((v) => (typeof v === 'object' && v !== null && (v.id != null || v.value != null) ? v : { id: v, value: v }));
       return (
-        <AutocompleteField
+        <MultiReferenceField
           key={fieldName}
           name={fieldName}
           label={displayLabel}
-          multiple
-          asyncLoadOptions={(q) => getReferenceOptionsSearch(model, { q, limit: 20 })}
-          getOptionLabel={getOptionLabel}
-          value={valueObjs}
-          onChange={(e, newValue) => handleChange({ target: { name: fieldName, value: (newValue || []).map((o) => o?.id ?? o?.value) } })}
+          model={model}
+          ids={arr.map((v) => v?.id ?? v?.value ?? v)}
+          onChange={(ids) => handleChange({ target: { name: fieldName, value: ids } })}
           disabled={fieldDisabled}
           required={isRequired && !viewMode && !isUniqueKeyLocked}
           error={hasError}
@@ -862,6 +898,25 @@ export default function MasterForm({
               error={hasError}
               helperText={autocompleteHelper}
               placeholder="Status"
+            />
+          );
+        }
+
+        if (fieldName === "item_rule") {
+          return (
+            <AutocompleteField
+              key={fieldName}
+              name={fieldName}
+              label={displayLabel}
+              options={PROJECT_OPTION_ITEM_RULES}
+              getOptionLabel={(o) => o?.label ?? ""}
+              value={PROJECT_OPTION_ITEM_RULES.find((o) => o.value === fieldValue) || null}
+              onChange={(e, newValue) => handleChange({ target: { name: fieldName, value: newValue?.value ?? "" } })}
+              disabled={fieldDisabled}
+              required={!viewMode}
+              error={hasError}
+              helperText={autocompleteHelper}
+              placeholder="Select..."
             />
           );
         }

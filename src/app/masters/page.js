@@ -1,5 +1,6 @@
 "use client";
 
+import { itemRuleLabel } from "@/constants/projectOptions";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import mastersService, { uploadLocationHierarchy, downloadLocationHierarchySample } from "@/services/mastersService";
@@ -354,7 +355,7 @@ export default function MastersPage() {
 
                     cols.push({
                         field: field.name,
-                        label: label,
+                        label: (field.isMultiSelect && field.label) || label,
                         sortable: false,
                         filterType: "text",
                         filterKey: field.name,
@@ -414,6 +415,7 @@ export default function MastersPage() {
                                 if (field.name === "type" && master?.model_name === TERMS_CONDITIONS_MODEL) {
                                     return termsTypeLabel(value);
                                 }
+                                if (field.name === "item_rule") return itemRuleLabel(value);
                                 if (field.name === "source" && LOCATION_MODELS.has(master?.model_name)) {
                                     return LOCATION_SOURCE_LABELS[value] || String(value);
                                 }

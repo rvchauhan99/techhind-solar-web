@@ -24,6 +24,13 @@ export const updateBillOfMaterial = (id, payload) =>
 export const deleteBillOfMaterial = (id) =>
   apiClient.delete(`/bill-of-material/${id}`).then((r) => r.data);
 
+/** Every BOM with the current item, and whether it can be replaced there. */
+export const previewItemReplace = (payload) =>
+  apiClient.post("/bill-of-material/replace-item/preview", payload).then((r) => r.data?.result || r.data);
+
+export const replaceItem = (payload) =>
+  apiClient.post("/bill-of-material/replace-item", payload).then((r) => r.data?.result || r.data);
+
 export default {
   getBillOfMaterials,
   searchBillOfMaterials,
@@ -32,5 +39,7 @@ export default {
   getBillOfMaterialById,
   updateBillOfMaterial,
   deleteBillOfMaterial,
+  previewItemReplace,
+  replaceItem,
 };
 

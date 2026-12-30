@@ -166,7 +166,7 @@ export default function QuotationForm({
     }, []);
 
     const handleProjectPriceChange = useCallback(async (projectPriceId, options = {}) => {
-        const { clearOnly = false } = options;
+        const { clearOnly = false, optionId = "", optionChanged = false } = options;
         const nextId = projectPriceId || "";
 
         // Soft clear via Autocomplete X — keep technical/price details
@@ -174,7 +174,7 @@ export default function QuotationForm({
             if (clearOnly) {
                 ++projectLoadSeqRef.current; // invalidate in-flight BOM loads
                 projectPriceIdRef.current = "";
-                patchForm({ project_price_id: "" });
+                patchForm({ project_price_id: "", project_price_option_id: "", project_option_snapshot: null });
                 return;
             }
             ++projectLoadSeqRef.current;
@@ -186,7 +186,7 @@ export default function QuotationForm({
         }
 
         // Same project re-selected — no wipe/reload
-        if (String(projectPriceIdRef.current) === String(nextId)) {
+        if (!optionChanged && String(projectPriceIdRef.current) === String(nextId)) {
             return;
         }
 
@@ -197,10 +197,13 @@ export default function QuotationForm({
         // Strict clear first so prior project tech/price cannot linger
         bomProductsBySectionRef.current = {};
         setLastFetchedProductBySection({});
-        patchForm({ ...resetPatch, project_price_id: nextId });
+        patchForm({ ...resetPatch, project_price_id: nextId, project_price_option_id: optionId });
 
         try {
-            const response = await quotationService.getProjectPriceBomDetails({ id: nextId });
+            const response = await quotationService.getProjectPriceBomDetails({
+                id: nextId,
+                project_price_option_id: optionId || null,
+            });
             if (seq !== projectLoadSeqRef.current) return;
 
             const data = response?.result ?? response?.data ?? response;
@@ -266,7 +269,7 @@ export default function QuotationForm({
             return;
         }
         let cancelled = false;
-        quotationService.getAllProjectPrices(formData.project_scheme_id, formData.state_id, formData.order_type_id).then((r) => {
+        quotationService.getAllProjectPrices(formData.project_scheme_id, formData.state_id, formData.order_type_id, formData.inquiry_id).then((r) => {
             if (cancelled) return;
             const projectPrices = r?.result ?? [];
             setOptions((prev) => ({ ...prev, projectPrices }));
@@ -276,7 +279,7 @@ export default function QuotationForm({
         return () => { cancelled = true; };
         // Omit project_price_id — selecting a project must not refetch/clear the list.
         // eslint-disable-next-line react-hooks/exhaustive-deps -- project_price_id intentionally excluded
-    }, [formData.project_scheme_id, formData.state_id, formData.order_type_id]);
+    }, [formData.project_scheme_id, formData.state_id, formData.order_type_id, formData.inquiry_id]);
 
     const handlePricePerKwChange = useCallback((e) => {
         const value = e.target.value === undefined ? "" : e.target.value;
@@ -465,6 +468,15 @@ export default function QuotationForm({
 
     const projectPriceDisabled = !!formData.project_price_id;
     const bomLines = projectPriceDisabled ? formData.bom_lines || [] : [];
+    const projectOption = projectPriceDisabled ? formData.project_option_snapshot || null : null;
+    const projectOptionChoices = (() => {
+        if (!projectPriceDisabled) return [];
+        const project = (options.projectPrices || []).find((p) => p.id === formData.project_price_id);
+        const available = project?.price_options || [];
+        // An option removed from the project after this quotation was saved stays selectable on it.
+        const saved = projectOption && !available.some((o) => o.id === projectOption.id) ? [projectOption] : [];
+        return [...available, ...saved];
+    })();
     const hasSwappedItem = bomLines.some(isLineSwapped);
     const substituteEffect = getTotalPriceEffect(bomLines);
     // With base price enabled, project price stays editable (base is locked instead).
@@ -477,7 +489,8 @@ export default function QuotationForm({
         Number(formData.total_project_value) < baseTotalNum;
     const lockedSx = { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } };
     // Internal estimate only (never on the customer quotation PDF).
-    const estimatedProjectCommission = basePriceEnabled
+    const specialItemName = (id) => (options.products || []).find((p) => Number(p.id) === Number(id))?.product_name || `#${id}`;
+    const estimatedProjectCommission = basePriceEnabled && !projectOption?.exclude_sales_commission
         ? computeProjectCommission({
             projectValue: formData.total_project_value,
             baseTotal: formData.base_total_value,
@@ -665,6 +678,39 @@ export default function QuotationForm({
                             disabled={!formData.project_scheme_id || !formData.state_id || !formData.order_type_id || loadingOptions}
                         />
                     </Grid>
+                    {projectOptionChoices.length > 0 && (
+                        <Grid item size={{ xs: 12, md: 3 }}>
+                            <AutocompleteField
+                                name="project_price_option_id"
+                                label="Project Option"
+                                options={projectOptionChoices}
+                                getOptionLabel={(o) => (o ? `${o.name} · ${formatInr(o.total_project_value)}` : "")}
+                                value={projectOptionChoices.find((o) => o.id === Number(formData.project_price_option_id)) || null}
+                                onChange={(e, option) =>
+                                    handleProjectPriceChange(formData.project_price_id, {
+                                        optionId: option?.id ?? "",
+                                        optionChanged: true,
+                                    })
+                                }
+                                placeholder="Full project"
+                                helperText="Leave empty for the full project"
+                            />
+                        </Grid>
+                    )}
+                    {projectOption && (
+                        <Grid item size={{ xs: 12 }}>
+                            <Typography variant="caption" component="p" color="text.secondary">
+                                {[
+                                    projectOption.special_items?.length > 0 &&
+                                        `Special items included: ${projectOption.special_items.map((i) => `${i.product_name || specialItemName(i.product_id)} × ${Number(i.quantity)}`).join(", ")}`,
+                                    projectOption.exclude_sales_commission && "No sales commission on this order",
+                                    projectOption.exclude_installation_commission && "No fabrication / installation commission on this order",
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                            </Typography>
+                        </Grid>
+                    )}
                 </Grid>
 
                 <Box sx={COMPACT_SECTION_HEADER_STYLE}>

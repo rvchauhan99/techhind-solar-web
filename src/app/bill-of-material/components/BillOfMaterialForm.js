@@ -17,6 +17,8 @@ import { IconCheck, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react"
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 import { cn } from "@/lib/utils";
 import { groupBomByCategory } from "./bomCategories";
+import ItemKitPicker from "./ItemKitPicker";
+import { findRowLink, toLinks, toLinksPayload } from "./itemKitLinks";
 
 const EMPTY_DETAIL = {
   product_type_id: "",
@@ -73,7 +75,13 @@ function SubstitutePriceEffects({ idPrefix, substitutes, effects, onChange, disa
   );
 }
 
+/**
+ * @param {boolean} [isItemKit] - The form of an Item Kit: same fields, its rows keep their `line_key`
+ * @param {boolean} [itemKitsEnabled] - Show "Add Item Kit"; false while the company has no Item Kit
+ */
 export default function BillOfMaterialForm({
+  isItemKit = false,
+  itemKitsEnabled = false,
   defaultValues = {},
   onSubmit,
   loading,
@@ -87,6 +95,7 @@ export default function BillOfMaterialForm({
     bom_description: "",
     bom_detail: [],
   });
+  const [itemKitLinks, setItemKitLinks] = useState([]);
   const [errors, setErrors] = useState({});
   const [bomDetailErrors, setBomDetailErrors] = useState({});
 
@@ -150,6 +159,7 @@ export default function BillOfMaterialForm({
     if (!defaultValues || Object.keys(defaultValues).length === 0 || !optionsReady) return;
 
     const bomDetail = Array.isArray(defaultValues.bom_detail) ? defaultValues.bom_detail : [];
+    setItemKitLinks(toLinks(defaultValues));
 
     if (bomDetail.length > 0 && options.allProducts && options.allProducts.length >= 0) {
       const productsMap = {};
@@ -200,6 +210,16 @@ export default function BillOfMaterialForm({
     () => groupBomByCategory(formData.bom_detail, options),
     [formData.bom_detail, options]
   );
+
+  const kind = isItemKit ? "Item Kit" : "BOM";
+  // The product of a linked row is changed in its Item Kit; quantity, description and substitutes can differ here.
+  const isLinkedRowOpen =
+    editingIndex != null && !!findRowLink(itemKitLinks, formData.bom_detail[editingIndex]?.product_id);
+
+  const productTypeOf = (productId) => {
+    const product = options.allProducts.find((p) => Number(p.id) === Number(productId));
+    return product?.product_type_id != null ? Number(product.product_type_id) : null;
+  };
 
   const getProductName = (productTypeId, productId) => {
     const products = options.products[productTypeId] || [];
@@ -379,6 +399,7 @@ export default function BillOfMaterialForm({
       (p) => String(p.id) === String(currentDetail.product_id)
     );
     const savedDetail = {
+      ...(isItemKit && editedDetail?.line_key ? { line_key: editedDetail.line_key } : {}),
       product_id: productId,
       quantity: Number(currentDetail.quantity),
       description: currentDetail.description || null,
@@ -454,12 +475,12 @@ export default function BillOfMaterialForm({
 
     const validationErrors = {};
     if (!formData.bom_name || formData.bom_name.trim() === "") {
-      validationErrors.bom_name = "BOM Name is required";
+      validationErrors.bom_name = `${kind} Name is required`;
     }
 
     const detailErrors = {};
     if (!formData.bom_detail || formData.bom_detail.length === 0) {
-      validationErrors.bom_detail = "At least one BOM detail is required";
+      validationErrors.bom_detail = `At least one ${kind} detail is required`;
     } else {
       formData.bom_detail.forEach((detail, index) => {
         if (!detail.product_id) {
@@ -487,6 +508,7 @@ export default function BillOfMaterialForm({
       bom_name: formData.bom_name.trim(),
       bom_description: formData.bom_description || null,
       bom_detail: formData.bom_detail.map((detail) => ({
+        ...(isItemKit && detail.line_key ? { line_key: detail.line_key } : {}),
         product_id: Number(detail.product_id),
         quantity: Number(detail.quantity),
         description: detail.description || null,
@@ -495,6 +517,9 @@ export default function BillOfMaterialForm({
           : [],
         substitute_price_effects: toPriceEffectPayload(detail),
       })),
+      ...(itemKitLinks.length || defaultValues?.item_kit_links?.length
+        ? { item_kit_links: toLinksPayload(itemKitLinks) }
+        : {}),
     };
 
     onSubmit(payload);
@@ -503,7 +528,7 @@ export default function BillOfMaterialForm({
   const loadBillOfMaterialOptions = async (q) => {
     const rows = await billOfMaterialService.searchBillOfMaterials({ q, limit: 20, visibility: "active" });
     return (rows || [])
-      .filter((row) => !defaultValues?.id || Number(row.id) !== Number(defaultValues.id))
+      .filter((row) => isItemKit || !defaultValues?.id || Number(row.id) !== Number(defaultValues.id))
       .map((row) => ({
         id: row.id,
         name: row.name || "",
@@ -581,6 +606,11 @@ export default function BillOfMaterialForm({
         ...prev,
         bom_detail: [...(prev.bom_detail || []), ...rowsToAppend],
       }));
+      // The copied rows stay linked to the same Item Kits, unless this BOM already takes one of their products from another.
+      if (!isItemKit) {
+        const newLinks = toLinks(source).filter((link) => !link.lines.some((l) => findRowLink(itemKitLinks, l.product_id)));
+        setItemKitLinks([...itemKitLinks, ...newLinks]);
+      }
 
       setErrors((prev) => {
         if (!prev?.bom_detail) return prev;
@@ -647,7 +677,7 @@ export default function BillOfMaterialForm({
           />
           <Input
             name="bom_code"
-            label="BOM Code"
+            label={`${kind} Code`}
             value={formData.bom_code}
             onChange={handleChange}
             error={!!errors.bom_code}
@@ -655,7 +685,7 @@ export default function BillOfMaterialForm({
           />
           <Input
             name="bom_name"
-            label="BOM Name"
+            label={`${kind} Name`}
             value={formData.bom_name}
             onChange={handleChange}
             required
@@ -664,7 +694,7 @@ export default function BillOfMaterialForm({
           />
           <Input
             name="bom_description"
-            label="BOM Description"
+            label={`${kind} Description`}
             value={formData.bom_description}
             onChange={handleChange}
             multiline
@@ -674,7 +704,21 @@ export default function BillOfMaterialForm({
           />
         </FormGrid>
 
-        <FormSection title="BOM Details">
+        <FormSection title={`${kind} Details`}>
+          {!isItemKit && (itemKitsEnabled || itemKitLinks.length > 0) && (
+            <ItemKitPicker
+              rows={formData.bom_detail}
+              links={itemKitLinks}
+              onChange={({ rows, links }) => {
+                setFormData((prev) => ({ ...prev, bom_detail: rows }));
+                setItemKitLinks(links);
+                setBomDetailErrors({});
+                setErrors(({ bom_detail: _, ...rest }) => rest);
+              }}
+              productTypeOf={productTypeOf}
+              disabled={loading || editingIndex != null}
+            />
+          )}
           <div ref={detailFieldsRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 mb-2">
             <AutocompleteField
               name="product_type_id"
@@ -686,6 +730,7 @@ export default function BillOfMaterialForm({
               value={currentDetail.product_type_id ? { id: currentDetail.product_type_id } : null}
               onChange={(e, newValue) => handleCurrentDetailChange("product_type_id", newValue?.id ?? "")}
               placeholder="Type to search..."
+              disabled={isLinkedRowOpen}
               usePortal
               error={!!currentDetailErrors.product_type_id}
               helperText={currentDetailErrors.product_type_id}
@@ -702,10 +747,10 @@ export default function BillOfMaterialForm({
               }
               onChange={(e, newValue) => handleCurrentDetailChange("product_id", newValue?.id ?? "")}
               placeholder="Type to search..."
-              disabled={!currentDetail.product_type_id}
+              disabled={!currentDetail.product_type_id || isLinkedRowOpen}
               usePortal
               error={!!currentDetailErrors.product_id}
-              helperText={currentDetailErrors.product_id}
+              helperText={currentDetailErrors.product_id || (isLinkedRowOpen ? "Change this item in its Item Kit" : undefined)}
             />
             <Input
               type="number"
@@ -792,7 +837,7 @@ export default function BillOfMaterialForm({
 
           {formData.bom_detail.length === 0 ? (
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-              No BOM details added. Please add at least one detail.
+              No {kind} details added. Please add at least one detail.
             </div>
           ) : (
             <div className="rounded-lg border border-border overflow-hidden">
@@ -820,6 +865,7 @@ export default function BillOfMaterialForm({
                       </tr>
                       {category.rows.map(({ detail, index, typeName }) => {
                         const substitutes = getLineSubstitutes(detail, options.allProducts);
+                        const linked = findRowLink(itemKitLinks, detail.product_id);
                         return (
                           <tr
                             key={index}
@@ -832,8 +878,14 @@ export default function BillOfMaterialForm({
                               {detail.product_name ||
                                 getProductName(detail.product_type_id, detail.product_id)}
                               {typeName && <span className="block text-xs text-muted-foreground">{typeName}</span>}
+                              {linked && <span className="block text-xs text-primary">Item Kit: {linked.link.name}</span>}
                             </td>
-                            <td className="p-2 align-middle">{detail.quantity}</td>
+                            <td className="p-2 align-middle">
+                              {detail.quantity}
+                              {linked && Number(linked.line.quantity) !== Number(detail.quantity) && (
+                                <span className="block text-xs text-muted-foreground">Item Kit: {linked.line.quantity}</span>
+                              )}
+                            </td>
                             <td className="p-2 align-middle text-xs">
                               {substitutes.length === 0 ? (
                                 <span className="text-muted-foreground">-</span>
