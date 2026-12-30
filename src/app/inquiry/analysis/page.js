@@ -165,7 +165,8 @@ function buildInquiryHref(params = {}) {
     qs.set(k, String(v));
   });
   const s = qs.toString();
-  return s ? `/inquiry?${s}` : "/inquiry";
+  // A bare URL would open with the default last 6 months.
+  return s ? `/inquiry?${s}` : "/inquiry?view=kanban";
 }
 
 function getChips(filters, branches, sources, users, schemes) {

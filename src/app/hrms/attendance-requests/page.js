@@ -44,7 +44,7 @@ export default function HrmsAttendanceRequestsPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const list = useListTableState({
-    defaultLimit: 20,
+    defaultLimit: 10,
     filters: { ...EMPTY_FILTERS },
   });
 
@@ -332,6 +332,7 @@ export default function HrmsAttendanceRequestsPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconClockExclamation}

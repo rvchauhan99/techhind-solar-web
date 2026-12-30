@@ -42,9 +42,8 @@ export default function HrmsDesignationsPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const [tableKey, setTableKey] = useState(0);
-  const list = useListTableState();
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const [departmentChipLabel, setDepartmentChipLabel] = useState("");
   const filterPanelValues = useMemo(() => ({ ...filters, q }), [filters, q]);
   const advancedActiveCount = useMemo(
@@ -53,7 +52,7 @@ export default function HrmsDesignationsPage() {
   );
   const filterHandlers = useMemo(
     () => createHrmsLightFilterHandlers(EMPTY_FILTERS, { setFilters, setQ, setTableKey }),
-    []
+    [setFilters, setQ]
   );
   const listParams = useMemo(
     () => ({
@@ -99,36 +98,20 @@ export default function HrmsDesignationsPage() {
     loadCounts();
   }, [loadCounts]);
 
-  const handleApplyFilters = useCallback(
-    async (next) => {
-      filterHandlers.onApply(next);
-      const deptId = next?.department_id;
-      if (deptId) {
-        try {
-          const opt = await hrmsService.resolveHrmsDepartment(deptId);
-          setDepartmentChipLabel(opt?.label || String(deptId));
-        } catch {
-          setDepartmentChipLabel(String(deptId));
-        }
-      } else {
-        setDepartmentChipLabel("");
-      }
-    },
-    [filterHandlers]
-  );
-
-  const handleResetFilters = useCallback(() => {
-    filterHandlers.onReset();
+  // Also covers a department filter that was remembered from the last visit.
+  useEffect(() => {
+    const deptId = filters.department_id;
     setDepartmentChipLabel("");
-  }, [filterHandlers]);
-
-  const handleRemoveFilter = useCallback(
-    (key) => {
-      filterHandlers.onRemove(key);
-      if (key === "department_id") setDepartmentChipLabel("");
-    },
-    [filterHandlers]
-  );
+    if (!deptId) return undefined;
+    let alive = true;
+    hrmsService
+      .resolveHrmsDepartment(deptId)
+      .then((opt) => alive && setDepartmentChipLabel(opt?.label || String(deptId)))
+      .catch(() => alive && setDepartmentChipLabel(String(deptId)));
+    return () => {
+      alive = false;
+    };
+  }, [filters.department_id]);
 
   const fetcher = useCallback(
     async (params) => {
@@ -284,9 +267,9 @@ export default function HrmsDesignationsPage() {
             department_id: (raw) => departmentChipLabel || (raw ? `#${raw}` : null),
           }}
           onQuickSearch={filterHandlers.onQuickSearch}
-          onApply={handleApplyFilters}
-          onReset={handleResetFilters}
-          onRemove={handleRemoveFilter}
+          onApply={filterHandlers.onApply}
+          onReset={filterHandlers.onReset}
+          onRemove={filterHandlers.onRemove}
         >
           {({ draft, setDraftValue }) => (
             <FormField>
@@ -343,13 +326,7 @@ export default function HrmsDesignationsPage() {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
-          page={list.page}
-          limit={list.limit}
-          sortBy={list.sortBy}
-          sortOrder={list.sortOrder}
-          onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-          onRowsPerPageChange={list.setLimit}
-          onSortChange={list.setSort}
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconIdBadge2}

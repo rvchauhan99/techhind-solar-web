@@ -19,6 +19,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState, { useRememberedChoice } from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,9 @@ import { openWhatsApp } from "./whatsapp";
 
 const MODULE_KEY = "hrms_candidates";
 
-/** Groups the recruitment dashboard links to (?pipeline_kpi=). */
+const EMPTY_FILTERS = { step: "open", group: "", position_id: "" };
+
+/** Groups the recruitment dashboard opens (`presetListingFilters`). */
 const DASHBOARD_GROUPS = {
   screening: "In screening",
   interview: "In interview",
@@ -82,12 +85,12 @@ function HrmsCandidatesPageContent() {
   const perm = useModulePermission(MODULE_KEY);
   const fileRef = useRef(null);
   const [counts, setCounts] = useState(null);
-  const [step, setStep] = useState("open");
-  const [group, setGroup] = useState("");
+  const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS });
+  const { q, setQ, setFilters, setFilter } = list;
+  const { step, group, position_id: positionId } = list.filters;
+  const setPositionId = useCallback((id) => setFilter("position_id", id), [setFilter]);
   const [ready, setReady] = useState(false);
-  const [positionId, setPositionId] = useState("");
-  const [q, setQ] = useState("");
-  const [viewMode, setViewMode] = useState("list");
+  const [viewMode, setViewMode] = useRememberedChoice("view", "list");
   const [boardRows, setBoardRows] = useState([]);
   const [boardLoading, setBoardLoading] = useState(false);
   const [tableKey, setTableKey] = useState(0);
@@ -104,18 +107,19 @@ function HrmsCandidatesPageContent() {
 
   useEffect(() => refreshCounts(), [refreshCounts]);
 
-  // The address keeps the tab, so Back from a candidate returns to the same list.
+  // A step in the address wins; a plain address shows the last list again.
   useEffect(() => {
-    const kpi = searchParams.get("pipeline_kpi");
     const tab = searchParams.get("step");
-    setGroup(DASHBOARD_GROUPS[kpi] ? kpi : "");
-    setStep(STEP_TABS.some((t) => t.key === tab) ? tab : "open");
+    if (STEP_TABS.some((t) => t.key === tab) && (group || tab !== step)) {
+      setFilters({ group: "", step: tab });
+    }
     setReady(true);
+    // Only a new address may change the list, not a click that is still on its way to the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const pickStep = (key) => {
-    setGroup("");
-    setStep(key);
+    setFilters({ group: "", step: key });
     router.replace(key === "open" ? "/hrms/candidates" : `/hrms/candidates?step=${key}`, { scroll: false });
   };
 
@@ -418,6 +422,7 @@ function HrmsCandidatesPageContent() {
                 fetcher={fetcher}
                 showSearch={false}
                 height="100%"
+                {...list.tableProps}
                 emptyState={
                   <EmptyState
                     icon={IconUsers}

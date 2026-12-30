@@ -46,12 +46,6 @@ function localCalendarDate(offsetDays = 0) {
   return `${y}-${m}-${day}`;
 }
 
-/** Default: today's follow-ups (next_reminder = today) */
-function getDefaultTodayFilter() {
-  const d = localCalendarDate(0);
-  return { ...EMPTY_VALUES, followup_next_reminder_from: d, followup_next_reminder_to: d };
-}
-
 export default function FollowupListFilterPanel({
   open: controlledOpen,
   onToggle,
@@ -338,4 +332,4 @@ export default function FollowupListFilterPanel({
   );
 }
 
-export { FILTER_KEYS, EMPTY_VALUES, getDefaultTodayFilter, localCalendarDate };
+export { FILTER_KEYS, EMPTY_VALUES, localCalendarDate };

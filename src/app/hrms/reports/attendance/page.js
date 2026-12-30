@@ -29,6 +29,7 @@ import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import { monthDateBounds } from "@/components/common/hrmsFilterDates";
+import useListTableState, { useRememberedChoice } from "@/hooks/useListTableState";
 import AttendanceReportFilterPanel, {
   ATTENDANCE_REPORT_TYPE_OPTIONS,
 } from "./components/AttendanceReportFilterPanel";
@@ -271,13 +272,35 @@ const timeOf = (value) => {
 };
 
 export default function HrmsAttendanceReportPage() {
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: EMPTY_FILTERS,
+    sortBy: "employee_name",
+    sortOrder: "asc",
+  });
+  const detailList = useListTableState({ name: "detail", defaultLimit: 10 });
+  const { filters, q, setFilters: setListFilters, setQ: setListQ } = list;
+  const { setPage: setDetailPage } = detailList;
+  // Both tables show the same filters, so a change sends both to page 1.
+  const setFilters = useCallback(
+    (next) => {
+      setListFilters(next);
+      setDetailPage(1);
+    },
+    [setListFilters, setDetailPage]
+  );
+  const setQ = useCallback(
+    (value) => {
+      setListQ(value);
+      setDetailPage(1);
+    },
+    [setListQ, setDetailPage]
+  );
   const [tableKey, setTableKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
-  const [tab, setTab] = useState("summary");
+  const [tab, setTab] = useRememberedChoice("tab", "summary");
 
   const apiParams = useMemo(() => buildApiParams(filters, q), [filters, q]);
 
@@ -319,12 +342,12 @@ export default function HrmsAttendanceReportPage() {
       attendance_type: prev.attendance_type === card.type ? "" : card.type,
     }));
     setTableKey((k) => k + 1);
-  }, []);
+  }, [setFilters]);
 
   const clearTypeFilter = useCallback(() => {
     setFilters((prev) => ({ ...prev, attendance_type: "" }));
     setTableKey((k) => k + 1);
-  }, []);
+  }, [setFilters]);
 
   const loadSummary = useCallback(async () => {
     setSummaryLoading(true);
@@ -740,8 +763,7 @@ export default function HrmsAttendanceReportPage() {
               fetcher={summaryFetcher}
               showSearch={false}
               height="100%"
-              initialSortBy="employee_name"
-              initialSortOrder="asc"
+              {...list.tableProps}
               emptyState={
                 <EmptyState
                   icon={IconUsers}
@@ -769,6 +791,7 @@ export default function HrmsAttendanceReportPage() {
               fetcher={detailFetcher}
               showSearch={false}
               height="100%"
+              {...detailList.tableProps}
               emptyState={
                 <EmptyState
                   icon={IconFileSpreadsheet}

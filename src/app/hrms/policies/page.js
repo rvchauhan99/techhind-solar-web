@@ -36,9 +36,8 @@ export default function HrmsPoliciesPage() {
   const router = useRouter();
   const perm = useModulePermission(MODULE_KEY);
   const [tableKey, setTableKey] = useState(0);
-  const list = useListTableState();
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const filterPanelValues = useMemo(() => ({ ...filters, q }), [filters, q]);
   const advancedActiveCount = useMemo(
     () => countHrmsLightActiveFilters(filters, q, ["category"]),
@@ -46,7 +45,7 @@ export default function HrmsPoliciesPage() {
   );
   const filterHandlers = useMemo(
     () => createHrmsLightFilterHandlers(EMPTY_FILTERS, { setFilters, setQ, setTableKey }),
-    []
+    [setFilters, setQ]
   );
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -205,13 +204,7 @@ export default function HrmsPoliciesPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
-            page={list.page}
-            limit={list.limit}
-            sortBy={list.sortBy}
-            sortOrder={list.sortOrder}
-            onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-            onRowsPerPageChange={list.setLimit}
-            onSortChange={list.setSort}
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconFileDescription}

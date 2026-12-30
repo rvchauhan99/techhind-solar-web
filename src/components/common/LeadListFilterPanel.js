@@ -68,16 +68,6 @@ function normalizeLocalValues(values = {}) {
   return normalized;
 }
 
-/** Default filter: last 30 days (created_from / created_to). Values in YYYY-MM-DD for API. */
-function getDefaultFilterLast30Days() {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(from.getDate() - 30);
-  const fmt = (d) => d.toISOString().slice(0, 10);
-  return { ...EMPTY_VALUES, created_from: fmt(from), created_to: fmt(to) };
-}
-
-const DEFAULT_FILTER_LAST_30_DAYS = getDefaultFilterLast30Days();
 
 const DEFAULT_STATUS_OPTIONS = [
   { value: "new", label: "New" },
@@ -574,5 +564,5 @@ export default function LeadListFilterPanel({
   );
 }
 
-export { FILTER_KEYS, EMPTY_VALUES, DEFAULT_FILTER_LAST_30_DAYS, getDefaultFilterLast30Days };
+export { FILTER_KEYS, EMPTY_VALUES };
 

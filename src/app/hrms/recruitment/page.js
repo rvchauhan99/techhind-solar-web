@@ -20,6 +20,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import StatCard from "@/components/common/StatCard";
 import { unwrap } from "@/lib/apiUnwrap";
+import { presetListingFilters } from "@/utils/listingMemory";
 import * as hrmsService from "@/services/hrmsService";
 
 function BarRow({ label, value, max, tone = "#1b365d" }) {
@@ -54,9 +55,11 @@ export default function HrmsRecruitmentHubPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const goPipeline = (kpi) => {
-    router.push(`/hrms/candidates?pipeline_kpi=${encodeURIComponent(kpi)}`);
+  const openListing = (path, filters) => {
+    presetListingFilters(path, filters);
+    router.push(path);
   };
+  const goPipeline = (group) => openListing("/hrms/candidates", { group });
 
   const kpiCards = useMemo(
     () => [
@@ -66,7 +69,7 @@ export default function HrmsRecruitmentHubPage() {
         value: summary?.total_openings,
         icon: IconBriefcase,
         accent: "#0f766e",
-        onClick: () => router.push("/hrms/positions?status=active"),
+        onClick: () => openListing("/hrms/positions", { status: "active" }),
       },
       {
         key: "total",
@@ -74,7 +77,7 @@ export default function HrmsRecruitmentHubPage() {
         value: summary?.total_candidates,
         icon: IconUsers,
         accent: "#1b365d",
-        onClick: () => goPipeline("total"),
+        onClick: () => openListing("/hrms/candidates", {}),
       },
       {
         key: "screening",
@@ -98,7 +101,7 @@ export default function HrmsRecruitmentHubPage() {
         value: summary?.interviews_done,
         icon: IconCalendarEvent,
         accent: "#7c3aed",
-        onClick: () => router.push("/hrms/interviews?status=completed"),
+        onClick: () => openListing("/hrms/interviews", { status: "completed" }),
       },
       {
         key: "selected",
@@ -224,7 +227,7 @@ export default function HrmsRecruitmentHubPage() {
           <Card className="p-3 shadow-sm lg:col-span-2">
             <div className="mb-2 flex items-center justify-between">
               <div className="text-sm font-semibold text-[#1b365d]">Recent applications</div>
-              <Button size="sm" variant="ghost" onClick={() => goPipeline("total")}>
+              <Button size="sm" variant="ghost" onClick={() => openListing("/hrms/candidates", {})}>
                 View pipeline
               </Button>
             </div>
