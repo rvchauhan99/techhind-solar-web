@@ -24,6 +24,7 @@ export default function ReportFilters({ filters, onFiltersChange, onApply, onRes
       { value: "", label: "All" },
       { value: "customer_order", label: "Customer Order" },
       { value: "b2b_sales_order", label: soLabels.sourceType },
+      { value: "service_ticket", label: "Service Ticket" },
     ],
     [soLabels.sourceType]
   );

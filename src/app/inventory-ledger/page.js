@@ -62,6 +62,7 @@ const TRANSACTION_TYPE_OPTIONS = [
   { value: "PRODUCTION_REJECT_IN", label: "Production Reject In" },
   { value: "PRODUCTION_CANCEL_IN", label: "Production Cancel In" },
   { value: "PRODUCTION_CANCEL_OUT", label: "Production Cancel Out" },
+  { value: "SERVICE_TICKET_OUT", label: "Service Ticket Out" },
 ];
 
 const MOVEMENT_TYPE_OPTIONS = [

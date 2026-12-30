@@ -30,6 +30,9 @@ export const recordServiceCompletion = (id, payload) =>
 export const closeServiceTicket = (id, payload) =>
   apiClient.post(`/service-tickets/${id}/close`, payload).then((r) => r.data);
 
+export const getClosingMaterials = (ticketId) =>
+  apiClient.get(`/service-tickets/${ticketId}/closing-materials`).then((r) => r.data);
+
 export const getEligibleProducts = (ticketId) =>
   apiClient.get(`/service-tickets/${ticketId}/eligible-products`).then((r) => r.data);
 
@@ -87,6 +90,7 @@ export default {
   recordServiceCompletion,
   closeServiceTicket,
   getEligibleProducts,
+  getClosingMaterials,
   createMaterialRequest,
   submitMaterialRequest,
   recordServicePayment,

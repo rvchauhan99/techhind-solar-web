@@ -37,6 +37,8 @@ export function buildInventoryVoucherHref(hint, returnContext = {}) {
     case "production_booking":
       // Bookings are not editable; land on history list
       return withReturn(`/production-bookings`);
+    case "service_ticket":
+      return withReturn(`/service/tickets/${id}`);
     default:
       return null;
   }

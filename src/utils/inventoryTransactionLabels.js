@@ -21,6 +21,7 @@ export const TRANSACTION_TYPE_LABELS = {
   PRODUCTION_REJECT_IN: "Production Reject In",
   PRODUCTION_CANCEL_IN: "Production Cancel In",
   PRODUCTION_CANCEL_OUT: "Production Cancel Out",
+  SERVICE_TICKET_OUT: "Service Ticket Out",
 };
 
 export const TRANSACTION_TYPE_OPTIONS = Object.entries(TRANSACTION_TYPE_LABELS).map(
