@@ -16,6 +16,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { getLast6MonthsQuery, useLast6MonthsRange } from "@/hooks/useLast6MonthsRange";
 import ListView from "./ListView";
 import KanbanBoard from "./KanbanBoard";
 import b2bLeadService from "@/services/b2bLeadService";
@@ -28,7 +29,8 @@ import {
 import { toast } from "sonner";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
-const PAGE_QUERY_KEYS = ["view", ...B2B_LEAD_FILTER_KEYS];
+const PAGE_QUERY_KEYS = ["view", "range", ...B2B_LEAD_FILTER_KEYS];
+const getFirstVisitQuery = () => getLast6MonthsQuery("created_from", "created_to");
 
 function B2bLeadsPageInner() {
   // Title lives in the global top bar (breadcrumb).
@@ -45,8 +47,15 @@ function B2bLeadsPageInner() {
   const filters = useMemo(() => {
     const values = { ...urlFilters, q };
     delete values.view;
+    delete values.range;
     return values;
   }, [urlFilters, q]);
+  useLast6MonthsRange({
+    filters: urlFilters,
+    setFilters,
+    fromKey: "created_from",
+    toKey: "created_to",
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const [extraDraft, setExtraDraft] = useState({ company_name: "", city: "" });
   const [exporting, setExporting] = useState(false);
@@ -182,8 +191,12 @@ function B2bLeadsPageInner() {
           <LeadListFilterPanel
             values={filters}
             onApply={(v) => {
+              const sameDates =
+                (v.created_from || "") === urlFilters.created_from &&
+                (v.created_to || "") === urlFilters.created_to;
               const changed = setFilters({
                 ...v,
+                range: sameDates ? urlFilters.range : "",
                 company_name: extraDraft.company_name,
                 city: extraDraft.city,
               });
@@ -215,7 +228,7 @@ function B2bLeadsPageInner() {
 
 export default function B2bLeadsPage() {
   return (
-    <ListingMemory path="/b2b-leads">
+    <ListingMemory path="/b2b-leads" getDefaultQuery={getFirstVisitQuery}>
       <B2bLeadsPageInner />
     </ListingMemory>
   );

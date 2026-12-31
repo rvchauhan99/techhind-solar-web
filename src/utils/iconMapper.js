@@ -132,6 +132,8 @@ const iconMap = {
   "bill-of-materials": IconReceipt,
   bill_of_material: IconReceipt,
   "bill-of-material": IconReceipt,
+  item_kit: IconReceipt,
+  "item-kit": IconReceipt,
   project_price_list: IconCurrencyDollar,
   "project-price-list": IconCurrencyDollar,
   project_price: IconCurrencyDollar,

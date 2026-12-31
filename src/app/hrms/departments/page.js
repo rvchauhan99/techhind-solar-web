@@ -40,9 +40,8 @@ export default function HrmsDepartmentsPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const [tableKey, setTableKey] = useState(0);
-  const list = useListTableState();
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const filterPanelValues = useMemo(() => ({ ...filters, q }), [filters, q]);
   const advancedActiveCount = useMemo(
     () => countHrmsLightActiveFilters(filters, q),
@@ -50,7 +49,7 @@ export default function HrmsDepartmentsPage() {
   );
   const filterHandlers = useMemo(
     () => createHrmsLightFilterHandlers(EMPTY_FILTERS, { setFilters, setQ, setTableKey }),
-    []
+    [setFilters, setQ]
   );
   const listParams = useMemo(
     () => ({
@@ -289,13 +288,7 @@ export default function HrmsDepartmentsPage() {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
-          page={list.page}
-          limit={list.limit}
-          sortBy={list.sortBy}
-          sortOrder={list.sortOrder}
-          onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-          onRowsPerPageChange={list.setLimit}
-          onSortChange={list.setSort}
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconBuildingCommunity}

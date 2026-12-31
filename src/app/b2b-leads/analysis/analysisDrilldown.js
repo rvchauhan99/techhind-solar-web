@@ -34,7 +34,9 @@ export function buildB2bDrilldownHref(basePath, drilldown = {}, period = {}) {
   }
 
   const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
+  if (qs) return `${basePath}?${qs}`;
+  // A bare URL would open with the default last 6 months.
+  return `${basePath}?${basePath.includes("followup") ? "reminder_view=all" : "view=kanban"}`;
 }
 
 export function formatInrCompact(value) {

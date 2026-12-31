@@ -28,9 +28,16 @@ import {
   roundToMilliKw,
   toWholeRupeeOrEmpty,
 } from "@/app/quotation/components/quotation/quotationCalculations";
+import ProjectPriceOptions, {
+  toOptionRows,
+  toOptionsPayload,
+  validateOptionRows,
+  withCapacity,
+} from "./ProjectPriceOptions";
 
 export default function ProjectPriceForm({
   defaultValues = {},
+  projectOptions = [],
   onSubmit,
   loading,
   serverError = null,
@@ -66,6 +73,8 @@ export default function ProjectPriceForm({
     is_locked: false,
   });
 
+  const [priceOptions, setPriceOptions] = useState([]);
+  const [optionErrors, setOptionErrors] = useState({});
   const [errors, setErrors] = useState({});
   const [options, setOptions] = useState({
     billOfMaterials: [],
@@ -134,6 +143,7 @@ export default function ProjectPriceForm({
         is_locked:
           defaultValues.is_locked !== undefined ? defaultValues.is_locked : false,
       });
+      setPriceOptions(toOptionRows(defaultValues.price_options));
     }
   }, [defaultValues]);
 
@@ -175,6 +185,7 @@ export default function ProjectPriceForm({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
+    if (name === "project_capacity") setPriceOptions((rows) => withCapacity(rows, value));
     if (errors[name]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -248,7 +259,9 @@ export default function ProjectPriceForm({
       }
     });
 
-    if (Object.keys(validationErrors).length > 0) {
+    const nextOptionErrors = validateOptionRows(priceOptions);
+    setOptionErrors(nextOptionErrors);
+    if (Object.keys(validationErrors).length > 0 || Object.keys(nextOptionErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
@@ -280,6 +293,9 @@ export default function ProjectPriceForm({
           base_total_value: toNumber(formData.base_total_value),
         }
         : {}),
+      ...(priceOptions.length || defaultValues.price_options?.length
+        ? { price_options: toOptionsPayload(priceOptions, basePriceEnabled) }
+        : {}),
     };
 
     onSubmit(payload);
@@ -291,6 +307,9 @@ export default function ProjectPriceForm({
       singleBom.bom_detail.forEach(function (dd) {
         if (dd?.product?.product_type?.name?.toLowerCase() == 'panel') {
           let bomQty = (isNaN(dd.quantity) || !dd.quantity) ? 1 : parseFloat(dd.quantity)
+          setPriceOptions((rows) =>
+            withCapacity(rows, roundToMilliKw((parseFloat(dd?.product?.capacity ?? 0) * bomQty) / 1000))
+          );
           setFormData((prev) => {
             const project_capacity = roundToMilliKw(
               (parseFloat(dd?.product?.capacity ?? 0) * bomQty) / 1000
@@ -628,6 +647,19 @@ export default function ProjectPriceForm({
             />
           </Grid>
         </Grid>
+
+        <ProjectPriceOptions
+          masterOptions={projectOptions}
+          rows={priceOptions}
+          onChange={(rows) => {
+            setPriceOptions(rows);
+            setOptionErrors({});
+            if (serverError) onClearServerError();
+          }}
+          capacity={formData.project_capacity}
+          basePriceEnabled={basePriceEnabled}
+          errors={optionErrors}
+        />
 
         <Box sx={COMPACT_SECTION_HEADER_STYLE}>
           <Typography variant="subtitle1" fontWeight={600}>Additional Details</Typography>

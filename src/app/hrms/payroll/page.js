@@ -30,6 +30,7 @@ import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -77,8 +78,12 @@ export default function HrmsPayrollPage() {
   const router = useRouter();
   const perm = useModulePermission(MODULE_KEY);
   const months = useMemo(monthOptions, []);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: EMPTY_FILTERS,
+    sortBy: "net_amount",
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [summary, setSummary] = useState({ employees: null, totalNet: null, totalDeductions: null });
   const [runOpen, setRunOpen] = useState(false);
@@ -373,8 +378,7 @@ export default function HrmsPayrollPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
-          initialSortBy="net_amount"
-          initialSortOrder="desc"
+            {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconCashBanknote}

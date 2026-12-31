@@ -1,15 +1,18 @@
 "use client";
 
 import { formatPriceEffect } from "@/app/quotation/components/quotation/bomSubstituteUtils";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import billOfMaterialService from "@/services/billOfMaterialService";
+import { hasItemKits } from "@/services/itemKitService";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import PaginationControls from "@/components/common/PaginationControls";
 import DetailsSidebar from "@/components/common/DetailsSidebar";
 import BillOfMaterialForm from "./components/BillOfMaterialForm";
+import ReplaceItemDialog from "./components/ReplaceItemDialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -81,6 +84,15 @@ export default function BillOfMaterialPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [bomToDelete, setBomToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [showReplaceItem, setShowReplaceItem] = useState(false);
+  /** A company without any Item Kit sees nothing about them here. */
+  const [itemKitsEnabled, setItemKitsEnabled] = useState(false);
+
+  useEffect(() => {
+    hasItemKits()
+      .then(setItemKitsEnabled)
+      .catch(() => setItemKitsEnabled(false));
+  }, []);
 
   const columnFilterValues = useMemo(() => ({ ...filters }), [filters]);
   const handleColumnFilterChange = useCallback(
@@ -246,6 +258,24 @@ export default function BillOfMaterialPage() {
         filterKey: "name",
         defaultFilterOperator: "contains",
       },
+      ...(itemKitsEnabled
+        ? [
+            {
+              field: "item_kits",
+              label: "Item Kit",
+              sortable: false,
+              render: (row) =>
+                row.item_kits?.length
+                  ? row.item_kits.map((itemKit) => (
+                      <span key={itemKit.id} className="flex items-center gap-1">
+                        {itemKit.name}
+                        {itemKit.is_outdated && <Badge variant="accent">Not updated</Badge>}
+                      </span>
+                    ))
+                  : "-",
+            },
+          ]
+        : []),
       {
         field: "description",
         label: "Description",
@@ -307,7 +337,7 @@ export default function BillOfMaterialPage() {
         ),
       },
     ],
-    [handleOpenEditModal, handleOpenSidebar, currentPerm]
+    [handleOpenEditModal, handleOpenSidebar, currentPerm, itemKitsEnabled]
   );
 
   const fetcher = useMemo(
@@ -385,6 +415,8 @@ export default function BillOfMaterialPage() {
         title="Bill of Materials"
         addButtonLabel={currentPerm.can_create ? "Add Bill of Material" : undefined}
         onAddClick={currentPerm.can_create ? handleOpenAddModal : undefined}
+        secondaryButtonLabel={currentPerm.can_update ? "Replace Item" : undefined}
+        onSecondaryClick={currentPerm.can_update ? () => setShowReplaceItem(true) : undefined}
         exportButtonLabel="Export"
         onExportClick={handleExport}
         exportDisabled={exporting}
@@ -432,6 +464,7 @@ export default function BillOfMaterialPage() {
             </DialogHeader>
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
               <BillOfMaterialForm
+                itemKitsEnabled={itemKitsEnabled}
                 onSubmit={handleSubmit}
                 loading={submitting}
                 serverError={serverError}
@@ -454,6 +487,7 @@ export default function BillOfMaterialPage() {
                 </div>
               ) : (
                 <BillOfMaterialForm
+                  itemKitsEnabled={itemKitsEnabled}
                   defaultValues={selectedBOM}
                   onSubmit={handleSubmit}
                   loading={submitting}
@@ -465,6 +499,16 @@ export default function BillOfMaterialPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {showReplaceItem && (
+          <ReplaceItemDialog
+            onClose={() => setShowReplaceItem(false)}
+            onReplaced={() => {
+              setShowReplaceItem(false);
+              setTableKey((prev) => prev + 1);
+            }}
+          />
+        )}
 
         <AlertDialog open={deleteDialogOpen} onOpenChange={(open) => { if (!open) { setDeleteDialogOpen(false); setBomToDelete(null); } }}>
           <AlertDialogContent>

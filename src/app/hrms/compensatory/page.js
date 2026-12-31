@@ -29,6 +29,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import Textarea from "@/components/common/Textarea";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -59,8 +60,12 @@ export default function HrmsCompensatoryPage() {
   const router = useRouter();
   const perm = useModulePermission(MODULE_KEY);
 
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: EMPTY_FILTERS,
+    sortBy: "worked_date",
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [decision, setDecision] = useState(null);
   const [note, setNote] = useState("");
@@ -298,8 +303,7 @@ export default function HrmsCompensatoryPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
-            initialSortBy="worked_date"
-            initialSortOrder="desc"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconArrowsExchange}

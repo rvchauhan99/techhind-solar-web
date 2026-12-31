@@ -18,6 +18,7 @@ import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -60,8 +61,8 @@ export default function HrmsEmployeesPage() {
   const router = useRouter();
   const perm = useModulePermission(MODULE_KEY);
 
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [branchOptions, setBranchOptions] = useState([]);
@@ -347,6 +348,7 @@ export default function HrmsEmployeesPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconUsers}

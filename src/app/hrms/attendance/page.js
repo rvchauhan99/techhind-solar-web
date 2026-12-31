@@ -21,7 +21,7 @@ import PunchPhotoCell from "@/components/common/PunchPhotoCell";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
 import useModulePermission from "@/hooks/useModulePermission";
-import useListTableState from "@/hooks/useListTableState";
+import useListTableState, { useRememberedChoice } from "@/hooks/useListTableState";
 import { useAuth } from "@/hooks/useAuth";
 import { unwrap } from "@/lib/apiUnwrap";
 import { isRoleAllowed } from "@/lib/platformRoleAccess";
@@ -113,7 +113,7 @@ export default function HrmsAttendancePage() {
     sortOrder: "desc",
   });
 
-  const [view, setView] = useState("records");
+  const [view, setView] = useRememberedChoice("view", "records");
   const [refreshKey, setRefreshKey] = useState(0);
   const [myStatus, setMyStatus] = useState(null);
   const [punching, setPunching] = useState(null);
@@ -745,15 +745,9 @@ export default function HrmsAttendancePage() {
                 height="100%"
                 columnFilterValues={list.filters}
                 filterParams={{ ...list.filters, q: list.q }}
-                page={list.page}
-                limit={list.limit}
+                {...list.tableProps}
                 q={list.q}
-                sortBy={list.sortBy}
-                sortOrder={list.sortOrder}
-                onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-                onRowsPerPageChange={list.setLimit}
                 onQChange={list.setQ}
-                onSortChange={list.setSort}
                 emptyState={
                   <EmptyState
                     icon={IconFingerprint}
@@ -792,15 +786,9 @@ export default function HrmsAttendancePage() {
                 height="100%"
                 columnFilterValues={list.filters}
                 filterParams={{ ...list.filters, q: list.q }}
-                page={list.page}
-                limit={list.limit}
+                {...list.tableProps}
                 q={list.q}
-                sortBy={list.sortBy}
-                sortOrder={list.sortOrder}
-                onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-                onRowsPerPageChange={list.setLimit}
                 onQChange={list.setQ}
-                onSortChange={list.setSort}
                 initialSortBy="employee_name"
                 initialSortOrder="asc"
                 emptyState={

@@ -5,11 +5,27 @@ import { validateE164Phone, validateEmail, validatePostalCode } from "@/utils/va
 import { isIndiaCountry } from "@/components/common/AddressFields";
 import { validateLocationHierarchy } from "@/components/common/LocationHierarchyFields";
 
+const sameId = (a, b) => Number(a || 0) === Number(b || 0);
+
+/**
+ * Whether a Channel Partner option must still be chosen. A saved quotation keeps its own choice, as on the server.
+ * @param {boolean} required the company asks for it and the inquiry has a channel partner
+ */
+export function needsPartnerOption(formData, { required, isNew, initialValues }) {
+    if (!required || (formData.project_price_id && formData.project_price_option_id)) return false;
+    return (
+        isNew ||
+        !!Number(initialValues?.project_price_option_id) ||
+        !sameId(formData.project_price_id, initialValues?.project_price_id)
+    );
+}
+
 /**
  * @param {Record<string, unknown>} formData
+ * @param {boolean} [context.optionRequired] see needsPartnerOption
  * @returns {Record<string, string>} field name -> error message
  */
-export function validateQuotation(formData, { isNew = true, initialValues = {} } = {}) {
+export function validateQuotation(formData, { isNew = true, initialValues = {}, optionRequired = false } = {}) {
     const errors = {};
     const india = isIndiaCountry(formData.country);
 
@@ -44,6 +60,12 @@ export function validateQuotation(formData, { isNew = true, initialValues = {} }
     }
     if (!formData.order_type_id) errors.order_type_id = "Order Type is required";
     if (!formData.project_scheme_id) errors.project_scheme_id = "Project Scheme is required";
+    if (needsPartnerOption(formData, { required: optionRequired, isNew, initialValues })) {
+        const key = formData.project_price_id ? "project_price_option_id" : "project_price_id";
+        errors[key] = formData.project_price_id
+            ? "Select the Channel Partner option"
+            : "Select a project with a Channel Partner option";
+    }
     if (!formData.project_capacity) errors.project_capacity = "Project Capacity is required";
     if (!formData.price_per_kw) errors.price_per_kw = "Price Per KW is required";
     if (!formData.total_project_value) errors.total_project_value = "Total Project Value is required";

@@ -10,6 +10,7 @@ import { formatDateTime } from "@/utils/dateTime";
 import EmptyState from "@/components/common/EmptyState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { currentMonthKey } from "@/components/common/hrmsFilterDates";
+import useListTableState from "@/hooks/useListTableState";
 import * as hrmsService from "@/services/hrmsService";
 import PayrollRunsFilterPanel from "./components/PayrollRunsFilterPanel";
 
@@ -43,8 +44,8 @@ function monthOptions() {
 
 export default function PayrollRunsPage() {
   const months = useMemo(monthOptions, []);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS, sortBy: "id" });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
 
   const listParams = useMemo(
@@ -199,8 +200,7 @@ export default function PayrollRunsPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
-            initialSortBy="id"
-            initialSortOrder="desc"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconHistory}

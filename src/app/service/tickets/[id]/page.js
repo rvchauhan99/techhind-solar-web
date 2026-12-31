@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import serviceTicketService from "@/services/serviceTicketService";
 import { getReferenceOptions } from "@/services/mastersService";
+import CloseTicketDialog from "./CloseTicketDialog";
 import { 
   IconClipboardData, IconUserPlus, IconMapPin, IconTool, 
   IconPackage, IconReceipt, IconShieldCheck, IconCheck,
@@ -48,6 +49,7 @@ export default function ServiceTicketDetailPage() {
   const [receiptFile, setReceiptFile] = useState(null);
   const [paymentModes, setPaymentModes] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
+  const [closeOpen, setCloseOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -266,7 +268,7 @@ export default function ServiceTicketDetailPage() {
                   </div>
                   <Button 
                     className="bg-emerald-600 hover:bg-emerald-700 shadow-md"
-                    onClick={() => runAction(() => serviceTicketService.closeServiceTicket(id, {}), "Ticket closed successfully")}
+                    onClick={() => setCloseOpen(true)}
                   >
                     Close Ticket
                   </Button>
@@ -354,7 +356,8 @@ export default function ServiceTicketDetailPage() {
                   <div className="space-y-2">
                     <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Existing Requests</h4>
                     {ticket.materialRequests.map((mr) => (
-                      <div key={mr.id} className="flex items-center justify-between bg-slate-50 border border-slate-100 p-2.5 rounded-md">
+                      <div key={mr.id} className="bg-slate-50 border border-slate-100 p-2.5 rounded-md">
+                      <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 text-sm">
                           <span className="font-medium text-slate-700">Req #{mr.id}</span>
                           <Badge variant="outline" className="text-[10px] bg-white">{mr.status}</Badge>
@@ -369,6 +372,15 @@ export default function ServiceTicketDetailPage() {
                             Submit
                           </Button>
                         )}
+                      </div>
+                      <ul className="mt-1.5 space-y-0.5 text-xs text-slate-600">
+                        {(mr.items || []).map((item) => (
+                          <li key={item.id}>
+                            {item.product?.product_name || `Product #${item.product_id}`} — requested {item.quantity}
+                            {item.issued_quantity != null && <span className="font-medium text-slate-800">, used {item.issued_quantity}</span>}
+                          </li>
+                        ))}
+                      </ul>
                       </div>
                     ))}
                   </div>
@@ -511,6 +523,13 @@ export default function ServiceTicketDetailPage() {
           </div>
         </div>
       </AddEditPageShell>
+      <CloseTicketDialog
+        open={closeOpen}
+        onOpenChange={setCloseOpen}
+        ticketId={id}
+        ticketNo={ticket.ticket_no}
+        onClosed={load}
+      />
     </ProtectedRoute>
   );
 }

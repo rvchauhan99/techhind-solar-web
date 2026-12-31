@@ -15,7 +15,7 @@ import {
   IconLock,
   IconBox,
 } from "@tabler/icons-react";
-import { FilterChips, FilterResetIcon } from "@/components/common/FilterCardParts";
+import { FilterChips, FilterDrawerFooter, FilterResetIcon } from "@/components/common/FilterCardParts";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import DateField from "@/components/common/DateField";
@@ -183,6 +183,9 @@ export default function SerializedInventoryReportPage() {
   const handleApply = () => {
     setAppliedFilters(filters);
     setActivePreset(null);
+    // Keep the quick status tab in step with the status picked in the panel.
+    setActiveStatusTab(filters.status?.length === 1 ? filters.status[0] : null);
+    setFiltersOpen(false);
     setRefreshKey((k) => k + 1);
   };
 
@@ -300,12 +303,12 @@ export default function SerializedInventoryReportPage() {
             <FilterResetIcon show={activeCount > 0} onReset={handleReset} />
             </div>
             {filtersOpen && (
-              <ReportFilters
-                filters={filters}
-                onFiltersChange={setFilters}
-                onApply={handleApply}
-                onReset={handleReset}
-              />
+              <>
+                <ReportFilters filters={filters} onFiltersChange={setFilters} />
+                <div className="px-2 pb-1.5">
+                  <FilterDrawerFooter onReset={handleReset} onApply={handleApply} />
+                </div>
+              </>
             )}
           </Card>
 

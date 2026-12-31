@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { LAST_6_MONTHS_VIEW } from "@/utils/lastSixMonths";
 import {
   B2B_STATUS_OPTIONS,
   B2B_PRIORITY_OPTIONS,
@@ -81,6 +82,11 @@ function localYmd(date = new Date()) {
 // ── Date quick presets (work-queue semantics) ─────────────────────────────
 const DATE_PRESETS = [
   {
+    label: "Last 6 Months",
+    // Default: due today or missed in the last 6 months, and open leads with no next follow-up date
+    fn: () => ({ reminder_view: LAST_6_MONTHS_VIEW, next_follow_up_from: "", next_follow_up_to: "" }),
+  },
+  {
     label: "Today",
     // Due today OR open leads with no next follow-up date
     fn: () => ({ reminder_view: "today", next_follow_up_from: "", next_follow_up_to: "" }),
@@ -100,7 +106,7 @@ const DATE_PRESETS = [
   },
   {
     label: "All",
-    // Sentinel so the default Today cannot come back; stripped before API
+    // Sentinel so the default cannot come back; stripped before API
     fn: () => ({ reminder_view: "all", next_follow_up_from: "", next_follow_up_to: "" }),
   },
 ];
@@ -162,7 +168,7 @@ function B2bLeadFollowupPageInner() {
     const merged = { ...EMPTY_PAGE_FILTERS, ...filters, q: q || filters.q || "" };
     if (!merged.reminder_view && !merged.next_follow_up_from && !merged.next_follow_up_to) {
       if (!Object.values(filters).some((v) => v != null && String(v).trim() !== "") && !q) {
-        return { ...merged, reminder_view: "today" };
+        return { ...merged, reminder_view: LAST_6_MONTHS_VIEW };
       }
     }
     return merged;
@@ -230,7 +236,7 @@ function B2bLeadFollowupPageInner() {
       last_called_from: "",
       last_called_to: "",
     });
-    setFilters({ ...EMPTY_PAGE_FILTERS, reminder_view: "today" });
+    setFilters({ ...EMPTY_PAGE_FILTERS, reminder_view: LAST_6_MONTHS_VIEW });
   }, [setFilters]);
 
   const handleExtraChange = useCallback((key, value) => {

@@ -32,8 +32,8 @@ export const APPLICATION_ROWS = [
   ["marital_status", "Marital status", capital],
 ];
 export const SCREENING_ROWS = [
-  ["current_ctc", "Current CTC", formatMoney],
-  ["expected_ctc", "Expected CTC", formatMoney],
+  ["current_ctc", "Current CTC per year", formatMoney],
+  ["expected_ctc", "Expected CTC per year", formatMoney],
   ["in_hand_salary", "Monthly in-hand salary", formatMoney],
   ["notice_period_days", "Notice period", (v) => `${v} days`],
   ["join_timeline", "Can join in", (v) => JOIN_TIMELINES[v] || v],

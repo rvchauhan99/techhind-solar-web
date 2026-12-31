@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { getLast6Months } from "@/utils/lastSixMonths";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { IconFilter, IconPhoneCall } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
@@ -19,11 +20,13 @@ import { Badge } from "@/components/ui/badge";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 const FILTER_KEYS = ["from", "to", "user_id", "outcome"];
-/** URL value for a date the user emptied; a missing date means today. */
+/** URL value for a date the user emptied; a missing date means the default (last 6 months). */
 const NO_DATE = "any";
+/** URL value for From = today, so the Today view is still today when reopened tomorrow. */
+const TODAY = "today";
 
 function MarketingLeadsCallReportPageInner() {
-  const today = moment().format("YYYY-MM-DD");
+  const { from: defaultFrom, to: today } = getLast6Months();
   const {
     page,
     limit,
@@ -38,12 +41,24 @@ function MarketingLeadsCallReportPageInner() {
     setFilters,
   } = useListingQueryState({ defaultLimit: 10, filterKeys: FILTER_KEYS, remember: true });
   const filters = useMemo(() => {
-    const readDate = (value) => (value === NO_DATE ? "" : value || today);
-    return { ...urlFilters, from: readDate(urlFilters.from), to: readDate(urlFilters.to) };
-  }, [urlFilters, today]);
-  // Today is not written, so the page opens on the current day tomorrow as well.
-  const setDate = (key, value) =>
-    setFilters({ [key]: value === today ? "" : value || NO_DATE });
+    const readDate = (value, fallback) => {
+      if (value === NO_DATE) return "";
+      if (value === TODAY) return today;
+      return value || fallback;
+    };
+    return {
+      ...urlFilters,
+      from: readDate(urlFilters.from, defaultFrom),
+      to: readDate(urlFilters.to, today),
+    };
+  }, [urlFilters, defaultFrom, today]);
+  // The default dates are not written, so the page follows the calendar tomorrow as well.
+  const setDate = (key, value) => {
+    let next = value || NO_DATE;
+    if (value === (key === "from" ? defaultFrom : today)) next = "";
+    else if (value === today) next = TODAY;
+    setFilters({ [key]: next });
+  };
   const [summary, setSummary] = useState([]);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [userOptions, setUserOptions] = useState([]);
@@ -119,16 +134,9 @@ function MarketingLeadsCallReportPageInner() {
     loadSummary();
   };
 
-  const handleResetToToday = () => {
-    const todayStr = moment().format("YYYY-MM-DD");
-    const next = {
-      from: todayStr,
-      to: todayStr,
-      user_id: "",
-      outcome: "",
-    };
-    setFilters({ from: "", to: "", user_id: "", outcome: "" });
-    loadSummary(next);
+  const handleQuickRange = (from) => {
+    setFilters({ from: from === today ? TODAY : "", to: "", user_id: "", outcome: "" });
+    loadSummary({ from, to: today, user_id: "", outcome: "" });
   };
 
   const columns = [
@@ -203,7 +211,16 @@ function MarketingLeadsCallReportPageInner() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={handleResetToToday}
+                onClick={() => handleQuickRange(defaultFrom)}
+                className="gap-1.5 h-8"
+                disabled={loadingSummary}
+              >
+                Last 6 Months
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleQuickRange(today)}
                 className="gap-1.5 h-8"
                 disabled={loadingSummary}
               >

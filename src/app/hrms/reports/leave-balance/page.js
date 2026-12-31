@@ -21,6 +21,7 @@ import PaginationControls from "@/components/common/PaginationControls";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { balanceHint } from "@/app/hrms/leave-types/leaveRules";
 import CarryForwardDialog from "./components/CarryForwardDialog";
@@ -88,10 +89,10 @@ export default function HrmsLeaveBalanceReportPage() {
 
 function Report({ years }) {
   const defaults = { ...DEFAULT_FILTERS, fy_year: years.current };
-  const [filters, setFilters] = useState(defaults);
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(50);
+  const { filters, setFilters, q, setQ, page, setPage, limit, setLimit, fitPage } = useListTableState({
+    defaultLimit: 50,
+    filters: defaults,
+  });
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState([]);
@@ -129,6 +130,7 @@ function Report({ years }) {
           limit,
         }
       );
+      fitPage(Number(payload.meta?.total) || 0);
     } catch (err) {
       toastErrorFromApi(err, "Load failed");
       setRows([]);
@@ -138,7 +140,7 @@ function Report({ years }) {
     } finally {
       setLoading(false);
     }
-  }, [filters, q, page, limit]);
+  }, [filters, q, page, limit, fitPage]);
 
   useEffect(() => {
     load();
@@ -170,26 +172,22 @@ function Report({ years }) {
       fy_year: next?.fy_year ? String(next.fy_year) : years.current,
       employee_status: next?.employee_status || "active",
     });
-    setPage(1);
   };
 
   const handleResetFilters = () => {
     setFilters(defaults);
     setQ("");
-    setPage(1);
   };
 
   const handleRemoveFilter = (key) => {
     if (key === "q") {
       setQ("");
-      setPage(1);
       return;
     }
     setFilters((prev) => ({
       ...prev,
       [key]: key === "fy_year" ? years.current : key === "employee_status" ? "active" : "",
     }));
-    setPage(1);
   };
 
   const onExport = async () => {
@@ -238,10 +236,7 @@ function Report({ years }) {
         quickSearch={q}
         fyYearOptions={years.options}
         activeCount={advancedActiveCount}
-        onQuickSearch={(v) => {
-          setQ(v);
-          setPage(1);
-        }}
+        onQuickSearch={setQ}
         onApply={handleApplyFilters}
         onReset={handleResetFilters}
         onRemove={handleRemoveFilter}
@@ -434,10 +429,7 @@ function Report({ years }) {
             rowsPerPage={limit}
             totalCount={Number(meta.total) || 0}
             onPageChange={(zeroBased) => setPage(zeroBased + 1)}
-            onRowsPerPageChange={(next) => {
-              setLimit(next);
-              setPage(1);
-            }}
+            onRowsPerPageChange={setLimit}
             rowsPerPageOptions={[20, 50, 100, 200]}
           />
         </div>

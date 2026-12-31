@@ -37,6 +37,7 @@ const TRANSACTION_TYPE_LABELS = {
   B2B_SHIPMENT_OUT: "B2B Shipment Out",
   B2B_SHIPMENT_CANCEL_IN: "B2B Shipment Cancel",
   B2B_SHIPMENT_RETURN_IN: "B2B Shipment Return",
+  SERVICE_TICKET_OUT: "Service Ticket Out",
 };
 
 const getTransactionLabel = (transactionType) =>

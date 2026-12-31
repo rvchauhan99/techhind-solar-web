@@ -9,13 +9,22 @@ import FormField from "@/components/common/FormField";
 import Input from "@/components/common/Input";
 import Select, { MenuItem } from "@/components/common/Select";
 import DateField from "@/components/common/DateField";
+import HolidayBranchPicker, {
+  ALL_BRANCHES,
+  CHOSEN_BRANCHES,
+  branchIdsPayload,
+  branchScopeError,
+} from "./components/HolidayBranchPicker";
 import { preventEnterSubmit } from "@/lib/preventEnterSubmit";
 
-const EMPTY = { holiday_date: "", title: "", status: "active" };
+const EMPTY = { holiday_date: "", title: "", status: "active", scope: ALL_BRANCHES, branchIds: [] };
 
 function toFormState(row) {
   if (!row) return { ...EMPTY };
+  const branchIds = (row.branch_ids || []).map(Number);
   return {
+    scope: branchIds.length ? CHOSEN_BRANCHES : ALL_BRANCHES,
+    branchIds,
     holiday_date: row.holiday_date ? String(row.holiday_date).slice(0, 10) : "",
     title: row.title || "",
     status: row.status || "active",
@@ -28,6 +37,7 @@ function toFormState(row) {
  * add and edit routes so the field logic lives in exactly one place.
  *
  * @param {Object|null} [defaultValues] - Row to edit; omit for create mode
+ * @param {Array} [branches] - Branches with their state (useHolidayBranches)
  * @param {function(Object): void} [onSubmit] - Called with the payload on valid submit
  * @param {boolean} [loading] - Parent-driven saving state
  * @param {string|null} [serverError] - Parent-driven API error message
@@ -38,6 +48,7 @@ function toFormState(row) {
  */
 export default function HolidayForm({
   defaultValues = null,
+  branches = [],
   onSubmit,
   loading = false,
   serverError = null,
@@ -77,9 +88,16 @@ export default function HolidayForm({
     const errs = {};
     if (!form.holiday_date) errs.holiday_date = "Date is required";
     if (!form.title.trim()) errs.title = "Title is required";
+    const branchError = branchScopeError(form.scope, form.branchIds);
+    if (branchError) errs.branch_ids = branchError;
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    onSubmit?.({ holiday_date: form.holiday_date, title: form.title.trim(), status: form.status });
+    onSubmit?.({
+      holiday_date: form.holiday_date,
+      title: form.title.trim(),
+      status: form.status,
+      branch_ids: branchIdsPayload(form.scope, form.branchIds),
+    });
   };
 
   return (
@@ -88,7 +106,7 @@ export default function HolidayForm({
         <FormSection
           variant={variant}
           title="Holiday"
-          description="Date, name and whether it counts as a company holiday"
+          description="Date, name, branches and whether it counts as a holiday"
         >
           <FormGrid cols={2}>
             <FormField>
@@ -128,6 +146,18 @@ export default function HolidayForm({
                 <MenuItem value="inactive">Inactive</MenuItem>
               </Select>
             </FormField>
+            <HolidayBranchPicker
+              branches={branches}
+              scope={form.scope}
+              branchIds={form.branchIds}
+              onChange={(next) => {
+                setForm((f) => ({ ...f, ...next }));
+                setErrors((p) => ({ ...p, branch_ids: undefined, holiday_date: undefined }));
+                if (serverError) onClearServerError();
+              }}
+              error={errors.branch_ids}
+              disabled={loading}
+            />
           </FormGrid>
         </FormSection>
         {hideActions ? null : (

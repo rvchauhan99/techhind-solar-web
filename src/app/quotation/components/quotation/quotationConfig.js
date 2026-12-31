@@ -64,6 +64,8 @@ export function getInitialTechnicalRemarks(overrides = {}) {
  */
 export function getProjectDrivenResetPatch() {
     return {
+        project_price_option_id: "",
+        project_option_snapshot: null,
         project_capacity: "",
         price_per_kw: "",
         total_project_value: "",
@@ -201,6 +203,8 @@ export function getInitialFormData(user, overrides = {}) {
         order_type_id: "",
         project_scheme_id: "",
         project_price_id: "",
+        project_price_option_id: "",
+        project_option_snapshot: null,
         project_capacity: "",
         price_per_kw: "",
         total_project_value: "",

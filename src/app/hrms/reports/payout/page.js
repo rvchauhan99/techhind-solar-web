@@ -14,6 +14,7 @@ import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import EmptyState from "@/components/common/EmptyState";
 import { currentMonthKey } from "@/components/common/hrmsFilterDates";
+import useListTableState from "@/hooks/useListTableState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
@@ -56,8 +57,12 @@ function buildApiParams(filters, q) {
 
 export default function PayoutReportPage() {
   const monthOpts = useMemo(monthOptions, []);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: EMPTY_FILTERS,
+    sortBy: "net_amount",
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(null);
@@ -267,8 +272,7 @@ export default function PayoutReportPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
-            initialSortBy="net_amount"
-            initialSortOrder="desc"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconCash}
