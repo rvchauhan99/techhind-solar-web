@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import {
@@ -16,9 +16,9 @@ import {
 } from "@tabler/icons-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import LeadListFilterPanel from "@/components/common/LeadListFilterPanel";
-import { getDefaultFilterLast30Days } from "@/components/common/LeadListFilterPanel";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { getLast6MonthsQuery, useLast6MonthsRange } from "@/hooks/useLast6MonthsRange";
 import ListView from "./ListView";
 import KanbanBoard from "./KanbanBoard";
 import marketingLeadsService from "@/services/marketingLeadsService";
@@ -27,13 +27,7 @@ import { toast } from "sonner";
 
 import { usePageHeader } from "@/components/layout/nav/NavContext";
 const PAGE_QUERY_KEYS = ["view", "range", ...MARKETING_LEAD_FILTER_KEYS];
-/** `range` value: the dates are the automatic last 30 days, not picked by the user. */
-const LAST_30_DAYS = "last30";
-
-function getFirstVisitQuery() {
-  const { created_from, created_to } = getDefaultFilterLast30Days();
-  return new URLSearchParams({ created_from, created_to, range: LAST_30_DAYS }).toString();
-}
+const getFirstVisitQuery = () => getLast6MonthsQuery("created_from", "created_to");
 
 function MarketingLeadsPageInner() {
   // Title lives in the global top bar (breadcrumb).
@@ -88,13 +82,12 @@ function MarketingLeadsPageInner() {
     return apiFilters;
   }, [filters, buildApiFilters]);
 
-  // Remembered from an earlier day: move the automatic range up to today.
-  useEffect(() => {
-    if (urlFilters.range !== LAST_30_DAYS) return;
-    const { created_from, created_to } = getDefaultFilterLast30Days();
-    if (created_to !== urlFilters.created_to) setFilters({ created_from, created_to }, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useLast6MonthsRange({
+    filters: urlFilters,
+    setFilters,
+    fromKey: "created_from",
+    toKey: "created_to",
+  });
 
   const handleApply = useCallback(
     (values) => {

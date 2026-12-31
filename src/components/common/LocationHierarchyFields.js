@@ -45,18 +45,20 @@ export function locationChanged(values = {}, initial = {}) {
 /**
  * Validation for the chain. New records: District, Taluka and Pincode are required (Village optional).
  * Existing records: only when the address was changed, so an old record can be saved untouched.
+ * required: false (Marketing Leads) = every level is optional; only a typed pincode is checked.
  * @returns {object} errors keyed by field name
  */
-export function validateLocationHierarchy(values = {}, { isNew = true, initialValues = {}, names: namesProp } = {}) {
+export function validateLocationHierarchy(values = {}, { isNew = true, initialValues = {}, names: namesProp, required = true } = {}) {
   const names = { ...DEFAULT_NAMES, ...(namesProp || {}) };
   const errors = {};
   if (!isIndiaCountry(values[names.country])) return errors;
   if (!isNew && !locationChanged(values, initialValues)) return errors;
-  if (blank(values[names.district_id])) errors[names.district_id] = "District is required";
-  if (blank(values[names.taluka_id])) errors[names.taluka_id] = "Taluka is required";
+  if (required && blank(values[names.district_id])) errors[names.district_id] = "District is required";
+  if (required && blank(values[names.taluka_id])) errors[names.taluka_id] = "Taluka is required";
   const pin = String(values[names.pincode] ?? "").trim();
-  if (!pin) errors[names.pincode] = "Pincode is required";
-  else if (!PIN_RE.test(pin)) errors[names.pincode] = "Enter a 6-digit pincode";
+  if (!pin) {
+    if (required) errors[names.pincode] = "Pincode is required";
+  } else if (!PIN_RE.test(pin)) errors[names.pincode] = "Enter a 6-digit pincode";
   return errors;
 }
 

@@ -17,7 +17,6 @@ import PaginationControls from "@/components/common/PaginationControls";
 import DetailsSidebar from "@/components/common/DetailsSidebar";
 import FollowupListFilterPanel, {
   EMPTY_VALUES as FOLLOWUP_FILTER_EMPTY_VALUES,
-  getDefaultTodayFilter,
   localCalendarDate,
 } from "@/components/common/FollowupListFilterPanel";
 import followupService from "@/services/followupService";
@@ -26,6 +25,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { FilterResetIcon } from "@/components/common/FilterCardParts";
 import ListingPageContainer from "@/components/common/ListingPageContainer";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { getLast6Months, isLast6Months } from "@/utils/lastSixMonths";
 import { formatDate } from "@/utils/dataTableUtils";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@mui/material";
@@ -54,7 +54,14 @@ const COLUMN_FILTER_KEYS = [
   "followup_created_at_op",
 ];
 
+/** Default: reminders of today and of the last 6 months. */
+const last6MonthsFilter = () => {
+  const { from, to } = getLast6Months();
+  return { followup_next_reminder_from: from, followup_next_reminder_to: to, reminder_view: "" };
+};
+
 const DATE_PRESETS = [
+  { label: "Last 6 Months", value: "last6m", fn: last6MonthsFilter },
   { label: "Today", value: "today", fn: () => { const d = localCalendarDate(0); return { followup_next_reminder_from: d, followup_next_reminder_to: d, reminder_view: "" }; } },
   { label: "Overdue", value: "overdue", fn: () => ({ reminder_view: "overdue", followup_next_reminder_from: "", followup_next_reminder_to: "" }) },
   { label: "Tomorrow", value: "tomorrow", fn: () => { const s = localCalendarDate(1); return { followup_next_reminder_from: s, followup_next_reminder_to: s, reminder_view: "" }; } },
@@ -88,29 +95,26 @@ export default function FollowupPage() {
   const [activePreset, setActivePreset] = useState(null);
   const hasSetDefaultRef = useRef(false);
 
+  const showsLast6Months =
+    filters.followup_next_reminder_to === localCalendarDate(0) &&
+    isLast6Months(filters.followup_next_reminder_from, filters.followup_next_reminder_to);
+
   const effectiveActivePreset = useMemo(() => {
     if (activePreset) return activePreset;
+    if (showsLast6Months) return "Last 6 Months";
     if (filters.reminder_view === "overdue") return "Overdue";
     const todayStr = localCalendarDate(0);
     if (filters.followup_next_reminder_from === todayStr && filters.followup_next_reminder_to === todayStr) return "Today";
     const tomorrowStr = localCalendarDate(1);
     if (filters.followup_next_reminder_from === tomorrowStr && filters.followup_next_reminder_to === tomorrowStr) return "Tomorrow";
     if (filters.reminder_view === "custom" || filters.followup_next_reminder_from || filters.followup_next_reminder_to) return "Custom";
-    return "Today";
-  }, [activePreset, filters]);
+    return "Last 6 Months";
+  }, [activePreset, filters, showsLast6Months]);
 
-  const applyDefaultToday = useCallback(() => {
-    const todayStr = localCalendarDate(0);
+  const applyDefaultRange = useCallback(() => {
     // Preserve current page when seeding default date filters (do not wipe ?page=)
-    setFilters(
-      {
-        followup_next_reminder_from: todayStr,
-        followup_next_reminder_to: todayStr,
-        reminder_view: "",
-      },
-      false
-    );
-    setActivePreset("Today");
+    setFilters(last6MonthsFilter(), false);
+    setActivePreset("Last 6 Months");
   }, [setFilters]);
 
   useEffect(() => {
@@ -119,9 +123,9 @@ export default function FollowupPage() {
     const hasReminderView = filters.reminder_view;
     if (!hasReminder && !hasReminderView) {
       hasSetDefaultRef.current = true;
-      applyDefaultToday();
+      applyDefaultRange();
     }
-  }, [filters.followup_next_reminder_from, filters.followup_next_reminder_to, filters.reminder_view, applyDefaultToday]);
+  }, [filters.followup_next_reminder_from, filters.followup_next_reminder_to, filters.reminder_view, applyDefaultRange]);
 
   const handlePreset = useCallback(
     (preset) => {
@@ -148,14 +152,9 @@ export default function FollowupPage() {
   );
 
   const handleClearFilters = useCallback(() => {
-    const todayStr = localCalendarDate(0);
     const allEmpty = Object.fromEntries(COLUMN_FILTER_KEYS.map((k) => [k, ""]));
-    setFilters({
-      ...allEmpty,
-      followup_next_reminder_from: todayStr,
-      followup_next_reminder_to: todayStr,
-    });
-    setActivePreset("Today");
+    setFilters({ ...allEmpty, ...last6MonthsFilter() });
+    setActivePreset("Last 6 Months");
     setFilterPanelOpen(false);
   }, [setFilters]);
 
@@ -569,7 +568,8 @@ export default function FollowupPage() {
             page={page}
             limit={limit}
             q={q}
-            sortBy={sortBy || "id"}
+            // Last 6 months: today's reminders first, then back in time.
+            sortBy={sortBy || (showsLast6Months ? "next_reminder" : "id")}
             sortOrder={sortOrder || "DESC"}
             onPageChange={(zeroBased) => setPage(zeroBased + 1)}
             onRowsPerPageChange={setLimit}

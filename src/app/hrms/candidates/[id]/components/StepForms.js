@@ -177,7 +177,7 @@ export function ScreeningStep({ candidate, onHold, canEdit, onDone }) {
   const { busy, save } = useSave(onDone);
   const send = (status) => hrmsService.patchCandidateEval(candidate.id, { section: "hr", ...f.body(), ...(status ? { status } : {}) });
   const missing = !(Number(f.values.expected_ctc) > 0)
-    ? "Fill in the expected CTC"
+    ? "Fill in the expected CTC per year"
     : f.values.notice_period_days === ""
       ? "Fill in the notice period (0 if none)"
       : "";
@@ -194,8 +194,8 @@ export function ScreeningStep({ candidate, onHold, canEdit, onDone }) {
       extra={<SaveForLater busy={busy === "later"} onClick={() => save("later", () => send(), "Saved")} />}
     >
       <FormGrid cols={2}>
-        <Text f={f} name="current_ctc" label="Current CTC" clean={money} inputMode="decimal" />
-        <Text f={f} name="expected_ctc" label="Expected CTC" clean={money} inputMode="decimal" required />
+        <Text f={f} name="current_ctc" label="Current CTC per year" clean={money} inputMode="decimal" />
+        <Text f={f} name="expected_ctc" label="Expected CTC per year" clean={money} inputMode="decimal" required />
         <Text f={f} name="notice_period_days" label="Notice period (days)" clean={digits} inputMode="numeric" required />
         <Choice f={f} name="join_timeline" label="Can join in" options={Object.entries(JOIN_TIMELINES)} />
         <Text f={f} name="why_this_job" label="Reason for change" area wide />

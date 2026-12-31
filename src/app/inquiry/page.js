@@ -9,6 +9,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import CsvImportDialog from "@/components/common/CsvImportDialog";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { getLast6MonthsQuery, useLast6MonthsRange } from "@/hooks/useLast6MonthsRange";
 import { useRouter } from "next/navigation";
 import inquiryService from "@/services/inquiryService";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,12 +36,15 @@ const INQUIRY_IMPORT_GUIDELINES = [
 /** Everything of this page that is kept in the URL; `q` is handled by the hook itself. */
 const PAGE_QUERY_KEYS = [
   "view",
+  "range",
   "is_dead",
   ...INQUIRY_FILTER_KEYS.filter((k) => k !== "q"),
   // Set by the Analysis page links.
   "next_reminder_date_from",
   "next_reminder_date_to",
 ];
+
+const getFirstVisitQuery = () => getLast6MonthsQuery("date_of_inquiry_from", "date_of_inquiry_to");
 
 function InquiryPageInner() {
   // Title lives in the global top bar (breadcrumb).
@@ -69,6 +73,12 @@ function InquiryPageInner() {
     remember: true,
     keepOnClear: ["view", "is_dead"],
   });
+  useLast6MonthsRange({
+    filters,
+    setFilters,
+    fromKey: "date_of_inquiry_from",
+    toKey: "date_of_inquiry_to",
+  });
   const showDeadOnly = filters.is_dead === "true";
   // Kanban has no Dead or Converted column, so links with those open the list.
   const view =
@@ -77,6 +87,7 @@ function InquiryPageInner() {
   const filterValues = useMemo(() => {
     const values = { ...filters, q };
     delete values.view;
+    delete values.range;
     delete values.is_dead;
     return values;
   }, [filters, q]);
@@ -127,9 +138,13 @@ function InquiryPageInner() {
 
   const handleFilterApply = useCallback((values) => {
     setFilterPanelOpen(false);
+    const sameDates =
+      (values.date_of_inquiry_from || "") === filters.date_of_inquiry_from &&
+      (values.date_of_inquiry_to || "") === filters.date_of_inquiry_to;
+    const changed = setFilters({ ...values, view, range: sameDates ? filters.range : "" });
     // Same filters applied again: reload the data.
-    if (!setFilters({ ...values, view })) setReloadTrigger((prev) => prev + 1);
-  }, [setFilters, view]);
+    if (!changed) setReloadTrigger((prev) => prev + 1);
+  }, [setFilters, view, filters.date_of_inquiry_from, filters.date_of_inquiry_to, filters.range]);
 
   const handleFilterClear = useCallback(() => {
     clearFilters({ keepQuickSearch: false });
@@ -277,7 +292,7 @@ function InquiryPageInner() {
 
 export default function InquiryPage() {
   return (
-    <ListingMemory path="/inquiry">
+    <ListingMemory path="/inquiry" getDefaultQuery={getFirstVisitQuery}>
       <InquiryPageInner />
     </ListingMemory>
   );

@@ -127,6 +127,9 @@ export const exportPayoutReport = (params) =>
 export const listHolidays = (params) =>
   apiClient.get("/hrms/holidays", { params }).then((r) => r.data);
 
+export const getHolidayMeta = () =>
+  apiClient.get("/hrms/holidays/meta").then((r) => r.data);
+
 export const getHoliday = (id) =>
   apiClient.get(`/hrms/holidays/${id}`).then((r) => r.data);
 
@@ -183,6 +186,13 @@ export const createAttendanceRequest = (payload) =>
 
 export const decideAttendanceRequest = (id, payload) =>
   apiClient.post(`/hrms/attendance-requests/${id}/decide`, payload).then((r) => r.data);
+
+/** Own monthly correction limit; needs no access to Attendance Settings. */
+export const getMyAttendanceRequestQuota = () =>
+  apiClient.get("/hrms/attendance-requests/quota", { _silent403: true }).then((r) => r.data);
+
+export const correctAttendanceRequestTime = (id, payload) =>
+  apiClient.post(`/hrms/attendance-requests/${id}/correct-time`, payload).then((r) => r.data);
 
 export const listAttendanceReport = (params) =>
   apiClient.get("/hrms/reports/attendance", { params }).then((r) => r.data);
@@ -852,6 +862,7 @@ const hrmsService = {
   solveSalaryQuery,
   exportPayoutReport,
   listHolidays,
+  getHolidayMeta,
   getHoliday,
   createHoliday,
   updateHoliday,
@@ -871,6 +882,8 @@ const hrmsService = {
   listAttendanceRequests,
   createAttendanceRequest,
   decideAttendanceRequest,
+  getMyAttendanceRequestQuota,
+  correctAttendanceRequestTime,
   listAttendanceReport,
   exportAttendanceReport,
   listLeaves,

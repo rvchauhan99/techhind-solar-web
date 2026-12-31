@@ -11,18 +11,26 @@ import Select, { MenuItem } from "@/components/common/Select";
 import Checkbox from "@/components/common/Checkbox";
 import SalaryBreakup from "@/app/hrms/components/salary/SalaryBreakup";
 import SalaryNotice from "@/app/hrms/components/salary/SalaryNotice";
+import SalaryRuleNotices from "@/app/hrms/components/salary/SalaryRuleNotices";
 import useSalaryPreview from "@/app/hrms/components/salary/useSalaryPreview";
-import { labelOf, monthLabel, num, rupees } from "@/app/hrms/components/salary/salaryFields";
+import { labelOf, monthLabel, num, ruleHints, rupees } from "@/app/hrms/components/salary/salaryFields";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 
-const WAYS = [
-  { value: "gross_per_month", label: "New gross per month", field: "New gross per month" },
-  { value: "increase_pct", label: "Increase by %", field: "Increase (%)" },
-  { value: "increase_amount", label: "Increase by ₹", field: "Increase per month (₹)" },
-  { value: "ctc_per_annum", label: "New CTC per year", field: "New CTC per year" },
-];
-const EMPTY = { month: "", way: "gross_per_month", value: "", resetManual: false };
+/** Ways to type the new salary; what the Salary Rules start from (CTC or gross) comes first. */
+function waysFor(byCtc) {
+  const what = byCtc ? "CTC" : "gross";
+  const gross = { value: "gross_per_month", label: "New gross per month", field: "New gross per month" };
+  const ctc = { value: "ctc_per_month", label: "New CTC per month", field: "New CTC per month" };
+  return [
+    byCtc ? ctc : gross,
+    { value: "increase_pct", label: `Increase ${what} by %`, field: `Increase in ${what} (%)` },
+    { value: "increase_amount", label: `Increase ${what} by ₹`, field: `Increase in ${what} per month (₹)` },
+    { value: "ctc_per_annum", label: "New CTC per year", field: "New CTC per year" },
+    byCtc ? gross : ctc,
+  ];
+}
+const EMPTY = { month: "", way: "", value: "", resetManual: false };
 
 function CompareRow({ label, before, after }) {
   const change = num(after) - num(before);
@@ -39,23 +47,25 @@ function CompareRow({ label, before, after }) {
 }
 
 /** New salary from a chosen month: shows old and new side by side before anything is saved. */
-export default function IncrementSection({ employeeId, disabled = false, disabledReason = "", onApplied }) {
+export default function IncrementSection({ employeeId, byCtc = false, disabled = false, disabledReason = "", onApplied }) {
+  const ways = useMemo(() => waysFor(byCtc), [byCtc]);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const way = ways.find((w) => w.value === form.way) || ways[0];
 
   const body = useMemo(() => {
     if (disabled || !(num(form.value) > 0)) return null;
     return {
-      [form.way]: num(form.value),
+      [way.value]: num(form.value),
+      increase_on: byCtc ? "ctc" : "gross",
       effective_month: form.month || undefined,
       ...(form.resetManual ? { manual: {} } : {}),
     };
-  }, [disabled, form]);
+  }, [disabled, form, way, byCtc]);
   const { preview, error, pending } = useSalaryPreview(
     body ? { ...body, employee_id: Number(employeeId), purpose: "increment" } : null
   );
-  const way = WAYS.find((w) => w.value === form.way);
   const manual = Object.fromEntries((preview?.manual || []).map((f) => [f, preview.amounts[f]]));
 
   const apply = async () => {
@@ -98,11 +108,11 @@ export default function IncrementSection({ employeeId, disabled = false, disable
               <Select
                 label="How"
                 name="increment_way"
-                value={form.way}
+                value={way.value}
                 clearable={false}
-                onChange={(e) => setForm((f) => ({ ...f, way: e.target.value || WAYS[0].value, value: "" }))}
+                onChange={(e) => setForm((f) => ({ ...f, way: e.target.value, value: "" }))}
               >
-                {WAYS.map((w) => (
+                {ways.map((w) => (
                   <MenuItem key={w.value} value={w.value}>{w.label}</MenuItem>
                 ))}
               </Select>
@@ -120,6 +130,7 @@ export default function IncrementSection({ employeeId, disabled = false, disable
           </FormGrid>
 
           {error ? <SalaryNotice tone="error">{error}</SalaryNotice> : null}
+          <SalaryRuleNotices preview={preview} />
 
           {preview ? (
             <>
@@ -162,7 +173,12 @@ export default function IncrementSection({ employeeId, disabled = false, disable
               ) : null}
               <details className="text-sm">
                 <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Show the full new breakup</summary>
-                <SalaryBreakup className="mt-2" amounts={preview.amounts} manual={manual} />
+                <SalaryBreakup
+                  className="mt-2"
+                  amounts={preview.amounts}
+                  manual={manual}
+                  hints={ruleHints(preview.rules, { pf: preview.pf_applicable, isIntern: preview.is_intern })}
+                />
               </details>
             </>
           ) : null}

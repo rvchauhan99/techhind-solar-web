@@ -47,6 +47,8 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
     });
     const [ratingOptions, setRatingOptions] = useState([]);
     const [paymentTypeOptions, setPaymentTypeOptions] = useState([]);
+    // Platform config: Channel Partner lists only users whose manager is the selected Handled By.
+    const [partnerUnderHandledBy, setPartnerUnderHandledBy] = useState(false);
 
     const isEdit = useMemo(() => !!defaultValues?.id, [defaultValues]);
 
@@ -84,6 +86,7 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
                 });
                 const payload = constantsRes?.result || constantsRes;
                 setRatingOptions(payload?.ratings || []);
+                setPartnerUnderHandledBy(payload?.channel_partner_under_handled_by_only === true);
                 const paymentTypesRaw = payload?.paymentTypes || [];
                 const normalizedPaymentTypes = Array.isArray(paymentTypesRaw)
                     ? paymentTypesRaw.map((p) =>
@@ -253,9 +256,14 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
             }
         }
 
+        const clearsPartner =
+            partnerUnderHandledBy &&
+            name === "handled_by" &&
+            String(processedValue ?? "") !== String(formData.handled_by ?? "");
+
         if (name === "handled_by" || name === "channel_partner") {
             const nextHandledBy = name === "handled_by" ? processedValue : formData.handled_by;
-            const nextChannelPartner = name === "channel_partner" ? processedValue : formData.channel_partner;
+            const nextChannelPartner = name === "channel_partner" ? processedValue : clearsPartner ? "" : formData.channel_partner;
             const cpError = channelPartnerMustDifferFromHandledBy(nextHandledBy, nextChannelPartner);
             setErrors((prev) => {
                 const updated = { ...prev };
@@ -268,7 +276,7 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
             });
         }
 
-        setFormData({ ...formData, [name]: processedValue });
+        setFormData({ ...formData, [name]: processedValue, ...(clearsPartner ? { channel_partner: "" } : {}) });
         if (
             errors[name] &&
             name !== "mobile_number" &&
@@ -459,14 +467,29 @@ export default function InquiryForm({ defaultValues = {}, onSubmit, loading }) {
                             required
                         />
                         <AutocompleteField
+                            key={partnerUnderHandledBy ? `channel-partner-${formData.handled_by}` : "channel-partner"}
                             name="channel_partner"
                             label="Channel Partner"
-                            asyncLoadOptions={(q) => getReferenceOptionsSearch("user.model", { q, limit: 20, status: "active" })}
+                            asyncLoadOptions={(q) =>
+                                getReferenceOptionsSearch("user.model", {
+                                    q,
+                                    limit: 20,
+                                    status: "active",
+                                    ...(partnerUnderHandledBy ? { manager_id: formData.handled_by } : {}),
+                                })
+                            }
+                            disabled={partnerUnderHandledBy && !formData.handled_by}
                             referenceModel="user.model"
                             getOptionLabel={getOptionLabel}
                             value={formData.channel_partner ? { id: formData.channel_partner } : null}
                             onChange={(e, newValue) => handleChange({ target: { name: "channel_partner", value: newValue?.id ?? "" } })}
-                            placeholder="Type to search..."
+                            placeholder={
+                                !partnerUnderHandledBy
+                                    ? "Type to search..."
+                                    : formData.handled_by
+                                        ? "Users under Handled By"
+                                        : "Select Handled By first"
+                            }
                             error={!!errors.channel_partner}
                             helperText={errors.channel_partner}
                         />

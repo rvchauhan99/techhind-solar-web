@@ -17,6 +17,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import SalaryBreakup from "@/app/hrms/components/salary/SalaryBreakup";
 import SalaryNotice from "@/app/hrms/components/salary/SalaryNotice";
+import SalaryRuleNotices from "@/app/hrms/components/salary/SalaryRuleNotices";
 import useSalaryPreview from "@/app/hrms/components/salary/useSalaryPreview";
 import {
   COMPONENTS,
@@ -25,6 +26,7 @@ import {
   EMPLOYER_PF,
   monthLabel,
   num,
+  ruleHints,
   rupees,
   salaryTotals,
 } from "@/app/hrms/components/salary/salaryFields";
@@ -40,12 +42,23 @@ const ALL_FIELDS = COMPONENTS.map((c) => c.field);
 const EARNING_FIELDS = EARNINGS.map((c) => c.field);
 const omit = (map, fields) => Object.fromEntries(Object.entries(map).filter(([k]) => !fields.includes(k)));
 
+/** The salary can be typed in any of these; the other two are always calculated. */
+const BASES = {
+  ctc_month: { label: "CTC per month", send: "ctc_per_month" },
+  ctc: { label: "CTC per year", send: "ctc_per_annum" },
+  gross: { label: "Gross per month", send: "gross_per_month" },
+};
+const isByCtc = (context) => context?.rules?.pct_basis === "ctc" && !context?.is_intern;
+const round2 = (v) => Math.round(num(v) * 100) / 100;
+
 /** What HR typed. `basis` is the amount everything else is worked out from. */
 function formFrom(current, context) {
+  const byCtc = isByCtc(context) && (current || !num(context?.suggested_gross));
   return {
     dirty: !current && num(context?.suggested_gross) > 0,
-    basis: "gross",
+    basis: byCtc ? "ctc_month" : "gross",
     gross: current ? String(num(current.total_a)) : String(context?.suggested_gross ?? ""),
+    ctc_month: current ? String(round2(num(current.total_a) + num(current.total_b))) : "",
     ctc: "",
     pf: Boolean(context?.pf_applicable),
     manual: current?.calc ? pick(current, current.calc.manual || []) : {},
@@ -89,9 +102,9 @@ export default function HrmsEmployeeAnnexurePage() {
     if (!form?.dirty) return null;
     const manual = Object.fromEntries(Object.entries(form.manual).filter(([, v]) => v !== ""));
     const allTyped = EARNING_FIELDS.every((f) => manual[f] !== undefined);
-    const basis = form.basis === "ctc" ? { ctc_per_annum: num(form.ctc) } : { gross_per_month: num(form.gross) };
-    if (!allTyped && !(Object.values(basis)[0] > 0) && !Object.keys(manual).length) return null;
-    return { ...(allTyped ? {} : basis), manual, pf_applicable: form.pf };
+    const amount = num(form[form.basis]);
+    if (!allTyped && !(amount > 0) && !Object.keys(manual).length) return null;
+    return { ...(allTyped ? {} : { [BASES[form.basis].send]: amount }), manual, pf_applicable: form.pf };
   }, [form]);
   const { preview, error, pending } = useSalaryPreview(body ? { ...body, employee_id: Number(id) } : null);
 
@@ -134,7 +147,9 @@ export default function HrmsEmployeeAnnexurePage() {
     }));
   const setPf = (pf) =>
     setForm((f) => ({ ...f, dirty: true, pf, manual: omit(manualBase(f), [EMPLOYEE_PF, EMPLOYER_PF]) }));
-  const recalculate = () => setForm((f) => ({ ...f, dirty: true, basis: "gross", manual: {} }));
+  // Totals that do not add up give no reliable CTC, so the gross is the starting point then.
+  const recalculate = () =>
+    setForm({ ...formFrom(current, context), ...(review?.problem ? { basis: "gross" } : {}), dirty: true, manual: {} });
   const keepAmounts = () => setForm((f) => ({ ...f, dirty: true, manual: pick(current, ALL_FIELDS) }));
 
   const onSave = async (e) => {
@@ -150,6 +165,13 @@ export default function HrmsEmployeeAnnexurePage() {
       setSaving(false);
     }
   };
+
+  const fields = isByCtc(context) ? ["ctc_month", "ctc", "gross"] : ["gross", "ctc_month", "ctc"];
+  const calculated = { ctc_month: round2(totals.ctc), ctc: round2(totals.ctc * 12), gross: totals.gross };
+  const hints = ruleHints(form.dirty ? context.rules : context.saved_rules, {
+    pf: form.dirty ? Boolean(preview?.pf_applicable) : Boolean(current?.calc?.pf_applicable),
+    isIntern: context.is_intern,
+  });
 
   const { name } = employeeLogin(data.employee);
   const title = `Annexure — ${data.employee?.emp_code || id}${name ? ` — ${name}` : ""}`;
@@ -178,7 +200,7 @@ export default function HrmsEmployeeAnnexurePage() {
                 id="ann-salary"
                 icon={<IconCoin className="size-4" />}
                 title="Salary"
-                description="Type the monthly gross or the yearly CTC. The rest follows Salary Rules; type over any amount to change it."
+                description="Type the CTC or the gross. The rest follows Salary Rules; type over any amount to change it."
                 actions={
                   <Button type="button" size="sm" variant="outline" onClick={() => router.push("/hrms/annexure/rules")}>
                     <IconAdjustments className="size-4" /> Salary Rules
@@ -187,26 +209,18 @@ export default function HrmsEmployeeAnnexurePage() {
               >
                 <fieldset disabled={!canEdit} className="min-w-0 space-y-3">
                   <FormGrid cols={4}>
-                    <FormField>
-                      <Input
-                        label={context.is_intern ? "Stipend per month" : "Gross per month"}
-                        name="gross_per_month"
-                        type="number"
-                        min="0"
-                        value={show("gross", totals.gross)}
-                        onChange={(e) => setBasis("gross", e.target.value)}
-                      />
-                    </FormField>
-                    <FormField>
-                      <Input
-                        label="CTC per year"
-                        name="ctc_per_annum"
-                        type="number"
-                        min="0"
-                        value={show("ctc", Math.round(totals.ctc * 1200) / 100)}
-                        onChange={(e) => setBasis("ctc", e.target.value)}
-                      />
-                    </FormField>
+                    {fields.map((basis) => (
+                      <FormField key={basis}>
+                        <Input
+                          label={basis === "gross" && context.is_intern ? "Stipend per month" : BASES[basis].label}
+                          name={BASES[basis].send}
+                          type="number"
+                          min="0"
+                          value={show(basis, calculated[basis])}
+                          onChange={(e) => setBasis(basis, e.target.value)}
+                        />
+                      </FormField>
+                    ))}
                     <FormField className="self-end pb-2">
                       {context.is_intern ? (
                         <span className="text-xs text-muted-foreground">Intern: no PF or ESI</span>
@@ -217,6 +231,7 @@ export default function HrmsEmployeeAnnexurePage() {
                   </FormGrid>
 
                   {error ? <SalaryNotice tone="error">{error}</SalaryNotice> : null}
+                  {form.dirty ? <SalaryRuleNotices preview={preview} /> : null}
                   {!form.dirty && review?.problem ? (
                     <SalaryNotice
                       tone="warning"
@@ -251,6 +266,7 @@ export default function HrmsEmployeeAnnexurePage() {
                   <SalaryBreakup
                     amounts={amounts}
                     manual={form.manual}
+                    hints={hints}
                     onChange={canEdit ? setAmount : undefined}
                     busy={pending}
                   />
@@ -286,6 +302,7 @@ export default function HrmsEmployeeAnnexurePage() {
 
               <IncrementSection
                 employeeId={id}
+                byCtc={isByCtc(context)}
                 disabled={!canEdit || !current || form.dirty}
                 disabledReason={
                   !canEdit

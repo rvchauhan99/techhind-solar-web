@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import ListingMemory from "@/components/common/ListingMemory";
 import { useListingQueryState } from "@/hooks/useListingQueryState";
+import { LAST_6_MONTHS_VIEW } from "@/utils/lastSixMonths";
 
 // ── Extra filter keys not present in LeadListFilterPanel ──────────────────
 const EXTRA_FILTER_KEYS = [
@@ -78,6 +79,11 @@ function localYmd(date = new Date()) {
 // ── Date quick presets (work-queue semantics) ─────────────────────────────
 const DATE_PRESETS = [
   {
+    label: "Last 6 Months",
+    // Default: due today or missed in the last 6 months, and fresh leads never called
+    fn: () => ({ reminder_view: LAST_6_MONTHS_VIEW, next_follow_up_from: "", next_follow_up_to: "" }),
+  },
+  {
     label: "Today",
     // Due today OR fresh leads (no Next FU + never called)
     fn: () => ({ reminder_view: "today", next_follow_up_from: "", next_follow_up_to: "" }),
@@ -97,7 +103,7 @@ const DATE_PRESETS = [
   },
   {
     label: "All",
-    // Sentinel so empty-URL default Today cannot re-fire; stripped before API
+    // Sentinel so the empty-URL default cannot re-fire; stripped before API
     fn: () => ({ reminder_view: "all", next_follow_up_from: "", next_follow_up_to: "" }),
   },
 ];
@@ -156,6 +162,7 @@ function buildApiFilters(filters = {}) {
 
 function deriveActivePreset(filters = {}) {
   const rv = String(filters.reminder_view || "").toLowerCase();
+  if (rv === LAST_6_MONTHS_VIEW) return "Last 6 Months";
   if (rv === "today") return "Today";
   if (rv === "overdue") return "Overdue";
   if (rv === "all") return "All";
@@ -171,9 +178,9 @@ function deriveActivePreset(filters = {}) {
   ) {
     return "Tomorrow";
   }
-  // Bare URL / first visit — activeFilters injects Today
+  // Bare URL / first visit — activeFilters injects the default
   if (!rv && !filters.next_follow_up_from && !filters.next_follow_up_to) {
-    return "Today";
+    return "Last 6 Months";
   }
   return null;
 }
@@ -199,11 +206,11 @@ function MarketingLeadFollowupPageInner() {
     setFilter,
   } = listingState;
 
-  // Default reminder_view=today when URL has no queue/date mode (never when reminder_view=all)
+  // Default last 6 months when URL has no queue/date mode (never when reminder_view=all)
   const activeFilters = useMemo(() => {
     const merged = { ...EMPTY_PAGE_FILTERS, ...filters, q: q || filters.q || "" };
     if (!merged.reminder_view && !merged.next_follow_up_from && !merged.next_follow_up_to) {
-      return { ...merged, reminder_view: "today" };
+      return { ...merged, reminder_view: LAST_6_MONTHS_VIEW };
     }
     return merged;
   }, [filters, q]);
@@ -231,7 +238,7 @@ function MarketingLeadFollowupPageInner() {
 
   const handleFilterClear = useCallback(() => {
     // Include q:"" in the same replace so a follow-up setQ cannot race and keep old params
-    setFilters({ ...EMPTY_PAGE_FILTERS, reminder_view: "today", q: "" });
+    setFilters({ ...EMPTY_PAGE_FILTERS, reminder_view: LAST_6_MONTHS_VIEW, q: "" });
   }, [setFilters]);
 
   const handleExtraChange = useCallback((key, value) => {

@@ -15,6 +15,7 @@ const FLOW_BUCKETS = [
   { value: "sales_in", label: "Sales IN" },
   { value: "transfer", label: "Transfer" },
   { value: "production", label: "Production" },
+  { value: "service", label: "Service" },
   { value: "adjustment", label: "Adjustment" },
 ];
 

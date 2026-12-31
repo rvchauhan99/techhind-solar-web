@@ -29,6 +29,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import Loader from "@/components/common/Loader";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi, getApiErrorMessage } from "@/utils/toast";
@@ -68,8 +69,12 @@ export default function HrmsPenaltyIssuesPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const [tableKey, setTableKey] = useState(0);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: EMPTY_FILTERS,
+    sortBy: "penalty_month",
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [cancelTarget, setCancelTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [summary, setSummary] = useState({ count: null, activeAmount: null });
@@ -452,8 +457,7 @@ export default function HrmsPenaltyIssuesPage() {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
-          initialSortBy="penalty_month"
-          initialSortOrder="desc"
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconGavel}

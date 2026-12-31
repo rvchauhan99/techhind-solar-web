@@ -201,10 +201,11 @@ export function useQuotationState({ user, defaultValues = {} }) {
         setFormData((prev) => ({ ...prev, ...patch }));
     }, []);
 
-    const validate = useCallback(() => {
+    const validate = useCallback(({ optionRequired = false } = {}) => {
         const validationErrors = validateQuotation(formData, {
             isNew: !defaultValues?.id,
             initialValues: defaultValues,
+            optionRequired,
         });
         setErrors(validationErrors);
         return validationErrors;
@@ -212,7 +213,7 @@ export function useQuotationState({ user, defaultValues = {} }) {
 
     const buildPayload = useCallback(() => {
         const technicalRemarks = getInitialTechnicalRemarks(formData.technical_remarks);
-        const { bom_lines: bomLines, ...values } = formData;
+        const { bom_lines: bomLines, project_option_snapshot: _option, ...values } = formData;
         return {
             ...values,
             bom_substitute_selections: toSubstituteSelections(bomLines),
@@ -228,6 +229,7 @@ export function useQuotationState({ user, defaultValues = {} }) {
             order_type_id: toNumber(formData.order_type_id),
             project_scheme_id: toNumber(formData.project_scheme_id),
             project_price_id: toNumber(formData.project_price_id),
+            project_price_option_id: formData.project_price_id ? toNumber(formData.project_price_option_id) : null,
             project_capacity: toNumber(formData.project_capacity),
             price_per_kw: toNumber(formData.price_per_kw),
             total_project_value: toNumber(formData.total_project_value),

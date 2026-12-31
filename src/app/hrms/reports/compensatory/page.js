@@ -9,6 +9,7 @@ import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState from "@/hooks/useListTableState";
 import {
   IconArrowsExchange,
   IconClock,
@@ -49,8 +50,12 @@ export default function HrmsCompensatoryReportPage() {
 }
 
 function Report({ years }) {
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, fy_year: years.current }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: { ...EMPTY_FILTERS, fy_year: years.current },
+    sortBy: "worked_date",
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState({ rows: null, totalDays: null });
@@ -277,8 +282,7 @@ function Report({ years }) {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
-          initialSortBy="worked_date"
-          initialSortOrder="desc"
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconArrowsExchange}

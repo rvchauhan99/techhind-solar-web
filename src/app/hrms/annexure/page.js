@@ -10,6 +10,7 @@ import PaginatedTable from "@/components/common/PaginatedTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import EmptyState from "@/components/common/EmptyState";
 import CsvImportDialog from "@/components/common/CsvImportDialog";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
@@ -22,8 +23,8 @@ import AnnexureFilterPanel from "./components/AnnexureFilterPanel";
 const MODULE_KEY = "hrms_annexure";
 
 const IMPORT_GUIDELINES = [
-  "Download the sample CSV. It lists every active employee with their current monthly gross.",
-  "Type the new gross_per_month. Amounts left blank are calculated by Salary Rules; amounts you type are kept.",
+  "Download the sample CSV. It lists every active employee with their current monthly CTC (or gross, if your Salary Rules use the gross).",
+  "Type the new ctc_per_month or gross_per_month, not both. Amounts left blank are calculated by Salary Rules; amounts you type are kept.",
   "pf_applies: Yes or No. Leave it blank to keep the employee's present setting.",
   "Keep emp_code and the header row as they are; employee_name is only for reference.",
   "Take-home, CTC and yearly amounts are always calculated.",
@@ -67,8 +68,8 @@ export default function HrmsAnnexureLandingPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const [tableKey, setTableKey] = useState(0);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const [branchOptions, setBranchOptions] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -304,6 +305,7 @@ export default function HrmsAnnexureLandingPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconReceipt}

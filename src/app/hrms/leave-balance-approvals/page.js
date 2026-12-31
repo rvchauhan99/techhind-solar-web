@@ -8,6 +8,7 @@ import PaginatedTable from "@/components/common/PaginatedTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import ActionBy from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState from "@/hooks/useListTableState";
 import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import * as hrmsService from "@/services/hrmsService";
@@ -32,8 +33,11 @@ export default function HrmsLeaveBalanceApprovalsPage() {
 
 function Approvals({ years }) {
   useModulePermission(MODULE_KEY);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, fy_year: years.current }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({
+    defaultLimit: 10,
+    filters: { ...EMPTY_FILTERS, fy_year: years.current },
+  });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
 
   const listParams = useMemo(
@@ -172,6 +176,7 @@ function Approvals({ years }) {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconClipboardCheck}
