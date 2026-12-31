@@ -30,6 +30,7 @@ import LocationHierarchyFields from "@/components/common/LocationHierarchyFields
 
 import { sortTechnicalSections, DEFAULT_EXPANDED_ACCORDIONS, getProjectDrivenResetPatch } from "./quotationConfig";
 import { useQuotationState } from "./useQuotationState";
+import { needsPartnerOption } from "./quotationValidation";
 import { mapBomResponseToForm } from "./useProjectBomMapper";
 import {
     calculateTotals,
@@ -419,10 +420,13 @@ export default function QuotationForm({
     const isCustomerIdentityLocked =
         formData.inquiry_id != null && formData.inquiry_id !== "";
 
+    // The company asks for a Channel Partner option and the inquiry has a channel partner.
+    const optionRequired = (options.projectPrices || []).some((p) => p.project_option_required);
+
     const handleSubmit = (e) => {
         e.preventDefault();
         if (serverError) onClearServerError();
-        const validationErrors = validate();
+        const validationErrors = validate({ optionRequired });
         if (Object.keys(validationErrors).length > 0) {
             toastError("Please fill in all required fields correctly.");
 
@@ -476,6 +480,18 @@ export default function QuotationForm({
         // An option removed from the project after this quotation was saved stays selectable on it.
         const saved = projectOption && !available.some((o) => o.id === projectOption.id) ? [projectOption] : [];
         return [...available, ...saved];
+    })();
+    const partnerOptionNeeded = needsPartnerOption(formData, {
+        required: optionRequired,
+        isNew: !defaultValues?.id,
+        initialValues: defaultValues,
+    });
+    const optionMustStay = optionRequired && !!formData.project_price_option_id;
+    const projectOptionHelper = (() => {
+        if (!partnerOptionNeeded) return optionMustStay ? "" : "Leave empty for the full project";
+        return projectOptionChoices.length
+            ? "Select the Channel Partner option"
+            : "This project has no Channel Partner option. Select another project.";
     })();
     const hasSwappedItem = bomLines.some(isLineSwapped);
     const substituteEffect = getTotalPriceEffect(bomLines);
@@ -674,11 +690,14 @@ export default function QuotationForm({
                                     handleProjectPriceChange(nextId);
                                 }
                             }}
+                            required={partnerOptionNeeded || optionMustStay}
+                            error={!!errors.project_price_id}
+                            helperText={errors.project_price_id}
                             placeholder="Type to search..."
                             disabled={!formData.project_scheme_id || !formData.state_id || !formData.order_type_id || loadingOptions}
                         />
                     </Grid>
-                    {projectOptionChoices.length > 0 && (
+                    {(projectOptionChoices.length > 0 || (projectPriceDisabled && partnerOptionNeeded)) && (
                         <Grid item size={{ xs: 12, md: 3 }}>
                             <AutocompleteField
                                 name="project_price_option_id"
@@ -692,8 +711,10 @@ export default function QuotationForm({
                                         optionChanged: true,
                                     })
                                 }
-                                placeholder="Full project"
-                                helperText="Leave empty for the full project"
+                                required={partnerOptionNeeded || optionMustStay}
+                                placeholder={partnerOptionNeeded ? "Select option" : "Full project"}
+                                error={partnerOptionNeeded && (!!errors.project_price_option_id || !projectOptionChoices.length)}
+                                helperText={projectOptionHelper}
                             />
                         </Grid>
                     )}

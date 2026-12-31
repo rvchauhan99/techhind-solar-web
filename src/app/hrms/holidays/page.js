@@ -54,12 +54,12 @@ export default function HrmsHolidaysPage() {
   const perm = useModulePermission(MODULE_KEY);
 
   const [tableKey, setTableKey] = useState(0);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
   const list = useListTableState({
+    filters: EMPTY_FILTERS,
     sortBy: "holiday_date",
     sortOrder: "asc",
   });
+  const { filters, setFilters, q, setQ } = list;
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -408,15 +408,7 @@ export default function HrmsHolidaysPage() {
           fetcher={fetcher}
           showSearch={false}
           height="100%"
-          page={list.page}
-          limit={list.limit}
-          q={list.q}
-          sortBy={list.sortBy}
-          sortOrder={list.sortOrder}
-          onPageChange={(zeroBased) => list.setPage(zeroBased + 1)}
-          onRowsPerPageChange={list.setLimit}
-          onQChange={list.setQ}
-          onSortChange={list.setSort}
+          {...list.tableProps}
           emptyState={
             <EmptyState
               icon={IconCalendarEvent}

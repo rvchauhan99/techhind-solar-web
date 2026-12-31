@@ -76,6 +76,7 @@ export default function SerializedInventoryReport({ filters, onRefresh }) {
     () => ({
       customer_order: "Customer Order",
       b2b_sales_order: soLabels.sourceType,
+      service_ticket: "Service Ticket",
     }),
     [soLabels.sourceType]
   );

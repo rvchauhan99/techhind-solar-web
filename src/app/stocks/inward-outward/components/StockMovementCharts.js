@@ -26,6 +26,7 @@ const BUCKET_LABELS = {
   sales_in: "Sales IN",
   transfer: "Transfer",
   production: "Production",
+  service: "Service",
   adjustment: "Adjustment",
   other: "Other",
 };

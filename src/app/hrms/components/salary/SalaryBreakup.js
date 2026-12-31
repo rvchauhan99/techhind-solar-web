@@ -57,8 +57,9 @@ function AmountInput({ field, label, value, typed, onChange }) {
  * @param {object} [manual] { field: typed value }; those rows are marked "Manual"
  * @param {(field: string, value: string|undefined) => void} [onChange] makes the month column
  *   editable; undefined = back to the calculated amount
+ * @param {object} [hints] { field: how it is worked out } (see ruleHints)
  */
-export default function SalaryBreakup({ amounts, manual = {}, onChange, busy = false, className }) {
+export default function SalaryBreakup({ amounts, manual = {}, onChange, hints = {}, busy = false, className }) {
   const totals = salaryTotals(amounts);
   const money = (v) => (amounts ? rupees(v) : "—");
   return (
@@ -82,12 +83,18 @@ export default function SalaryBreakup({ amounts, manual = {}, onChange, busy = f
                 {group.title}
               </td>
             </tr>
-            {group.rows.map(({ field, label }) => {
+            {group.rows.map(({ field, label, optional }) => {
               const typed = manual[field] !== undefined;
+              if (optional && !onChange && !num(amounts?.[field])) return null;
               const value = typed ? manual[field] : amounts?.[field] == null ? "" : num(amounts[field]);
               return (
                 <tr key={field}>
-                  <td className="px-2 sm:px-3 py-1">{label}</td>
+                  <td className="px-2 sm:px-3 py-1">
+                    {label}
+                    {hints[field] && !typed ? (
+                      <span className="block text-[11px] leading-tight text-muted-foreground">{hints[field]}</span>
+                    ) : null}
+                  </td>
                   <td className="px-2 sm:px-3 py-1 text-right tabular-nums">
                     {onChange ? (
                       <AmountInput field={field} label={label} value={value} typed={typed} onChange={onChange} />

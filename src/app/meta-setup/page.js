@@ -162,7 +162,12 @@ function FormRow({ form, onConfigure }) {
           <span className={destinationLabel === "B2B" ? "text-violet-700 font-medium" : "text-slate-600 font-medium"}>
             Routes to {destinationLabel} leads
           </span>
-          {form.lead_ingest_enabled === false ? (
+          {form.used_by_other_company ? (
+            <>
+              {" · "}
+              <span className="font-medium text-amber-700">Used by another company</span>
+            </>
+          ) : form.lead_ingest_enabled === false ? (
             <>
               {" · "}
               <span className="font-medium text-red-600">Ingest disabled</span>
@@ -221,13 +226,15 @@ function FormRow({ form, onConfigure }) {
       <Button
         size="sm"
         variant="outline"
-        disabled={pulling || form.lead_ingest_enabled === false}
+        disabled={pulling || form.lead_ingest_enabled === false || form.used_by_other_company}
         onClick={handlePull}
         className="ml-3 shrink-0"
         title={
-          form.lead_ingest_enabled === false
-            ? "Lead ingest is disabled for this form"
-            : "Pull leads from Meta"
+          form.used_by_other_company
+            ? "This form is used by another company"
+            : form.lead_ingest_enabled === false
+              ? "Lead ingest is disabled for this form"
+              : "Pull leads from Meta"
         }
       >
         <IconCloudDownload className="mr-1 h-3.5 w-3.5" />
@@ -389,6 +396,13 @@ function PageRow({ page, onChanged, onConfigureForm }) {
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
             Lead Forms
           </p>
+          {page.is_shared ? (
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              This page is also used by another company. Only forms with Lead Ingest enabled here send
+              leads to this company, and each form can be enabled in one company only. New forms start
+              as disabled: click Configure to enable the ones that belong here.
+            </p>
+          ) : null}
           {formsLoading ? (
             <p className="text-sm text-muted-foreground">Loading forms…</p>
           ) : forms.length === 0 ? (
@@ -566,6 +580,8 @@ function FormAutoAssignmentSection({ accounts, focus, sectionRef, onSaved }) {
 
   if (!accounts?.length) return null;
 
+  const selectedForm = forms.find((f) => String(f.id) === String(selectedFormId));
+
   return (
     <div
       ref={sectionRef}
@@ -676,6 +692,11 @@ function FormAutoAssignmentSection({ accounts, focus, sectionRef, onSaved }) {
         {leadDestination === "b2b" && (
           <p className="mt-2 text-[11px] text-amber-700">
             B2B routing requires at least one Form Manager (assignee is mandatory for B2B leads).
+          </p>
+        )}
+        {selectedForm?.used_by_other_company && (
+          <p className="mt-2 text-[11px] text-amber-700">
+            This form is used by another company. To use it here, first disable Lead Ingest for it in that company.
           </p>
         )}
         {!leadIngestEnabled && (

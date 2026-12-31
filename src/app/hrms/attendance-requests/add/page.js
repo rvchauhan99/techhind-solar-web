@@ -18,7 +18,7 @@ import * as hrmsService from "@/services/hrmsService";
 export default function HrmsAttendanceRequestAddPage() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  const [quotaLimit, setQuotaLimit] = useState(4);
+  const [quota, setQuota] = useState(null);
   const [form, setForm] = useState({
     request_type: "check_in",
     request_at: "",
@@ -31,12 +31,10 @@ export default function HrmsAttendanceRequestAddPage() {
     let cancelled = false;
     (async () => {
       try {
-        const settingsRes = await hrmsService.getAttendanceSettings();
-        const settings = unwrap(settingsRes) || {};
-        const limit = Math.max(0, Number(settings.monthly_correction_limit ?? 4));
-        if (!cancelled) setQuotaLimit(limit);
+        const res = await hrmsService.getMyAttendanceRequestQuota();
+        if (!cancelled) setQuota(unwrap(res));
       } catch {
-        /* keep default */
+        /* only a hint: the server checks the limit when the request is sent */
       }
     })();
     return () => {
@@ -52,12 +50,17 @@ export default function HrmsAttendanceRequestAddPage() {
     }
     setSaving(true);
     try {
-      await hrmsService.createAttendanceRequest({
+      const res = await hrmsService.createAttendanceRequest({
         request_type: form.request_type,
-        request_at: form.request_at || new Date().toISOString(),
+        // Without a time the server uses the current time.
+        request_at: form.request_at ? new Date(form.request_at).toISOString() : undefined,
         reason: form.reason.trim(),
       });
-      toastSuccess("Request submitted");
+      toastSuccess(
+        unwrap(res)?.merged_with_auto_punch_out
+          ? "Your time is added to the auto punch-out request of that day"
+          : "Request submitted"
+      );
       router.push("/hrms/attendance-requests");
     } catch (err) {
       toastErrorFromApi(err, "Create failed");
@@ -66,10 +69,11 @@ export default function HrmsAttendanceRequestAddPage() {
     }
   };
 
-  const quotaHint =
-    quotaLimit > 0
-      ? `Monthly correction limit: ${quotaLimit} requests (pending + approved). Super Admin is not capped.`
-      : "No monthly correction cap is configured.";
+  const quotaHint = !quota
+    ? ""
+    : quota.uncapped
+      ? "No monthly correction limit applies to you."
+      : `${quota.used} of ${quota.limit} correction requests used this month (pending + approved).`;
 
   return (
     <ProtectedRoute>
@@ -85,7 +89,7 @@ export default function HrmsAttendanceRequestAddPage() {
               title="Correction request"
               description="What punch needs correcting, when it should have been, and why"
             >
-              <p className="mb-2 text-xs text-muted-foreground">{quotaHint}</p>
+              {quotaHint ? <p className="mb-2 text-xs text-muted-foreground">{quotaHint}</p> : null}
               <FormGrid cols={2}>
                 <FormField>
                   <Select

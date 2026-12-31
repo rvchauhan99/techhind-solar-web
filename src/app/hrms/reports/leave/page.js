@@ -18,6 +18,7 @@ import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
 import { ApprovalLevel, LeaveStatus } from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
+import useListTableState from "@/hooks/useListTableState";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
@@ -94,8 +95,8 @@ function buildApiParams(filters, q) {
 }
 
 export default function HrmsLeaveReportPage() {
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS }));
-  const [q, setQ] = useState("");
+  const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS });
+  const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(null);
@@ -437,6 +438,7 @@ export default function HrmsLeaveReportPage() {
             fetcher={fetcher}
             showSearch={false}
             height="100%"
+            {...list.tableProps}
             emptyState={
               <EmptyState
                 icon={IconFileSpreadsheet}

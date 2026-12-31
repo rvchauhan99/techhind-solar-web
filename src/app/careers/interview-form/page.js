@@ -1,376 +1,274 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { IconAlertCircle, IconCircleCheck, IconLinkOff } from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
 import {
   getPublicInterviewForm,
   submitPublicInterviewForm,
   uploadPublicInterviewResume,
 } from "@/services/publicHrmsService";
+import { STEPS, draft, firstOpenStep, fromCandidate, resumeProblem, stepErrors, toPayload, visibleFields } from "./interviewForm";
+import { Question, Review, StepList } from "./FormParts";
 
-const REQUIRED_TEXT = new Set([
-  "first_name",
-  "last_name",
-  "email",
-  "mobile",
-  "date_of_birth",
-  "gender",
-  "marital_status",
-  "state",
-  "city",
-  "education",
-  "experience",
-  "solar_experience",
-  "expected_ctc",
-  "in_hand_salary",
-  "join_timeline",
-  "notice_period_days",
-  "address",
-  "describe_yourself",
-  "why_this_job",
-]);
+const OFFLINE = "Could not reach the server. Check your internet connection and try again.";
+/** A refusal (4xx) says what to correct. Anything else is not the candidate's fault. */
+const messageOf = (err) => (err?.status >= 400 && err.status < 500 && err.message ? err.message : OFFLINE);
 
-const REQUIRED_SELECT = new Set([
-  "same_field",
-  "currently_working",
-  "ready_for_travel",
-  "own_vehicle",
-  "experience_in_field",
-]);
+function Notice({ icon: Icon, tone = "text-primary", title, children }) {
+  return (
+    <main className="flex min-h-dvh items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8" role="status">
+        <Icon className={`mx-auto mb-3 size-12 ${tone}`} aria-hidden />
+        <h1 className="text-xl font-semibold text-brand-dark">{title}</h1>
+        <div className="mt-2 space-y-4 text-sm text-slate-600">{children}</div>
+      </div>
+    </main>
+  );
+}
 
-function InterviewFormInner() {
+function Loading() {
+  return (
+    <main className="mx-auto max-w-5xl p-4 lg:py-10" aria-busy="true" aria-label="Loading the form">
+      <div className="h-6 w-48 animate-pulse rounded bg-slate-200" />
+      <div className="mt-6 grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 sm:p-6">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="h-12 animate-pulse rounded-md bg-slate-100" />
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function InterviewForm() {
   const search = useSearchParams();
   const token = search.get("token") || "";
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState("loading"); // loading | ready | done | invalid | failed
+  const [job, setJob] = useState({});
+  const [form, setForm] = useState({});
+  const [savedResume, setSavedResume] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [positionTitle, setPositionTitle] = useState("");
-  const [jobDescription, setJobDescription] = useState("");
-  const [form, setForm] = useState({
-    first_name: "",
-    last_name: "",
-    email: "",
-    mobile: "",
-    reference: "",
-    date_of_birth: "",
-    gender: "",
-    marital_status: "",
-    address: "",
-    state: "",
-    city: "",
-    education: "",
-    experience: "",
-    current_designation: "",
-    current_ctc: "",
-    expected_ctc: "",
-    in_hand_salary: "",
-    describe_yourself: "",
-    same_field: "",
-    experience_in_field: "",
-    job_responsibilities: "",
-    why_this_job: "",
-    previous_job_status: "",
-    days_left: "",
-    gap_months: "",
-    join_timeline: "",
-    notice_period_days: "",
-    solar_experience: "",
-    currently_working: "",
-    ready_for_travel: "",
-    own_vehicle: "",
-    resume_url: "",
-    notes: "",
-  });
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const uploaded = useRef(null); // the file the server already has, so a second try does not send it again
+  const heading = useRef(null);
+  const top = useRef(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!token) {
-      setLoading(false);
-      setError("Missing form token");
+      setStatus("invalid");
       return;
     }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await getPublicInterviewForm(token);
-        const row = res?.result || res?.data || res || {};
-        if (cancelled) return;
-        setPositionTitle(row.position_title || "");
-        setJobDescription(row.job_description || "");
-        setForm((f) => ({
-          ...f,
-          first_name: row.first_name || "",
-          last_name: row.last_name || "",
-          email: row.email || "",
-          mobile: row.mobile || "",
-          reference: row.reference || "",
-          date_of_birth: row.date_of_birth || "",
-          gender: row.gender || "",
-          marital_status: row.marital_status || "",
-          address: row.address || "",
-          state: row.state || "",
-          city: row.city || "",
-          education: row.education || "",
-          experience: row.experience || "",
-          current_designation: row.current_designation || "",
-          current_ctc: row.current_ctc != null ? String(row.current_ctc) : "",
-          expected_ctc: row.expected_ctc != null ? String(row.expected_ctc) : "",
-          in_hand_salary: row.in_hand_salary != null ? String(row.in_hand_salary) : "",
-          describe_yourself: row.describe_yourself || "",
-          same_field: row.same_field || "",
-          experience_in_field: row.experience_in_field || "",
-          job_responsibilities: row.job_responsibilities || "",
-          why_this_job: row.why_this_job || "",
-          previous_job_status: row.previous_job_status || "",
-          days_left: row.days_left != null ? String(row.days_left) : "",
-          gap_months: row.gap_months != null ? String(row.gap_months) : "",
-          join_timeline: row.join_timeline || "",
-          notice_period_days: row.notice_period_days != null ? String(row.notice_period_days) : "",
-          solar_experience: row.solar_experience || "",
-          currently_working: row.currently_working || "",
-          ready_for_travel: row.ready_for_travel || "",
-          own_vehicle: row.own_vehicle || "",
-          resume_url: row.resume_url || "",
-        }));
-        if (row.is_form_filled) setSuccess(true);
-      } catch (err) {
-        if (!cancelled) setError(err?.message || "Unable to load form");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setStatus("loading");
+    try {
+      const res = await getPublicInterviewForm(token);
+      const row = res?.result || res?.data || {};
+      setJob({ position: row.position_title || "", description: row.job_description || "", company: row.company_name || "" });
+      setSavedResume(Boolean(row.resume_url));
+      setForm({ ...fromCandidate(row), ...draft.read(token) });
+      setStatus(row.is_form_filled ? "done" : "ready");
+    } catch (err) {
+      setStatus(err?.status === 404 ? "invalid" : "failed");
+    }
   }, [token]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (status === "ready") draft.save(token, form);
+  }, [status, token, form]);
+
+  // The step is in the address, so the Back button of the phone goes one step back and not out of the form.
+  const state = { hasResume: Boolean(resumeFile || savedResume) };
+  const reachable = status === "ready" ? firstOpenStep(form, state) : 0;
+  const current = Math.min(Math.max((Number(search.get("step")) || 1) - 1, 0), reachable);
+  const step = STEPS[current];
+  const isReview = current === STEPS.length - 1;
+
+  const shownStep = useRef(null);
+  useEffect(() => {
+    if (status !== "ready") return;
+    if (shownStep.current !== null && shownStep.current !== current) {
+      top.current?.scrollIntoView({ block: "start" });
+      heading.current?.focus({ preventScroll: true });
+    }
+    shownStep.current = current;
+  }, [status, current]);
+
+  const openStep = (index) => {
+    const query = new URLSearchParams(search.toString());
+    query.set("step", String(index + 1));
+    window.history.pushState(null, "", `?${query}`);
+  };
 
   const setField = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
-    if (fieldErrors[key]) setFieldErrors((p) => ({ ...p, [key]: undefined }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const validateForm = () => {
-    const errs = {};
-    for (const key of REQUIRED_TEXT) {
-      if (!String(form[key] ?? "").trim()) errs[key] = "Required";
-    }
-    for (const key of REQUIRED_SELECT) {
-      if (!String(form[key] ?? "").trim()) errs[key] = "Required";
-    }
-    const mobile = String(form.mobile || "").replace(/\D/g, "");
-    if (mobile.length !== 10) errs.mobile = "Enter 10-digit mobile";
-    if (!form.resume_url?.trim() && !resumeFile) {
-      errs.resume = "Resume file is required";
-    }
-    setFieldErrors(errs);
-    return Object.keys(errs).length === 0;
+  const pickResume = (file) => {
+    const problem = resumeProblem(file);
+    if (!problem) setResumeFile(file);
+    setErrors((e) => ({ ...e, resume: problem || undefined }));
   };
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    if (!validateForm()) {
-      setError("Please fix the highlighted fields.");
+  const next = () => {
+    const found = stepErrors(step, form, state);
+    setErrors(found);
+    const first = visibleFields(step, form).find(([key]) => found[key])?.[0];
+    if (!first) {
+      openStep(current + 1);
       return;
     }
+    const el = document.getElementById(first);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  const submit = async () => {
     setSubmitting(true);
+    setSubmitError("");
     try {
-      let resumeUrl = form.resume_url?.trim() || "";
-      if (!resumeUrl && resumeFile) {
-        const uploadRes = await uploadPublicInterviewResume(token, resumeFile);
-        const uploaded = uploadRes?.result || uploadRes?.data || uploadRes || {};
-        resumeUrl = uploaded.resume_url || "";
-        if (!resumeUrl) throw new Error("Resume upload did not return a URL");
-        setForm((f) => ({ ...f, resume_url: resumeUrl }));
+      if (resumeFile && uploaded.current !== resumeFile) {
+        await uploadPublicInterviewResume(token, resumeFile);
+        uploaded.current = resumeFile;
       }
-      await submitPublicInterviewForm(token, {
-        ...form,
-        resume_url: resumeUrl,
-        current_ctc: form.current_ctc !== "" ? Number(form.current_ctc) : null,
-        expected_ctc: form.expected_ctc !== "" ? Number(form.expected_ctc) : null,
-        in_hand_salary: form.in_hand_salary !== "" ? Number(form.in_hand_salary) : null,
-        days_left: form.days_left !== "" ? Number(form.days_left) : null,
-        gap_months: form.gap_months !== "" ? Number(form.gap_months) : null,
-        notice_period_days: form.notice_period_days !== "" ? Number(form.notice_period_days) : null,
-      });
-      setSuccess(true);
+      // The upload has already saved the resume. Its link expires, so it must not be sent back as the resume.
+      await submitPublicInterviewForm(token, toPayload(form));
+      draft.clear(token);
+      setStatus("done");
     } catch (err) {
-      setError(err?.message || "Submit failed");
+      const message = messageOf(err);
+      const field = /this (email|mobile) already exists/i.exec(message)?.[1]?.toLowerCase();
+      if (field) {
+        setErrors({ [field]: `This ${field === "email" ? "email" : "mobile number"} is already used in another application` });
+        openStep(0);
+      } else {
+        setSubmitError(message);
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return <div className="mx-auto max-w-lg p-6 text-sm text-muted-foreground">Loading form…</div>;
-  }
-
-  if (success) {
+  if (status === "loading") return <Loading />;
+  if (status === "invalid") {
     return (
-      <div className="mx-auto max-w-lg p-6">
-        <h1 className="text-lg font-semibold text-[#1b365d]">Thank you</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Your interview form has been submitted. Our HR team will contact you.
+      <Notice icon={IconLinkOff} tone="text-slate-400" title="This link does not work">
+        <p>Open the full link from your email or WhatsApp message. If it still does not open, ask the HR team for a new one.</p>
+      </Notice>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <Notice icon={IconAlertCircle} tone="text-destructive" title="The form did not load">
+        <p>{OFFLINE}</p>
+        <Button type="button" className="h-11 w-full" onClick={load}>Try again</Button>
+      </Notice>
+    );
+  }
+  if (status === "done") {
+    return (
+      <Notice icon={IconCircleCheck} title="Thank you, your form is submitted">
+        <p>
+          We have received your details{job.position ? <> for <strong className="text-slate-800">{job.position}</strong></> : null}. The HR team will contact you.
         </p>
-      </div>
+      </Notice>
     );
   }
 
-  const yesNo = [
-    ["same_field", "Are you in the same field as applied?"],
-    ["currently_working", "Currently working?"],
-    ["ready_for_travel", "Ready for travel & field job?"],
-    ["own_vehicle", "Own vehicle & license?"],
-  ];
+  const description = job.description ? (
+    <details className="group text-sm">
+      <summary className="cursor-pointer py-1 font-medium text-primary">About this position</summary>
+      <p className="mt-1 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-slate-600">{job.description}</p>
+    </details>
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-lg p-4 sm:p-6">
-      <h1 className="text-lg font-semibold text-[#1b365d]">Interview form</h1>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {positionTitle ? `Position: ${positionTitle}` : "Complete your details for recruitment."}
-      </p>
-      {jobDescription ? (
-        <div className="mt-2 rounded-md border bg-muted/30 p-2 text-xs text-muted-foreground whitespace-pre-wrap">
-          {jobDescription}
+    <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-6 lg:py-10">
+      <header className="px-4 pb-3 pt-5 lg:sticky lg:top-10 lg:p-0">
+        {job.company ? <p className="break-words text-sm font-medium text-slate-600">{job.company}</p> : null}
+        <h1 className="break-words text-2xl font-semibold text-brand-dark">{job.position || "Interview form"}</h1>
+        {job.position ? <p className="mt-0.5 text-sm text-slate-600">Interview form</p> : null}
+        {description ? <div className="mt-2">{description}</div> : null}
+        <nav className="mt-6 hidden lg:block" aria-label="Form steps">
+          <StepList current={current} reachable={reachable} onOpen={openStep} />
+        </nav>
+      </header>
+
+      <main ref={top} className="min-w-0 lg:scroll-mt-10">
+        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="truncate font-semibold text-brand-dark">{step.title}</span>
+            <span className="shrink-0 text-slate-600">Step {current + 1} of {STEPS.length}</span>
+          </div>
+          <div className="mt-2 flex gap-1" aria-hidden>
+            {STEPS.map((s, i) => (
+              <span key={s.key} className={`h-1.5 flex-1 rounded-full ${i <= current ? "bg-primary" : "bg-slate-200"}`} />
+            ))}
+          </div>
         </div>
-      ) : null}
-      {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
-      <form onSubmit={onSubmit} className="mt-4 grid gap-3">
-        {[
-          ["first_name", "First name", true],
-          ["last_name", "Last name", true],
-          ["email", "Email", true],
-          ["mobile", "Mobile (10 digits)", true],
-          ["reference", "Reference", false],
-          ["date_of_birth", "Date of birth (YYYY-MM-DD)", true],
-          ["gender", "Gender", true],
-          ["marital_status", "Marital status (married/unmarried)", true],
-          ["state", "Current State", true],
-          ["city", "Current City", true],
-          ["education", "Education Qualification", true],
-          ["experience", "Total Experience", true],
-          ["current_designation", "Current Designation", false],
-          ["solar_experience", "Solar Industry Experience", true],
-          ["current_ctc", "Current CTC", false],
-          ["expected_ctc", "Expected CTC", true],
-          ["in_hand_salary", "Month In Hand Salary", true],
-          ["join_timeline", "Join timeline (immediate/15_days/1_month/2_month)", true],
-          ["notice_period_days", "Notice Period (Days)", true],
-          ["previous_job_status", "Status at previous job", false],
-          ["days_left", "How many days left?", false],
-          ["gap_months", "Gap in months", false],
-        ].map(([key, label, required]) => (
-          <label key={key} className="grid gap-1 text-xs font-medium">
-            {label}
-            {required ? <span className="text-destructive"> *</span> : null}
-            <input
-              className={`h-9 rounded-md border px-2 text-sm ${fieldErrors[key] ? "border-destructive" : ""}`}
-              value={form[key]}
-              onChange={(e) => setField(key, e.target.value)}
-              required={required}
-            />
-            {fieldErrors[key] ? (
-              <span className="text-[11px] text-destructive">{fieldErrors[key]}</span>
-            ) : null}
-          </label>
-        ))}
-        <label className="grid gap-1 text-xs font-medium">
-          Resume (PDF / DOC)
-          {!form.resume_url ? <span className="text-destructive"> *</span> : null}
-          {form.resume_url ? (
-            <p className="text-[11px] text-muted-foreground">
-              On file — upload a new file to replace.
-            </p>
-          ) : null}
-          <input
-            type="file"
-            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className={`text-sm ${fieldErrors.resume ? "text-destructive" : ""}`}
-            onChange={(e) => {
-              const file = e.target.files?.[0] || null;
-              setResumeFile(file);
-              if (fieldErrors.resume) setFieldErrors((p) => ({ ...p, resume: undefined }));
-            }}
-          />
-          {fieldErrors.resume ? (
-            <span className="text-[11px] text-destructive">{fieldErrors.resume}</span>
-          ) : null}
-        </label>
-        {yesNo.map(([key, label]) => (
-          <label key={key} className="grid gap-1 text-xs font-medium">
-            {label} <span className="text-destructive">*</span>
-            <select
-              className={`h-9 rounded-md border px-2 text-sm ${fieldErrors[key] ? "border-destructive" : ""}`}
-              value={form[key]}
-              onChange={(e) => setField(key, e.target.value)}
-              required
-            >
-              <option value="">Select</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-            {fieldErrors[key] ? (
-              <span className="text-[11px] text-destructive">{fieldErrors[key]}</span>
-            ) : null}
-          </label>
-        ))}
-        <label className="grid gap-1 text-xs font-medium">
-          Experience in this field <span className="text-destructive">*</span>
-          <select
-            className={`h-9 rounded-md border px-2 text-sm ${fieldErrors.experience_in_field ? "border-destructive" : ""}`}
-            value={form.experience_in_field}
-            onChange={(e) => setField("experience_in_field", e.target.value)}
-            required
-          >
-            <option value="">Select</option>
-            <option value="0-1">0 - 1 Year</option>
-            <option value="1-3">1 - 3 Year</option>
-            <option value="3-5">3 - 5 Year</option>
-            <option value="5+">5+ Year</option>
-          </select>
-          {fieldErrors.experience_in_field ? (
-            <span className="text-[11px] text-destructive">{fieldErrors.experience_in_field}</span>
-          ) : null}
-        </label>
-        {[
-          ["address", "Address", true],
-          ["describe_yourself", "Describe yourself", true],
-          ["job_responsibilities", "Current job responsibilities", false],
-          ["why_this_job", "Why do you want this job?", true],
-          ["notes", "Notes", false],
-        ].map(([key, label, required]) => (
-          <label key={key} className="grid gap-1 text-xs font-medium">
-            {label}
-            {required ? <span className="text-destructive"> *</span> : null}
-            <textarea
-              className={`min-h-[72px] rounded-md border px-2 py-1 text-sm ${fieldErrors[key] ? "border-destructive" : ""}`}
-              value={form[key]}
-              onChange={(e) => setField(key, e.target.value)}
-              required={required}
-            />
-            {fieldErrors[key] ? (
-              <span className="text-[11px] text-destructive">{fieldErrors[key]}</span>
-            ) : null}
-          </label>
-        ))}
-        <button
-          type="submit"
-          disabled={submitting || !token}
-          className="h-9 rounded-md bg-[#1b365d] px-3 text-sm font-medium text-white disabled:opacity-60"
+
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (submitting) return;
+            if (isReview) submit();
+            else next();
+          }}
+          className="bg-white lg:rounded-xl lg:border lg:border-slate-200 lg:shadow-sm"
         >
-          {submitting ? "Submitting…" : "Submit"}
-        </button>
-      </form>
+          <div className="p-4 sm:p-6">
+            <h2 ref={heading} tabIndex={-1} className="sr-only text-lg font-semibold text-brand-dark outline-none lg:not-sr-only">{step.title}</h2>
+            <p className="mb-5 mt-0.5 text-sm text-slate-600">{step.help}</p>
+            {isReview ? (
+              <Review form={form} resumeName={resumeFile?.name || (savedResume ? "Already with us" : "")} onEdit={openStep} />
+            ) : (
+              <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+                {visibleFields(step, form).map((field) => (
+                  <Question
+                    key={field[0]}
+                    field={field}
+                    form={form}
+                    error={errors[field[0]]}
+                    setField={setField}
+                    resume={{ file: resumeFile, saved: savedResume, onFile: pickResume }}
+                  />
+                ))}
+              </div>
+            )}
+            {isReview && submitError ? (
+              <p role="alert" className="mt-5 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                <IconAlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {submitError}
+              </p>
+            ) : null}
+          </div>
+          <div className="sticky bottom-0 flex gap-3 border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 lg:static lg:justify-between lg:rounded-b-xl">
+            {current > 0 ? (
+              <Button type="button" variant="outline" className="h-12 flex-1 text-base lg:h-11 lg:flex-none lg:px-6 lg:text-sm" disabled={submitting} onClick={() => openStep(current - 1)}>
+                Back
+              </Button>
+            ) : null}
+            <Button type="submit" className="h-12 flex-[2] text-base lg:ml-auto lg:h-11 lg:flex-none lg:px-8 lg:text-sm" loading={submitting}>
+              {isReview ? (submitting ? "Submitting" : "Submit form") : "Continue"}
+            </Button>
+          </div>
+        </form>
+      </main>
     </div>
   );
 }
 
 export default function InterviewFormPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
-      <InterviewFormInner />
+    <Suspense fallback={<Loading />}>
+      <InterviewForm />
     </Suspense>
   );
 }
