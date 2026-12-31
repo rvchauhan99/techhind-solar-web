@@ -127,6 +127,9 @@ export const exportPayoutReport = (params) =>
 export const listHolidays = (params) =>
   apiClient.get("/hrms/holidays", { params }).then((r) => r.data);
 
+export const getHolidayMeta = () =>
+  apiClient.get("/hrms/holidays/meta").then((r) => r.data);
+
 export const getHoliday = (id) =>
   apiClient.get(`/hrms/holidays/${id}`).then((r) => r.data);
 
@@ -859,6 +862,7 @@ const hrmsService = {
   solveSalaryQuery,
   exportPayoutReport,
   listHolidays,
+  getHolidayMeta,
   getHoliday,
   createHoliday,
   updateHoliday,
