@@ -502,7 +502,7 @@ export default function QuotationForm({
         basePriceEnabled &&
         baseTotalNum > 0 &&
         formData.total_project_value !== "" &&
-        Number(formData.total_project_value) < baseTotalNum;
+        Number(formData.total_project_value) - (Number(formData.discount) || 0) < baseTotalNum;
     const lockedSx = { "& .MuiOutlinedInput-root.Mui-disabled": { bgcolor: "grey.300" } };
     // Internal estimate only (never on the customer quotation PDF).
     const specialItemName = (id) => (options.products || []).find((p) => Number(p.id) === Number(id))?.product_name || `#${id}`;
@@ -836,9 +836,9 @@ export default function QuotationForm({
                                     <Typography variant="caption" sx={{ color: isBelowBasePrice && projectPriceDisabled ? "warning.main" : "text.secondary" }}>
                                         {projectPriceDisabled
                                             ? isBelowBasePrice
-                                                ? "Project price is below base price — manager approval will be required."
-                                                : "Base price is set by the project master and selected substitutes. Project price at or above base price needs no approval."
-                                            : "Project price is below base price."}
+                                                ? "Price after discount is below base price — manager approval will be required."
+                                                : "Base price is set by the project master and selected substitutes. If the price after discount is at or above base price, no approval is needed."
+                                            : "Price after discount is below base price."}
                                     </Typography>
                                 </Grid>
                             )}
