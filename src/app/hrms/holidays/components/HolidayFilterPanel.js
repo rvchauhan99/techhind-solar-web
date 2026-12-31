@@ -18,6 +18,7 @@ const CHIP_LABELS = {
   q: "Search",
   year: "Year",
   status: "Status",
+  branch_id: "Branch",
 };
 
 /**
@@ -27,6 +28,7 @@ export default function HolidayFilterPanel({
   values = {},
   quickSearch = "",
   yearOptions = [],
+  branches = [],
   defaultYear = "",
   activeCount = 0,
   defaultOpen = false,
@@ -43,8 +45,9 @@ export default function HolidayFilterPanel({
           return yearOptions.find((o) => String(o.value) === String(raw))?.label || String(raw);
         },
         status: (raw) => optionLabel(HOLIDAY_STATUS_OPTIONS, raw),
+        branch_id: (raw) => branches.find((b) => String(b.id) === String(raw))?.name || String(raw),
       }),
-    [values, yearOptions, defaultYear]
+    [values, yearOptions, defaultYear, branches]
   );
 
   return (
@@ -98,6 +101,23 @@ export default function HolidayFilterPanel({
               {HOLIDAY_STATUS_OPTIONS.map((o) => (
                 <MenuItem key={o.value} value={o.value}>
                   {o.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormField>
+          <FormField>
+            <Select
+              name="branch_id"
+              label="Branch"
+              value={draft.branch_id ?? ""}
+              onChange={(e) => setDraftValue("branch_id", e.target.value)}
+              size="small"
+              fullWidth
+            >
+              <MenuItem value="">Any branch</MenuItem>
+              {branches.map((b) => (
+                <MenuItem key={b.id} value={String(b.id)}>
+                  {b.name}
                 </MenuItem>
               ))}
             </Select>

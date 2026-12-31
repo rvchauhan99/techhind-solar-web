@@ -35,6 +35,12 @@ import { yearSelectOptions } from "@/components/common/hrmsFilterDates";
 import { DIALOG_FORM_MEDIUM } from "@/utils/formConstants";
 import HolidayForm from "./HolidayForm";
 import HolidayFilterPanel from "./components/HolidayFilterPanel";
+import HolidayBranchPicker, {
+  ALL_BRANCHES,
+  branchIdsPayload,
+  branchScopeError,
+} from "./components/HolidayBranchPicker";
+import useHolidayBranches from "./useHolidayBranches";
 
 const MODULE_KEY = "hrms_holidays";
 const THIS_YEAR = new Date().getFullYear();
@@ -42,7 +48,9 @@ const THIS_YEAR = new Date().getFullYear();
 const EMPTY_FILTERS = {
   year: String(THIS_YEAR),
   status: "",
+  branch_id: "",
 };
+const NO_BRANCH_CHOICE = { scope: ALL_BRANCHES, branchIds: [] };
 const MONTH_LABEL = (dateStr) => {
   if (!dateStr) return "—";
   const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00`);
@@ -52,6 +60,7 @@ const MONTH_LABEL = (dateStr) => {
 
 export default function HrmsHolidaysPage() {
   const perm = useModulePermission(MODULE_KEY);
+  const branches = useHolidayBranches();
 
   const [tableKey, setTableKey] = useState(0);
   const list = useListTableState({
@@ -67,6 +76,8 @@ export default function HrmsHolidaysPage() {
   const [cloning, setCloning] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
+  const [bulkBranches, setBulkBranches] = useState(NO_BRANCH_CHOICE);
+  const [bulkBranchError, setBulkBranchError] = useState(null);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [counts, setCounts] = useState({ total: null, active: null, upcoming: null });
   const [countsLoading, setCountsLoading] = useState(true);
@@ -81,7 +92,11 @@ export default function HrmsHolidaysPage() {
   const loadCounts = useCallback(async () => {
     setCountsLoading(true);
     try {
-      const res = await hrmsService.listHolidays({ year: filters.year || undefined, limit: 200 });
+      const res = await hrmsService.listHolidays({
+        year: filters.year || undefined,
+        branch_id: filters.branch_id || undefined,
+        limit: 200,
+      });
       const rows = unwrap(res)?.data || [];
       const today = new Date().toISOString().slice(0, 10);
       setCounts({
@@ -94,7 +109,7 @@ export default function HrmsHolidaysPage() {
     } finally {
       setCountsLoading(false);
     }
-  }, [filters.year]);
+  }, [filters.year, filters.branch_id]);
 
   useEffect(() => {
     loadCounts();
@@ -107,6 +122,7 @@ export default function HrmsHolidaysPage() {
       search: q.trim() || undefined,
       year: filters.year || String(THIS_YEAR),
       status: filters.status || undefined,
+      branch_id: filters.branch_id || undefined,
     }),
     [filters, q]
   );
@@ -116,6 +132,7 @@ export default function HrmsHolidaysPage() {
   const advancedActiveCount = useMemo(() => {
     let n = 0;
     if (filters.status) n += 1;
+    if (filters.branch_id) n += 1;
     if (q.trim()) n += 1;
     if (filters.year && filters.year !== String(THIS_YEAR)) n += 1;
     return n;
@@ -125,6 +142,7 @@ export default function HrmsHolidaysPage() {
     setFilters({
       year: next.year || String(THIS_YEAR),
       status: next.status || "",
+      branch_id: next.branch_id || "",
     });
     setTableKey((k) => k + 1);
   };
@@ -255,14 +273,22 @@ export default function HrmsHolidaysPage() {
       toastErrorFromApi({ message: "Add lines like 2026-01-26, Republic Day" }, "Nothing to import");
       return;
     }
+    const branchError = branchScopeError(bulkBranches.scope, bulkBranches.branchIds);
+    setBulkBranchError(branchError);
+    if (branchError) return;
     setBulkImporting(true);
     try {
-      const res = await hrmsService.bulkCreateHolidays({ holidays });
+      const res = await hrmsService.bulkCreateHolidays({
+        holidays,
+        branch_ids: branchIdsPayload(bulkBranches.scope, bulkBranches.branchIds),
+      });
       const r = unwrap(res);
       toastSuccess(`Imported ${r?.created ?? 0}, skipped ${r?.skipped ?? 0}`);
       setBulkOpen(false);
       setBulkText("");
+      setBulkBranches(NO_BRANCH_CHOICE);
       setTableKey((k) => k + 1);
+      loadCounts();
     } catch (err) {
       toastErrorFromApi(err, "Import failed");
     } finally {
@@ -288,6 +314,17 @@ export default function HrmsHolidaysPage() {
         field: "title",
         label: "Holiday",
         sortable: true,
+      },
+      {
+        field: "branch_names",
+        label: "Branches",
+        sortable: false,
+        render: (row) =>
+          row.branch_names?.length ? (
+            <span>{row.branch_names.join(", ")}</span>
+          ) : (
+            <span className="text-muted-foreground">All branches</span>
+          ),
       },
       {
         field: "status",
@@ -334,7 +371,7 @@ export default function HrmsHolidaysPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title="Holidays"
-        subtitle="Company holiday calendar"
+        subtitle="Holiday calendar for all branches or selected ones"
         actions={
           <div className="flex items-center gap-1.5">
             {perm.can_create && (
@@ -390,6 +427,7 @@ export default function HrmsHolidaysPage() {
           values={filterPanelValues}
           quickSearch={q}
           yearOptions={yearOptions}
+          branches={branches}
           defaultYear={String(THIS_YEAR)}
           activeCount={advancedActiveCount}
           onQuickSearch={(v) => {
@@ -452,6 +490,7 @@ export default function HrmsHolidaysPage() {
                 <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                   <HolidayForm
                     hideActions
+                    branches={branches}
                     variant="plain"
                     defaultValues={editRecord}
                     onSubmit={handleSubmit}
@@ -483,7 +522,7 @@ export default function HrmsHolidaysPage() {
             <div className="space-y-3 py-2">
               <Input label="From year" name="from_year" type="number" value={cloneForm.from_year} onChange={(e) => setCloneForm((f) => ({ ...f, from_year: e.target.value }))} />
               <Input label="To year" name="to_year" type="number" value={cloneForm.to_year} onChange={(e) => setCloneForm((f) => ({ ...f, to_year: e.target.value }))} />
-              <p className="text-xs text-muted-foreground">Creates the same month/day holidays in the target year, skipping existing dates.</p>
+              <p className="text-xs text-muted-foreground">Creates the same month/day holidays in the target year, with the same branches, skipping existing dates.</p>
             </div>
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={() => setCloneOpen(false)} disabled={cloning}>Cancel</Button>
@@ -502,6 +541,19 @@ export default function HrmsHolidaysPage() {
               onChange={(e) => setBulkText(e.target.value)}
               placeholder={"2026-01-26, Republic Day\n2026-08-15, Independence Day"}
             />
+            <div className="mt-2 space-y-2">
+              <HolidayBranchPicker
+                branches={branches}
+                scope={bulkBranches.scope}
+                branchIds={bulkBranches.branchIds}
+                onChange={(next) => {
+                  setBulkBranches(next);
+                  setBulkBranchError(null);
+                }}
+                error={bulkBranchError}
+                disabled={bulkImporting}
+              />
+            </div>
             <DialogFooter className="pt-3">
               <Button variant="outline" size="sm" onClick={() => setBulkOpen(false)} disabled={bulkImporting}>Cancel</Button>
               <Button size="sm" loading={bulkImporting} onClick={doBulk}>Import</Button>

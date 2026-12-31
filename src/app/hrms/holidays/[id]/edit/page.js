@@ -6,6 +6,7 @@ import ProtectedRoute from "@/components/common/ProtectedRoute";
 import AddEditPageShell from "@/components/common/AddEditPageShell";
 import Loader from "@/components/common/Loader";
 import HolidayForm from "../../HolidayForm";
+import useHolidayBranches from "../../useHolidayBranches";
 import { toastSuccess, toastErrorFromApi, getApiErrorMessage } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
 import { unwrap } from "@/lib/apiUnwrap";
@@ -13,6 +14,7 @@ import { unwrap } from "@/lib/apiUnwrap";
 export default function HrmsHolidayEditPage() {
   const { id } = useParams();
   const router = useRouter();
+  const branches = useHolidayBranches();
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -60,6 +62,7 @@ export default function HrmsHolidayEditPage() {
           <Loader />
         ) : (
           <HolidayForm
+            branches={branches}
             defaultValues={record}
             onSubmit={handleSubmit}
             loading={saving}
