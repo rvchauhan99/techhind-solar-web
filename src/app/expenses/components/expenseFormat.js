@@ -22,7 +22,7 @@ export function formatPeriod(claim) {
 export const STATUS_OPTIONS = [
   { value: "draft", label: "Draft" },
   { value: "pending_l1", label: "With manager" },
-  { value: "pending_l2", label: "With accounts" },
+  { value: "pending_l2", label: "With HR Manager" },
   { value: "returned", label: "Sent back" },
   { value: "approved", label: "Approved" },
   { value: "partially_paid", label: "Partly paid" },

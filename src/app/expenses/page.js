@@ -135,7 +135,7 @@ export default function ExpenseClaimsPage() {
     <ProtectedRoute>
       <ListingPageContainer
         title="Expense Claims"
-        subtitle="Claims go to the reporting manager first, then to accounts"
+        subtitle="Claims go to the reporting manager first, then to the HR Manager"
         addButtonLabel={perm.can_create ? "New claim" : undefined}
         onAddClick={addClaim}
         exportButtonLabel="Export"

@@ -35,6 +35,7 @@ import {
     pickInstallationManagerCapabilities,
 } from "@/utils/warehouseManagerCapabilities";
 import ManagerCapabilitiesDialog from "./components/ManagerCapabilitiesDialog";
+import BranchHrManagersDialog from "./components/BranchHrManagersDialog";
 
 const toSelectedUser = (u) => ({ id: Number(u.id), name: u.name, email: u.email });
 
@@ -89,6 +90,7 @@ export default function CompanyProfilePage() {
     const [managersSelectedUsers, setManagersSelectedUsers] = useState([]);
     const [managersCapabilities, setManagersCapabilities] = useState({});
     const [branchManagersSelectedIds, setBranchManagersSelectedIds] = useState([]);
+    const [hrManagersBranch, setHrManagersBranch] = useState(null);
     const [installationManagersDialogOpen, setInstallationManagersDialogOpen] = useState(false);
     const [installationManagersBranch, setInstallationManagersBranch] = useState(null);
     const [installationManagersLoading, setInstallationManagersLoading] = useState(false);
@@ -1825,6 +1827,7 @@ export default function CompanyProfilePage() {
                                                         <th className="px-4 py-3">GST Number</th>
                                                         <th className="px-4 py-3">Billing</th>
                                                         <th className="px-4 py-3">Managers</th>
+                                                        <th className="px-4 py-3">HR Managers</th>
                                                         <th className="px-4 py-3">Quotation Template</th>
                                                         <th className="px-4 py-3">Active</th>
                                                         <th className="px-4 py-3">Default</th>
@@ -1834,7 +1837,7 @@ export default function CompanyProfilePage() {
                                                 <tbody className="divide-y divide-gray-200">
                                                     {branches.length === 0 ? (
                                                         <tr>
-                                                            <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
+                                                            <td colSpan={12} className="px-4 py-8 text-center text-gray-500">
                                                                 No branches found
                                                             </td>
                                                         </tr>
@@ -1856,6 +1859,9 @@ export default function CompanyProfilePage() {
                                                                         ? (branch.manager_names || []).join(", ")
                                                                         : "—"}
                                                                 </td>
+                                                                <td className="px-4 py-3 text-gray-700 max-w-[240px] truncate" title={(branch.hr_manager_names || []).join(", ")}>
+                                                                    {(branch.hr_manager_names || []).join(", ") || "—"}
+                                                                </td>
                                                                 <td className="px-4 py-3 text-gray-500">
                                                                     {branch.quotation_template?.name ?? branch.quotation_template_id ?? "—"}
                                                                 </td>
@@ -1874,6 +1880,7 @@ export default function CompanyProfilePage() {
                                                                 <td className="px-4 py-3 text-right">
                                                                     <div className="flex justify-end gap-2">
                                                                         <Button size="xs" variant="outline" onClick={() => handleOpenBranchManagersDialog(branch)}>Managers</Button>
+                                                                        <Button size="xs" variant="outline" onClick={() => setHrManagersBranch(branch)}>HR Managers</Button>
                                                                         <Button size="xs" variant="outline" onClick={() => handleOpenInstallationManagersDialog(branch)}>Installation Managers</Button>
                                                                         <Button size="xs" variant="outline" onClick={() => handleEditBranch(branch)}>Edit</Button>
                                                                         <Button size="xs" variant="destructive-outline" onClick={() => handleDeleteBranch(branch.id)}>Delete</Button>
@@ -2409,6 +2416,12 @@ export default function CompanyProfilePage() {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
+
+                <BranchHrManagersDialog
+                    branch={hrManagersBranch}
+                    onClose={() => setHrManagersBranch(null)}
+                    onSaved={() => loadBranches(true)}
+                />
 
                 <ManagerCapabilitiesDialog
                     open={managersDialogOpen}

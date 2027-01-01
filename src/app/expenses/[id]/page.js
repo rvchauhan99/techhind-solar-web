@@ -14,6 +14,7 @@ import * as expensesService from "@/services/expensesService";
 import { getApiErrorMessage, toastErrorFromApi, toastSuccess } from "@/utils/toast";
 import ExpenseLineDialog from "../components/ExpenseLineDialog";
 import ReasonDialog from "../components/ReasonDialog";
+import { HrManagerNames } from "@/components/common/ActionBy";
 import { formatDate, formatDateTime, formatPeriod, rupees, statusLabel } from "../components/expenseFormat";
 
 const HISTORY_LABELS = {
@@ -21,7 +22,7 @@ const HISTORY_LABELS = {
   submitted: "Submitted",
   resubmitted: "Submitted again",
   approved_l1: "Approved by manager",
-  approved: "Approved by accounts",
+  approved: "Final approval",
   returned: "Sent back",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -203,7 +204,7 @@ function ClaimContent({ id }) {
     ["Employee", claim.user_name],
     ["Branch", claim.branch_name || "—"],
     ["Expense dates", formatPeriod(claim)],
-    ["Manager", claim.reporting_manager?.name || "None (goes to accounts)"],
+    ["Manager", claim.reporting_manager?.name || "None (goes to HR Manager)"],
     ["Claimed", rupees(claim.total_claimed)],
     ["Approved", decided ? rupees(claim.total_approved) : "—"],
   ];
@@ -218,6 +219,7 @@ function ClaimContent({ id }) {
               <StatusBadge status={claim.status} label={statusLabel(claim.status)} />
             </div>
             <p className="text-sm text-muted-foreground">{claim.title}</p>
+            <HrManagerNames names={claim.hr_manager_names} />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {claim.can_cancel ? <Button size="sm" variant="ghost" onClick={() => setAction("cancel")}>Cancel claim</Button> : null}
