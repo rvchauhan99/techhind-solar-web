@@ -68,7 +68,7 @@ export default function ExpenseClaimAddPage() {
                   value={employee}
                   onChange={(_, v) => setEmployee(v)}
                   asyncLoadOptions={(q) => getReferenceOptionsSearch("user.model", { q, limit: 20, status: "active" })}
-                  helperText="Leave empty for your own claim. If you file for a team member, someone else must approve it."
+                  helperText="Leave empty for your own claim. If you file for a team member, someone else must give the manager approval."
                   disabled={saving}
                 />
               </FormGrid>
