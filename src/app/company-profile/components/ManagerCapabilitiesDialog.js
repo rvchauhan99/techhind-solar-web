@@ -31,6 +31,7 @@ function UserLabel({ user }) {
 
 /**
  * Managers picker with per-capability checkboxes (warehouse managers, branch installation managers).
+ * Without `defaultCapabilities` it is a plain user picker (HR managers).
  * Selected users stay pinned on top with their capabilities; other users come from a server-side
  * paginated search so the full user list is never loaded.
  */
@@ -142,7 +143,7 @@ export default function ManagerCapabilitiesDialog({
                                     ) : (
                                         selectedUsers.map((user) => {
                                             const userCapabilities =
-                                                capabilities[Number(user.id)] || defaultCapabilities();
+                                                capabilities[Number(user.id)] || defaultCapabilities?.();
                                             return (
                                                 <div key={`selected-${user.id}`} className="space-y-1">
                                                     <Checkbox
@@ -151,19 +152,21 @@ export default function ManagerCapabilitiesDialog({
                                                         checked
                                                         onChange={(e) => onToggleUser(user, !!e.target.checked)}
                                                     />
-                                                    <div className="ml-6 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 rounded-md bg-muted/40 px-2 py-1.5">
-                                                        {WAREHOUSE_MANAGER_CAPABILITIES.map(({ key, label }) => (
-                                                            <Checkbox
-                                                                key={key}
-                                                                name={`${namePrefix}-${user.id}-${key}`}
-                                                                label={label}
-                                                                checked={userCapabilities[key] === true}
-                                                                onChange={(e) =>
-                                                                    onToggleCapability(user.id, key, !!e.target.checked)
-                                                                }
-                                                            />
-                                                        ))}
-                                                    </div>
+                                                    {userCapabilities ? (
+                                                        <div className="ml-6 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 rounded-md bg-muted/40 px-2 py-1.5">
+                                                            {WAREHOUSE_MANAGER_CAPABILITIES.map(({ key, label }) => (
+                                                                <Checkbox
+                                                                    key={key}
+                                                                    name={`${namePrefix}-${user.id}-${key}`}
+                                                                    label={label}
+                                                                    checked={userCapabilities[key] === true}
+                                                                    onChange={(e) =>
+                                                                        onToggleCapability(user.id, key, !!e.target.checked)
+                                                                    }
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                    ) : null}
                                                 </div>
                                             );
                                         })
