@@ -24,6 +24,20 @@ export default function ActionBy({ by, at, note, label = "by", className }) {
   );
 }
 
+/** Who can give the HR approval of a waiting request. `names` is only sent while it waits for HR. */
+export function HrManagerNames({ names }) {
+  if (!names) return null;
+  return names.length ? (
+    <div className="max-w-[220px] whitespace-normal text-xs text-muted-foreground">
+      HR Manager: <span className="font-medium text-foreground">{names.join(", ")}</span>
+    </div>
+  ) : (
+    <div className="max-w-[220px] whitespace-normal text-xs text-destructive">
+      No HR Manager linked to this employee&apos;s branch. Add one in Company Profile.
+    </div>
+  );
+}
+
 /** One approval level of a request (level1_* or level2_*): status, approver, time and note. */
 export function ApprovalLevel({ row, level }) {
   const status = row[`level${level}_status`];
@@ -38,6 +52,7 @@ export function ApprovalLevel({ row, level }) {
         at={row[`level${level}_at`]}
         note={row[`level${level}_note`]}
       />
+      {level === 2 ? <HrManagerNames names={row.hr_manager_names} /> : null}
     </div>
   );
 }

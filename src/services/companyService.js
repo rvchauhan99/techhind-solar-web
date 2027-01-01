@@ -65,6 +65,13 @@ export const getBranchManagers = (branchId) =>
 export const setBranchManagers = (branchId, userIds) =>
   apiClient.put(`/company/branches/${branchId}/managers`, { user_ids: userIds }).then((r) => r.data);
 
+/** HR managers: the users who give the HR approval (L2) for the employees of a branch. */
+export const getBranchHrManagers = (branchId) =>
+  apiClient.get(`/company/branches/${branchId}/hr-managers`).then((r) => r.data);
+
+export const setBranchHrManagers = (branchId, userIds) =>
+  apiClient.put(`/company/branches/${branchId}/hr-managers`, { user_ids: userIds }).then((r) => r.data);
+
 export const getBranchInstallationManagers = (branchId) =>
   apiClient.get(`/company/branches/${branchId}/installation-managers`).then((r) => r.data);
 
@@ -157,6 +164,8 @@ export default {
   deleteBranch,
   getBranchManagers,
   setBranchManagers,
+  getBranchHrManagers,
+  setBranchHrManagers,
   getBranchInstallationManagers,
   setBranchInstallationManagers,
   listWarehouses,

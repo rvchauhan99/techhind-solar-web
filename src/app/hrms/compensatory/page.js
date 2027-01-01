@@ -26,7 +26,7 @@ import ListingPageContainer from "@/components/common/ListingPageContainer";
 import PaginatedTable from "@/components/common/PaginatedTable";
 import StatCard from "@/components/common/StatCard";
 import StatusBadge from "@/components/common/StatusBadge";
-import ActionBy from "@/components/common/ActionBy";
+import ActionBy, { HrManagerNames } from "@/components/common/ActionBy";
 import EmptyState from "@/components/common/EmptyState";
 import Textarea from "@/components/common/Textarea";
 import useListTableState from "@/hooks/useListTableState";
@@ -204,6 +204,7 @@ export default function HrmsCompensatoryPage() {
           <div className="space-y-0.5">
             <StatusBadge status={row.status} />
             <ActionBy by={row.decided_by_name} at={row.decided_at} />
+            <HrManagerNames names={row.hr_manager_names} />
           </div>
         ),
       },
@@ -213,7 +214,7 @@ export default function HrmsCompensatoryPage() {
         sortable: false,
         render: (row) => (
           <div className="flex items-center justify-end gap-1">
-            {perm.can_update && row.status === "pending" && (
+            {row.can_act_l2 && (
               <>
                 <Button
                   variant="ghost"
@@ -242,8 +243,7 @@ export default function HrmsCompensatoryPage() {
         ),
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [perm.can_update]
+    []
   );
 
   const isApprove = decision?.action === "approve";

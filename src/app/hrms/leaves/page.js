@@ -25,7 +25,6 @@ import EmptyState from "@/components/common/EmptyState";
 import Input from "@/components/common/Input";
 import Textarea from "@/components/common/Textarea";
 import useListTableState from "@/hooks/useListTableState";
-import useModulePermission from "@/hooks/useModulePermission";
 import { unwrap } from "@/lib/apiUnwrap";
 import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
 import * as hrmsService from "@/services/hrmsService";
@@ -103,7 +102,6 @@ function formatBalanceSummary(balancePayload) {
 
 export default function HrmsLeavesPage() {
   const router = useRouter();
-  const perm = useModulePermission(MODULE_KEY);
   const list = useListTableState({ defaultLimit: 10, filters: EMPTY_FILTERS });
   const { filters, setFilters, q, setQ } = list;
   const [tableKey, setTableKey] = useState(0);
@@ -400,7 +398,7 @@ export default function HrmsLeavesPage() {
                 </Button>
               </>
             )}
-            {row.status === "pending_l2" && perm.can_update && (
+            {row.status === "pending_l2" && row.can_act_l2 && (
               <>
                 <Button
                   size="icon"
@@ -434,14 +432,14 @@ export default function HrmsLeavesPage() {
                 </Button>
               </>
             )}
-            {row.status !== "pending_l1" && row.status !== "pending_l2" && (
+            {row.status !== "pending_l1" && !row.can_act_l2 && (
               <span className="text-xs text-muted-foreground">No action</span>
             )}
           </div>
         ),
       },
     ],
-    [busy, perm.can_update]
+    [busy]
   );
 
   const target = actionTarget;
