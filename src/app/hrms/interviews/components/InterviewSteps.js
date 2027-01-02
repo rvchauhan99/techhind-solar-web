@@ -9,8 +9,10 @@ import Textarea from "@/components/common/Textarea";
 import DateTimeField from "@/components/common/DateTimeField";
 import AutocompleteField from "@/components/common/AutocompleteField";
 import { Button } from "@/components/ui/button";
-import { toastSuccess, toastErrorFromApi } from "@/utils/toast";
+import { toastSuccess, toastWarning, toastErrorFromApi } from "@/utils/toast";
+import { unwrap } from "@/lib/apiUnwrap";
 import * as hrmsService from "@/services/hrmsService";
+import { getGoogleStatus } from "@/services/companyService";
 import StepPanel from "../../candidates/components/StepPanel";
 import ReasonDialog from "../../candidates/components/ReasonDialog";
 import { capital, formatDateTime } from "../../candidates/candidateView";
@@ -29,6 +31,12 @@ const SCORES = [
   ["1", "1 - Poor"],
 ];
 
+/** The change is saved, but something around it (Meet link, an email) did not work. */
+const showWarning = (res) => {
+  const warning = unwrap(res)?.warning;
+  if (warning) toastWarning(warning);
+};
+
 /** Schedule a round, or change the time of `schedule` when it is given. `canSkip`: round 2 may be skipped. */
 export function ScheduleRound({ candidateId, round, schedule = null, defaultLink = "", onHold, canEdit, canSkip, onDone, onCancel }) {
   const [form, setForm] = useState({
@@ -36,13 +44,25 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
     mode: schedule?.mode || "in_person",
     duration_minutes: String(schedule?.duration_minutes || 60),
     meet_link: schedule?.meet_link || defaultLink || "",
+    location: schedule?.location || "",
     notes: schedule?.notes || "",
   });
+  const [google, setGoogle] = useState(false);
   const [panel, setPanel] = useState([]);
   const [oldPanel, setOldPanel] = useState(schedule?.panel || "");
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(null);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  useEffect(() => {
+    let alive = true;
+    getGoogleStatus()
+      .then((res) => alive && setGoogle(Boolean(unwrap(res)?.connected)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Show the saved interviewers by name; very old interviews only have the typed text.
   useEffect(() => {
@@ -75,13 +95,16 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
         ...form,
         duration_minutes: mins,
         meet_link: form.mode === "video" ? form.meet_link.trim() : "",
+        location: form.mode === "in_person" ? form.location.trim() : "",
         notes: form.notes.trim() || null,
         panel: panel.length ? panel.map((p) => p.label || p.name).join(", ") : oldPanel,
         panel_member_ids: panel.length ? panel.map((p) => Number(p.id)) : null,
       };
-      if (schedule) await hrmsService.updateInterview(schedule.id, body);
-      else await hrmsService.createInterview({ ...body, candidate_id: Number(candidateId), round });
-      toastSuccess(schedule ? "Interview time changed" : `Round ${round} scheduled`);
+      const res = schedule
+        ? await hrmsService.updateInterview(schedule.id, body)
+        : await hrmsService.createInterview({ ...body, candidate_id: Number(candidateId), round });
+      toastSuccess(schedule ? "Interview changed" : `Round ${round} scheduled`);
+      showWarning(res);
       await onDone();
     } catch (err) {
       toastErrorFromApi(err, "Could not save the interview");
@@ -108,7 +131,7 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
     <>
       <StepPanel
         title={schedule ? `Change interview round ${round}` : `Schedule interview round ${round}`}
-        help="Choose the time and the interviewer. The candidate stays here until the result is saved."
+        help="Choose the time and the interviewer. You can send the invitation after saving."
         button={schedule ? "Save changes" : `Schedule round ${round}`}
         onNext={save}
         busy={busy}
@@ -170,6 +193,16 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
           {form.mode === "video" ? (
             <FormField className="md:col-span-2">
               <Input label="Meeting link" name="meet_link" value={form.meet_link} onChange={set("meet_link")} placeholder="https://…" />
+              <p className="mt-1 text-xs text-muted-foreground">
+                {google
+                  ? "Leave empty: a Google Meet link is created when you save."
+                  : "Paste the link, or set up Google in Company Profile → Email Settings to get one automatically."}
+              </p>
+            </FormField>
+          ) : null}
+          {form.mode === "in_person" ? (
+            <FormField className="md:col-span-2">
+              <Input label="Interview address" name="location" value={form.location} onChange={set("location")} placeholder="Leave empty for the company address" />
             </FormField>
           ) : null}
           <FormField className="md:col-span-2">
@@ -179,6 +212,50 @@ export function ScheduleRound({ candidateId, round, schedule = null, defaultLink
       </StepPanel>
       <ReasonDialog ask={ask} busy={busy} onClose={() => setAsk(null)} />
     </>
+  );
+}
+
+/** Whether the candidate and the interviewers know about the interview, and the Send button. */
+function Invitation({ schedule, disabled, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const sent = schedule.invitation;
+  const past = new Date(schedule.scheduled_at) <= new Date();
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      const res = await hrmsService.sendInterviewInvitation(schedule.id);
+      toastSuccess("Invitation sent");
+      showWarning(res);
+      await onDone();
+    } catch (err) {
+      toastErrorFromApi(err, "Could not send the invitation");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const text = !sent
+    ? past
+      ? "Invitation was not sent."
+      : "Invitation not sent yet. Send the date, time and details to the candidate and the interviewers."
+    : sent.changed
+      ? "The interview changed after the invitation was sent. Send the new details."
+      : `Invitation sent on ${formatDateTime(sent.sent_at)} to ${sent.recipients.join(", ")}.`;
+  const waiting = !past && (!sent || sent.changed);
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm ${
+        waiting ? "border-amber-300 bg-amber-50 text-amber-900" : "border-border bg-muted/40"
+      }`}
+    >
+      <span className="min-w-0 flex-1 break-words">{text}</span>
+      {past ? null : (
+        <Button type="button" size="sm" variant={waiting ? "default" : "outline"} loading={busy} disabled={disabled || busy} onClick={send}>
+          {!sent ? "Send invitation" : sent.changed ? "Send updated invitation" : "Send again"}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -295,6 +372,7 @@ export function RoundResult({ schedule, onHold, canEdit, onDone }) {
           </>
         }
       >
+        {scheduled && canEdit ? <Invitation schedule={schedule} disabled={busy || onHold} onDone={onDone} /> : null}
         {schedule.meet_link || (scheduled && canEdit) ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {schedule.meet_link ? (
@@ -314,11 +392,13 @@ export function RoundResult({ schedule, onHold, canEdit, onDone }) {
                   onClick={() =>
                     setAsk({
                       title: "Cancel this interview?",
-                      text: "The candidate stays in the Interview step, and you can schedule the round again.",
+                      text: `The candidate stays in the Interview step, and you can schedule the round again.${
+                        schedule.invitation ? " Everyone who got the invitation is informed by email." : ""
+                      }`,
                       button: "Cancel interview",
                       danger: true,
                       noReason: true,
-                      run: () => run(() => hrmsService.cancelInterview(schedule.id), "Interview cancelled", "Could not cancel"),
+                      run: () => run(async () => showWarning(await hrmsService.cancelInterview(schedule.id)), "Interview cancelled", "Could not cancel"),
                     })
                   }
                 >

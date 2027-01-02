@@ -146,6 +146,8 @@ export function historyLine(a) {
       return `Interview round ${round} time changed`;
     case "cancelled":
       return `Interview round ${round} cancelled`;
+    case "invited":
+      return `Interview round ${round} invitation sent`;
     case "evaluated":
       return to === "hold" ? `Interview round ${round}: on hold` : null;
     case "round_skipped":

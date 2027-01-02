@@ -553,6 +553,10 @@ export const updateInterview = (id, payload) =>
 export const cancelInterview = (id) =>
   apiClient.patch(`/hrms/interviews/${id}/cancel`).then((r) => r.data);
 
+/** Email the invitation to the candidate and the interviewers. */
+export const sendInterviewInvitation = (id) =>
+  apiClient.post(`/hrms/interviews/${id}/send-invitation`).then((r) => r.data);
+
 export const skipInterviewRound2 = (candidateId, reason) =>
   apiClient.post("/hrms/interviews/skip-round-2", { candidate_id: Number(candidateId), reason }).then((r) => r.data);
 
@@ -977,6 +981,7 @@ const hrmsService = {
   createInterview,
   updateInterview,
   cancelInterview,
+  sendInterviewInvitation,
   skipInterviewRound2,
   evaluateInterview,
   deleteInterview,

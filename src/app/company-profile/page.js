@@ -36,6 +36,8 @@ import {
 } from "@/utils/warehouseManagerCapabilities";
 import ManagerCapabilitiesDialog from "./components/ManagerCapabilitiesDialog";
 import BranchHrManagersDialog from "./components/BranchHrManagersDialog";
+import EmailSettingsTab from "./components/EmailSettingsTab";
+import GoogleCalendarCard from "./components/GoogleCalendarCard";
 
 const toSelectedUser = (u) => ({ id: Number(u.id), name: u.name, email: u.email });
 
@@ -194,6 +196,8 @@ export default function CompanyProfilePage() {
     };
 
     useEffect(() => {
+        // Google returns to this page after "Connect Google" on the Email Settings tab.
+        if (/[?&]google_(code|error)=/.test(window.location.search)) setActiveTab("4");
         loadCompanyProfile();
         loadBankAccounts();
     }, []);
@@ -1725,6 +1729,7 @@ export default function CompanyProfilePage() {
                                         <TabsTrigger value="1" className="data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none h-full bg-transparent px-4">Branch Details</TabsTrigger>
                                         <TabsTrigger value="2" className="data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none h-full bg-transparent px-4">Images</TabsTrigger>
                                         <TabsTrigger value="3" className="data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none h-full bg-transparent px-4">Warehouse</TabsTrigger>
+                                        <TabsTrigger value="4" className="data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none h-full bg-transparent px-4">Email Settings</TabsTrigger>
                                     </TabsList>
                                 </div>
                                 <div className="p-5">
@@ -2338,6 +2343,12 @@ export default function CompanyProfilePage() {
                                                     )}
                                                 </tbody>
                                             </table>
+                                        </div>
+                                    </TabsContent>
+                                    <TabsContent value="4" className="m-0 focus-visible:outline-none">
+                                        <div className="space-y-6">
+                                            <EmailSettingsTab />
+                                            <GoogleCalendarCard />
                                         </div>
                                     </TabsContent>
                                 </div>
