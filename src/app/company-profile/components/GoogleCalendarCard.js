@@ -6,6 +6,8 @@ import FormGrid from "@/components/common/FormGrid";
 import { Button } from "@/components/ui/button";
 import companyService from "@/services/companyService";
 import { toastSuccess, toastError } from "@/utils/toast";
+import ReasonDialog from "../../hrms/candidates/components/ReasonDialog";
+import SettingStatus from "./SettingStatus";
 
 /**
  * The company's own Google client and account. Only when both are there, video interviews get a
@@ -15,12 +17,16 @@ export default function GoogleCalendarCard() {
     const [saved, setSaved] = useState(null);
     const [form, setForm] = useState({ client_id: "", client_secret: "" });
     const [errors, setErrors] = useState({});
+    const [editing, setEditing] = useState(false);
+    const [ask, setAsk] = useState(null);
     const [busy, setBusy] = useState(false);
 
     const show = (settings) => {
         setSaved(settings);
         setForm({ client_id: settings.client_id, client_secret: "" });
         setErrors({});
+        setEditing(false);
+        setAsk(null);
     };
 
     const run = async (work, fallback) => {
@@ -62,7 +68,6 @@ export default function GoogleCalendarCard() {
     const clientId = form.client_id.trim();
     // The saved secret belongs to the saved Client ID.
     const keepsSecret = saved.has_secret && saved.client_id === clientId;
-    const changed = clientId !== saved.client_id || Boolean(form.client_secret.trim());
 
     const change = (e) => {
         const { name, value } = e.target;
@@ -81,13 +86,19 @@ export default function GoogleCalendarCard() {
             toastSuccess("Google settings saved");
         }, "Could not save the Google settings");
     };
-    const remove = () => {
-        if (!window.confirm("Remove the Google setup? New video interviews will then need a pasted meeting link.")) return;
-        run(async () => {
-            show((await companyService.saveGoogleSettings({ client_id: "" })).result);
-            toastSuccess("Google setup removed");
-        }, "Could not remove the Google setup");
-    };
+    const remove = () =>
+        setAsk({
+            title: "Remove the Google setup?",
+            text: "New video interviews will then need a pasted meeting link.",
+            button: "Remove",
+            danger: true,
+            noReason: true,
+            run: () =>
+                run(async () => {
+                    show((await companyService.saveGoogleSettings({ client_id: "" })).result);
+                    toastSuccess("Google setup removed");
+                }, "Could not remove the Google setup"),
+        });
     const connect = () =>
         run(async () => {
             window.location.assign((await companyService.getGoogleConnectUrl()).result.url);
@@ -103,29 +114,80 @@ export default function GoogleCalendarCard() {
             toastSuccess("Address copied");
         }, "Could not copy. Select the address and copy it.");
 
+    const redirectUri = (
+        <span className="flex flex-wrap items-center gap-2">
+            <code className="break-all rounded bg-gray-100 px-2 py-1 text-xs">{saved.redirect_uri}</code>
+            <Button size="xs" variant="ghost" onClick={copy}>
+                Copy
+            </Button>
+        </span>
+    );
+
+    if (!editing && !saved.client_id) {
+        return (
+            <SettingStatus
+                title="Google Meet for interviews"
+                state="off"
+                label="Optional, not set up"
+                text="Video interviews work with a pasted meeting link. Set up Google to get the Meet link automatically."
+            >
+                <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                    Set up Google Meet
+                </Button>
+            </SettingStatus>
+        );
+    }
+
+    if (!editing) {
+        return (
+            <>
+                <SettingStatus
+                    title="Google Meet for interviews"
+                    state={saved.connected ? "active" : "pending"}
+                    label={saved.connected ? "Active" : "One step left"}
+                    text={
+                        saved.connected
+                            ? "Setup is complete. Every video interview gets a Google Meet link and is added to this calendar."
+                            : "The Client ID is saved. Now connect your Google account to start automatic Meet links."
+                    }
+                    rows={[
+                        ["Google account", saved.connected && (saved.email || "Connected")],
+                        ["Client ID", saved.client_id],
+                        ["Client secret", "Saved securely"],
+                        ["Authorized redirect URI in Google Cloud", !saved.connected && redirectUri],
+                    ]}
+                >
+                    <div className="flex flex-wrap gap-2">
+                        {saved.connected ? (
+                            <Button size="sm" variant="outline" onClick={disconnect} disabled={busy}>
+                                Disconnect
+                            </Button>
+                        ) : (
+                            <Button size="sm" onClick={connect} disabled={busy}>
+                                Connect Google
+                            </Button>
+                        )}
+                        <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={busy}>
+                            Edit
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={remove} disabled={busy}>
+                            Remove
+                        </Button>
+                    </div>
+                </SettingStatus>
+                <ReasonDialog ask={ask} busy={busy} onClose={() => setAsk(null)} />
+            </>
+        );
+    }
+
     return (
-        <section className="max-w-4xl space-y-4 border-t border-gray-200 pt-5">
-            <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-gray-900">Google Meet for interviews (optional)</h3>
-                <p className="text-sm text-gray-600">
-                    {saved.connected
-                        ? `Connected to ${saved.email || "Google"}. Video interviews are added to this calendar with a Google Meet link.`
-                        : saved.client_id
-                          ? "The Client ID is saved. Connect your Google account to start automatic Google Meet links."
-                          : "Enter the Client ID and Client secret of your Google Cloud project to get automatic Google Meet links. Until then, paste the meeting link in the interview."}
-                </p>
+        <section className="max-w-4xl space-y-4 rounded-lg border border-gray-200 p-4">
+            <h3 className="text-base font-semibold text-gray-900">Set up Google Meet for interviews</h3>
+            <div className="space-y-1 text-sm text-gray-600">
+                <p>1. In your Google Cloud project, add this Authorized redirect URI:</p>
+                {redirectUri}
+                <p className="pt-2">2. Enter the Client ID and Client secret of that project:</p>
             </div>
-
-            <div className="text-sm">
-                <p className="text-gray-600">Authorized redirect URI to add in Google Cloud:</p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <code className="break-all rounded bg-gray-100 px-2 py-1 text-xs">{saved.redirect_uri}</code>
-                    <Button size="xs" variant="ghost" onClick={copy}>
-                        Copy
-                    </Button>
-                </div>
-            </div>
-
             <FormGrid cols={2}>
                 <Input
                     name="client_id"
@@ -145,39 +207,25 @@ export default function GoogleCalendarCard() {
                         value={form.client_secret}
                         onChange={change}
                         autoComplete="new-password"
+                        placeholder={keepsSecret ? "••••••••••••••••" : undefined}
                         error={!!errors.client_secret}
                         helperText={errors.client_secret}
                     />
                     {keepsSecret && !errors.client_secret && (
-                        <p className="mt-1 text-xs text-gray-500">Saved. Leave empty to keep it.</p>
+                        <p className="mt-1 text-xs text-gray-500">Already saved. Type only to change it.</p>
                     )}
                 </div>
             </FormGrid>
             {saved.connected && clientId !== saved.client_id && (
                 <p className="text-sm text-amber-700">After saving a different Client ID, connect Google again.</p>
             )}
-
-            <div className="flex flex-wrap gap-2">
-                {changed && (
-                    <Button size="sm" onClick={save} disabled={busy}>
-                        Save Google Settings
-                    </Button>
-                )}
-                {!changed && saved.client_id && !saved.connected && (
-                    <Button size="sm" onClick={connect} disabled={busy}>
-                        Connect Google
-                    </Button>
-                )}
-                {saved.connected && (
-                    <Button size="sm" variant="outline" onClick={disconnect} disabled={busy}>
-                        Disconnect
-                    </Button>
-                )}
-                {saved.client_id && (
-                    <Button size="sm" variant="ghost" onClick={remove} disabled={busy}>
-                        Remove
-                    </Button>
-                )}
+            <div className="flex justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => show(saved)} disabled={busy}>
+                    Cancel
+                </Button>
+                <Button size="sm" onClick={save} disabled={busy}>
+                    Save Google Settings
+                </Button>
             </div>
         </section>
     );
