@@ -2,7 +2,7 @@
 
 /**
  * Route planner: pick the warehouse, vehicle and orders, choose how to plan, see the route on the map,
- * compare methods, reorder by hand, then save the plan as a draft. Challans are made from the plan later.
+ * compare methods, reorder by hand, then save the plan as a draft. Challans are made from the confirmed plan.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -105,6 +105,7 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
 
     // Orders
     const [candidates, setCandidates] = useState([]);
+    const [bomMissing, setBomMissing] = useState([]);
     const [summary, setSummary] = useState(null);
     const [loadingCands, setLoadingCands] = useState(false);
     const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -118,7 +119,7 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
     const [comparing, setComparing] = useState(false);
     const [saveOpen, setSaveOpen] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [saveForm, setSaveForm] = useState({ driver_name: "", driver_mobile: "", transporter_name: "", vehicle_no: "", remarks: "" });
+    const [saveForm, setSaveForm] = useState({ vehicle_id: "", driver_name: "", driver_mobile: "", transporter_name: "", vehicle_no: "", remarks: "" });
     const [editPlan, setEditPlan] = useState(null);
     const loadedEdit = useRef(false);
 
@@ -192,6 +193,7 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
             if (editPlan?.id) params.exclude_plan_id = editPlan.id;
             const data = await svc.getCandidates(params);
             setCandidates(data.rows || []);
+            setBomMissing(data.bom_missing || []);
             setSummary(data.summary || null);
             // Drop selections that are no longer available (e.g. planned elsewhere meanwhile).
             const ids = new Set((data.rows || []).map((r) => r.order_id));
@@ -362,16 +364,33 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
             toastWarning("Plan the route again with the latest changes before saving.");
             return;
         }
-        if (!editPlan && vehicle) {
-            setSaveForm((f) => ({
-                ...f,
-                driver_name: f.driver_name || vehicle.driver_name || "",
-                driver_mobile: f.driver_mobile || vehicle.driver_mobile || "",
-                transporter_name: f.transporter_name || vehicle.transporter_name || "",
-            }));
-        }
+        setSaveForm((f) => ({
+            ...f,
+            vehicle_id: vehicleId,
+            ...(!editPlan && vehicle
+                ? {
+                      driver_name: f.driver_name || vehicle.driver_name || "",
+                      driver_mobile: f.driver_mobile || vehicle.driver_mobile || "",
+                      transporter_name: f.transporter_name || vehicle.transporter_name || "",
+                  }
+                : {}),
+        }));
         setSaveOpen(true);
     };
+
+    // A vehicle picked while saving keeps the route as it is; its driver and transporter are filled in.
+    const pickSaveVehicle = (id) => {
+        const v = options.vehicles.find((x) => String(x.id) === id);
+        setSaveForm((f) => ({
+            ...f,
+            vehicle_id: id,
+            ...(v ? { vehicle_no: "", driver_name: v.driver_name || "", driver_mobile: v.driver_mobile || "", transporter_name: v.transporter_name || "" } : {}),
+        }));
+    };
+    const saveVehicle = options?.vehicles.find((v) => String(v.id) === saveForm.vehicle_id) || null;
+    const saveVehicleChanged = saveForm.vehicle_id !== vehicleId;
+    const typedCapacity = capacity !== "" && capacity != null ? Number(capacity) : null;
+    const saveCapacity = !saveVehicleChanged ? effectiveCapacity : saveVehicle ? saveVehicle.capacity_panels : typedCapacity;
 
     const save = async () => {
         setSaving(true);
@@ -383,7 +402,10 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
                 driver_name: saveForm.driver_name || null,
                 driver_mobile: saveForm.driver_mobile || null,
                 transporter_name: saveForm.transporter_name || null,
-                vehicle_no: vehicleId ? undefined : saveForm.vehicle_no || null,
+                vehicle_id: saveForm.vehicle_id ? Number(saveForm.vehicle_id) : undefined,
+                // Another vehicle than the one planned with brings its own capacity.
+                ...(saveVehicleChanged && saveVehicle ? { capacity_panels: undefined } : {}),
+                vehicle_no: saveForm.vehicle_id ? undefined : saveForm.vehicle_no || null,
                 remarks: saveForm.remarks || null,
             });
             const plan = editPlan ? await svc.updatePlan(editPlan.id, body) : await svc.createPlan(body);
@@ -590,6 +612,12 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
                                 No orders waiting for delivery from this warehouse{filters.q || filters.priority || filters.location ? " match these filters" : ""}.
                             </Typography>
                         )}
+                        {bomMissing.length > 0 && (
+                            <Alert severity="warning" sx={{ m: 1, py: 0 }}>
+                                {bomMissing.length} order(s) cannot be planned because the BOM is missing: {bomMissing.slice(0, 5).map((o) => o.order_number).join(", ")}
+                                {bomMissing.length > 5 ? " …" : ""}
+                            </Alert>
+                        )}
                         {shown.map((r) => {
                             const isSel = selected.has(r.order_id);
                             const chip = accuracyChip(r.location);
@@ -618,6 +646,7 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
                                             </Typography>
                                             <Chip size="small" label={PRIORITY_TEXT[r.priority]} color={PRIORITY_CHIP[r.priority]} variant={r.priority === "low" ? "outlined" : "filled"} sx={{ height: 20 }} />
                                             <Chip size="small" {...chip} sx={{ height: 20 }} />
+                                            {r.delivery_status === "partial" && <Chip size="small" label="Part delivered" color="info" variant="outlined" sx={{ height: 20 }} />}
                                             {r.location?.needs_check && <Chip size="small" label="Check pincode" color="error" variant="outlined" sx={{ height: 20 }} />}
                                         </Box>
                                         <Typography variant="body2" noWrap title={r.customer_name}>
@@ -926,7 +955,33 @@ export default function RoutePlanner({ editPlanId = null, perm = {} }) {
                             {fmtDate(planDate)} · {result.totals.stops} stops · {result.totals.panels} panels · {fmtKm(result.totals.distance_km)} · back by {result.totals.finish_time}
                         </Typography>
                     )}
-                    {!vehicleId && (
+                    <TextField
+                        select
+                        size="small"
+                        label="Vehicle"
+                        value={options ? saveForm.vehicle_id : ""}
+                        onChange={(e) => pickSaveVehicle(e.target.value)}
+                        SelectProps={{ displayEmpty: true }}
+                        InputLabelProps={{ shrink: true }}
+                    >
+                        <MenuItem value="">Not decided yet, or not in the list</MenuItem>
+                        {saveForm.vehicle_id && !saveVehicle && (
+                            <MenuItem value={saveForm.vehicle_id}>{editPlan?.vehicle_no || "Current vehicle"} · no longer in the list</MenuItem>
+                        )}
+                        {(options?.vehicles || []).map((v) => (
+                            <MenuItem key={v.id} value={String(v.id)}>
+                                {v.vehicle_no}
+                                {v.capacity_panels ? ` · ${v.capacity_panels} panels` : ""}
+                                {v.driver_name ? ` · ${v.driver_name}` : ""}
+                            </MenuItem>
+                        ))}
+                    </TextField>
+                    {result && saveCapacity != null && result.totals.panels > saveCapacity && (
+                        <Alert severity="warning" sx={{ py: 0 }}>
+                            {result.totals.panels} panels are more than this vehicle can take ({saveCapacity}). Pick a bigger vehicle or take orders out.
+                        </Alert>
+                    )}
+                    {!saveForm.vehicle_id && (
                         <TextField size="small" label="Vehicle number (if not in the list)" value={saveForm.vehicle_no} onChange={(e) => setSaveForm((f) => ({ ...f, vehicle_no: e.target.value }))} />
                     )}
                     <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "1fr 1fr" }}>

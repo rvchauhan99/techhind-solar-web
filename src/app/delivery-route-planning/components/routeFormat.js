@@ -33,6 +33,7 @@ export function accuracyChip(location) {
     if (!location) return { label: "No location", color: "error", variant: "outlined" };
     if (location.accuracy === "exact") return { label: "Exact", color: "success", variant: "outlined" };
     if (location.accuracy === "village") return { label: "Village", color: "warning", variant: "outlined" };
+    if (location.rough) return { label: "Rough area", color: "error", variant: "outlined" };
     return { label: "Pincode area", color: "warning", variant: "outlined" };
 }
 

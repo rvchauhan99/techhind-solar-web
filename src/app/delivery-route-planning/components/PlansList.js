@@ -78,6 +78,7 @@ export default function PlansList() {
                             <TableCell>Warehouse</TableCell>
                             <TableCell>Vehicle / driver</TableCell>
                             <TableCell align="right">Stops</TableCell>
+                            <TableCell align="right">Challans</TableCell>
                             <TableCell align="right">Panels</TableCell>
                             <TableCell align="right">Distance</TableCell>
                             <TableCell align="right">Time</TableCell>
@@ -87,7 +88,7 @@ export default function PlansList() {
                     <TableBody>
                         {!loading && !data.data.length && (
                             <TableRow>
-                                <TableCell colSpan={10}>
+                                <TableCell colSpan={11}>
                                     <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
                                         No delivery plans yet. Use “Plan route” to make one.
                                     </Typography>
@@ -109,6 +110,7 @@ export default function PlansList() {
                                     </Typography>
                                 </TableCell>
                                 <TableCell align="right">{p.stop_count}</TableCell>
+                                <TableCell align="right">{["draft", "cancelled"].includes(p.status) ? "—" : `${p.challan_count ?? 0} / ${p.stop_count}`}</TableCell>
                                 <TableCell align="right">
                                     {p.total_panels}
                                     {p.capacity_panels ? ` / ${p.capacity_panels}` : ""}

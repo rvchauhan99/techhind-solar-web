@@ -239,6 +239,11 @@ export default function DeliveryChallanListPage() {
                 <div className="flex flex-col">
                     <span className="font-semibold text-sm">{row.warehouse?.name || "-"}</span>
                     <span className="text-xs text-muted-foreground">{row.transporter || "-"}</span>
+                    {row.delivery_plan && (
+                        <span className="text-xs text-muted-foreground">
+                            {[`Plan ${row.delivery_plan.plan_no || row.delivery_plan.id}`, row.vehicle_no].filter(Boolean).join(" · ")}
+                        </span>
+                    )}
                     <span className="text-xs text-muted-foreground">
                         {row.handled_by_name ? `Handled: ${row.handled_by_name}` : "-"}
                     </span>

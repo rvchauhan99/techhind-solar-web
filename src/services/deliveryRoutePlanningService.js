@@ -28,6 +28,25 @@ export const updatePlan = (id, body) => apiClient.put(`${BASE}/plans/${id}`, bod
 export const confirmPlan = (id) => apiClient.post(`${BASE}/plans/${id}/confirm`).then(unwrap);
 export const cancelPlan = (id, reason) => apiClient.post(`${BASE}/plans/${id}/cancel`, { reason }).then(unwrap);
 
+// Loading the vehicle and making one challan per order of a confirmed plan
+export const getLoading = (id) => apiClient.get(`${BASE}/plans/${id}/loading`).then(unwrap);
+/** body: { vehicle_id? | vehicle_no, driver_name, driver_mobile, transporter_name } */
+export const updatePlanTransport = (id, body) => apiClient.put(`${BASE}/plans/${id}/transport`, body).then(unwrap);
+export const saveLoadQuantity = (id, stopId, productId, qty) =>
+    apiClient.put(`${BASE}/plans/${id}/stops/${stopId}/items`, { items: [{ product_id: productId, load_qty: qty }] }).then(unwrap);
+/** → { added: [{ serial, product_name }], refused: [{ serial, message }], stop } */
+export const scanSerials = (id, stopId, serials) => apiClient.post(`${BASE}/plans/${id}/stops/${stopId}/serials`, { serials }).then(unwrap);
+export const removeScan = (id, stopId, scanId) => apiClient.delete(`${BASE}/plans/${id}/stops/${stopId}/serials/${scanId}`).then(unwrap);
+export const removeStop = (id, stopId) => apiClient.post(`${BASE}/plans/${id}/stops/${stopId}/remove`).then(unwrap);
+export const createStopChallan = (id, stopId, body = {}) => apiClient.post(`${BASE}/plans/${id}/stops/${stopId}/challan`, body, LONG).then(unwrap);
+export const saveChallanTransport = (challanId, body) => apiClient.put(`/challan/${challanId}/transport`, body).then(unwrap);
+/** what: loading-sheet | challans | all */
+export const downloadPlanPdf = (id, what) =>
+    apiClient.get(`${BASE}/plans/${id}/print/${what}`, { responseType: "blob", timeout: 120000 }).then((r) => ({
+        blob: r.data,
+        filename: (r.headers?.["content-disposition"] || "").match(/filename="?([^"]+)"?/i)?.[1] || `${what}.pdf`,
+    }));
+
 export const listVehicles = (params = {}) => apiClient.get(`${BASE}/vehicles`, { params }).then(unwrap);
 export const createVehicle = (body) => apiClient.post(`${BASE}/vehicles`, body).then(unwrap);
 export const updateVehicle = (id, body) => apiClient.put(`${BASE}/vehicles/${id}`, body).then(unwrap);
@@ -70,6 +89,15 @@ export default {
     updatePlan,
     confirmPlan,
     cancelPlan,
+    getLoading,
+    updatePlanTransport,
+    saveLoadQuantity,
+    scanSerials,
+    removeScan,
+    removeStop,
+    createStopChallan,
+    saveChallanTransport,
+    downloadPlanPdf,
     listVehicles,
     createVehicle,
     updateVehicle,

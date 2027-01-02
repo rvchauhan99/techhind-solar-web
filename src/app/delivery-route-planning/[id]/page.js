@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
     Alert,
@@ -25,6 +26,7 @@ import {
 import EditIcon from "@mui/icons-material/Edit";
 import CheckIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { usePageHeader } from "@/components/layout/nav/NavContext";
@@ -117,7 +119,7 @@ export default function DeliveryPlanPage() {
         if (!plan?.warehouse?.lat || !plan.stops?.length) return [];
         return svc.googleMapsRouteLinks(
             plan.warehouse,
-            plan.stops.map((s) => s.location),
+            plan.stops.filter((s) => s.status !== "removed").map((s) => s.location),
             endType !== "open" && end ? end : null
         );
     }, [plan, end, endType]);
@@ -125,7 +127,7 @@ export default function DeliveryPlanPage() {
     const points = useMemo(
         () =>
             (plan?.stops || [])
-                .filter((s) => s.location)
+                .filter((s) => s.location && s.status !== "removed")
                 .map((s) => ({
                     id: s.order_id,
                     lat: s.location.lat,
@@ -154,6 +156,7 @@ export default function DeliveryPlanPage() {
             </ProtectedRoute>
         );
 
+    const madeCount = plan.stops.filter((st) => st.status === "loaded").length;
     const totals = plan.summary?.totals || {};
     const warnings = plan.summary?.warnings || [];
     const unassigned = plan.summary?.unassigned || [];
@@ -184,7 +187,12 @@ export default function DeliveryPlanPage() {
                                 Confirm plan
                             </Button>
                         )}
-                        {["draft", "confirmed"].includes(plan.status) && perm.can_delete && (
+                        {plan.status === "confirmed" && (
+                            <Button size="small" variant="contained" startIcon={<LocalShippingIcon />} onClick={() => router.push(`/delivery-route-planning/${plan.id}/loading`)}>
+                                Load vehicle and make challans
+                            </Button>
+                        )}
+                        {["draft", "confirmed"].includes(plan.status) && !madeCount && perm.can_delete && (
                             <Button size="small" color="error" startIcon={<CancelIcon />} onClick={() => setCancelOpen(true)} disabled={busy}>
                                 Cancel plan
                             </Button>
@@ -246,11 +254,12 @@ export default function DeliveryPlanPage() {
                                     <TableCell align="right">Drive</TableCell>
                                     <TableCell>Arrives</TableCell>
                                     <TableCell>Location</TableCell>
+                                    {plan.status !== "draft" && <TableCell>Challan</TableCell>}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {plan.stops.map((st) => (
-                                    <TableRow key={st.id} hover>
+                                    <TableRow key={st.id} hover sx={st.status === "removed" ? { opacity: 0.5 } : undefined}>
                                         <TableCell sx={{ fontWeight: 700 }}>{st.sequence}</TableCell>
                                         <TableCell>
                                             <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
@@ -269,15 +278,26 @@ export default function DeliveryPlanPage() {
                                         </TableCell>
                                         <TableCell align="right">{st.panels}</TableCell>
                                         <TableCell align="right">
-                                            <Typography variant="body2">{fmtKm(st.leg_km)}</Typography>
+                                            <Typography variant="body2">{st.status === "removed" ? "—" : fmtKm(st.leg_km)}</Typography>
                                             <Typography variant="caption" color="text.secondary">
-                                                {fmtDuration(st.leg_min)}
+                                                {st.status === "removed" ? "" : fmtDuration(st.leg_min)}
                                             </Typography>
                                         </TableCell>
-                                        <TableCell sx={{ fontWeight: 600 }}>{st.arrival_time}</TableCell>
+                                        <TableCell sx={{ fontWeight: 600 }}>{st.status === "removed" ? "—" : st.arrival_time}</TableCell>
                                         <TableCell>
                                             <Chip size="small" {...accuracyChip(st.location)} sx={{ height: 20 }} />
                                         </TableCell>
+                                        {plan.status !== "draft" && (
+                                            <TableCell>
+                                                {st.status === "removed" ? (
+                                                    "Taken off"
+                                                ) : st.challan_no ? (
+                                                    <Link href={`/delivery-challans?id=${st.challan_id}`}>{st.challan_no}</Link>
+                                                ) : (
+                                                    "—"
+                                                )}
+                                            </TableCell>
+                                        )}
                                     </TableRow>
                                 ))}
                             </TableBody>

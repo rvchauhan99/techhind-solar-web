@@ -228,6 +228,17 @@ export default function ChallanDetailsDrawer({
                     </div>
                 )}
 
+                {/* ─── Delivery plan (only when the challan belongs to one) ─── */}
+                {challan.deliveryPlan && (
+                    <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-1">
+                        <SectionHeading>Delivery Plan</SectionHeading>
+                        <DetailRow label="Plan" value={challan.deliveryPlan.plan_no || challan.deliveryPlan.id} />
+                        <DetailRow label="Vehicle No" value={challan.vehicle_no} />
+                        <DetailRow label="Driver" value={[challan.driver_name, challan.driver_mobile].filter(Boolean).join(" · ")} />
+                        <DetailRow label="E-way Bill No" value={challan.eway_bill_no} />
+                    </div>
+                )}
+
                 {/* ─── Items ─── */}
                 <div>
                     <SectionHeading>Items ({items.length})</SectionHeading>
