@@ -13,7 +13,7 @@ export async function openWhatsApp(row) {
   let text = `Hi ${fullName(row)}, thank you for applying for ${position}.`;
   if (row.is_form_filled) {
     const next = (row.interview_schedules || []).find((s) => s.status === "scheduled");
-    if (next) text = `Hi ${fullName(row)}, your interview for ${position} is scheduled on ${formatDateTime(next.scheduled_at)}. Please confirm.`;
+    if (next) text = `Hi ${fullName(row)}, your interview for ${position} is scheduled on ${formatDateTime(next.scheduled_at)}.${next.meet_link ? ` Meeting link: ${next.meet_link}` : ""}${next.mode === "in_person" && next.location ? ` Address: ${next.location}.` : ""} Please confirm.`;
   } else {
     try {
       const res = await hrmsService.getCandidateFormLink({ candidate_id: row.id, site_url: window.location.origin });

@@ -6,6 +6,32 @@ export const getCompanyProfile = () =>
 export const updateCompanyProfile = (payload) =>
   apiClient.put("/company/profile", payload).then((r) => r.data);
 
+/** The company's own outgoing mail account. The password is never returned, only has_password. */
+export const getMailSettings = () =>
+  apiClient.get("/company/mail-settings").then((r) => r.data);
+
+export const saveMailSettings = (payload) =>
+  apiClient.put("/company/mail-settings", payload).then((r) => r.data);
+
+/** Sends one test email with the given settings; nothing is saved. */
+export const sendTestMail = (payload) =>
+  apiClient.post("/company/mail-settings/test", payload).then((r) => r.data);
+
+/** Whether video interviews get a Google Meet link by themselves. */
+export const getGoogleStatus = () => apiClient.get("/google/calendar").then((r) => r.data);
+
+/** The company's own Google client and connected account. The secret is never returned, only has_secret. */
+export const getGoogleSettings = () => apiClient.get("/google/calendar/settings").then((r) => r.data);
+
+/** An empty client_id removes the Google setup. */
+export const saveGoogleSettings = (payload) => apiClient.put("/google/calendar/settings", payload).then((r) => r.data);
+
+export const getGoogleConnectUrl = () => apiClient.get("/google/calendar/connect-url").then((r) => r.data);
+
+export const connectGoogle = (payload) => apiClient.post("/google/calendar", payload).then((r) => r.data);
+
+export const disconnectGoogle = () => apiClient.delete("/google/calendar").then((r) => r.data);
+
 /**
  * Bank accounts follow the top-bar selected branch (accounts without a branch always show).
  * Pass { allBranches: true } on admin screens to list every account.
@@ -150,6 +176,15 @@ export const getImageUrl = (imageType) =>
 export default {
   getCompanyProfile,
   updateCompanyProfile,
+  getMailSettings,
+  saveMailSettings,
+  sendTestMail,
+  getGoogleStatus,
+  getGoogleSettings,
+  saveGoogleSettings,
+  getGoogleConnectUrl,
+  connectGoogle,
+  disconnectGoogle,
   listBankAccounts,
   createBankAccount,
   updateBankAccount,
